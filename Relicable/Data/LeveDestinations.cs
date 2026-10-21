@@ -28,12 +28,12 @@ public static class LeveDestinations
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             // Leve 646, Northern Thanalan (Camp Bluefog). Run to each "目的地" to spring the ambush.
-            ["巡逻任务：确保补给通道的安全"] = "目的地",
+            ["巡逻任务：确保补给通道的安全"] = "巡视地点",
 
             // The other two BattleLeveRound book leves (research-confirmed same "make the rounds"
             // mechanic, "目的地" markers): 652 (Coerthas Central Highlands) and 659 (Mor Dhona).
-            ["巡逻任务：巡逻白云崖的街道"] = "目的地",
-            ["巡逻任务：抢夺宝石饰品的基迦巨人族"] = "目的地",
+            ["巡逻任务：巡逻白云崖的街道"] = "巡视地点",
+            ["巡逻任务：抢夺宝石饰品的基迦巨人族"] = "巡视地点",
         };
 
     // The Destination marker name for an accepted leve, or null when the leve is not an authored

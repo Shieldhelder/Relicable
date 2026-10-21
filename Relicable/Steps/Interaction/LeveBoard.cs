@@ -94,7 +94,9 @@ internal static unsafe class LeveBoard
         foreach (var e in m.Entries)
         {
             var t = e.Text ?? string.Empty;
-            if (t.Contains("理符", StringComparison.OrdinalIgnoreCase)
+            if (t.Contains("佣兵", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("任务", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("理符", StringComparison.OrdinalIgnoreCase)
                 || t.Contains("Leves", StringComparison.OrdinalIgnoreCase)
                 || t.Contains("Levequests", StringComparison.OrdinalIgnoreCase))
             {
@@ -121,6 +123,8 @@ internal static unsafe class LeveBoard
             .Replace("Leves", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Replace("理符任务", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Replace("理符", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("作业", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("任务", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Trim()
             .ToLowerInvariant();
 

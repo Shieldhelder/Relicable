@@ -195,6 +195,7 @@ internal sealed unsafe class LeveRunner
     private long _lastTravelResnap;
     private ulong _engagedLeveId; // the leve objective mob we last re-armed RSR + marked (fire once per mob)
     private long _lastParchmentRead; // when we last read a Necrologos page (throttles the next read)
+    private long _lastDestinationRead; // when we last inspected a rounds-leve destination
 
     public void Reset(uint leveId)
     {
@@ -232,6 +233,7 @@ internal sealed unsafe class LeveRunner
         _engagingLeve = false;
         _defendArmedId = 0;
         _lastParchmentRead = 0;
+        _lastDestinationRead = 0;
     }
 
     // True while we are committed to a leve objective inside the hysteresis band (see
@@ -737,7 +739,18 @@ internal sealed unsafe class LeveRunner
             if (Vector3.Distance(me, dest.Position) > DestinationArriveRange)
                 ctx.Navmesh.MoveCloseTo(dest.Position, false, DestinationArriveRange - 1.0f);
             else
-                ctx.Navmesh.Stop(); // on the marker; the ambush should spring now
+            {
+                ctx.Navmesh.Stop(); // on the marker
+                // The CN marker is an "巡视地点" event object; touching it is not enough on this
+                // client -- the ambush is spawned by the object interaction. Inspect it, then hold
+                // still for a grace period so the spawn is not cancelled by walking off.
+                if (Environment.TickCount64 - _lastDestinationRead >= WaveGraceMs)
+                {
+                    InteractObject(dest);
+                    _lastDestinationRead = Environment.TickCount64;
+                    DebugLog.Verbose($"Leve {_leveId}: inspected destination '{_destinationName}'");
+                }
+            }
             return;
         }
 
