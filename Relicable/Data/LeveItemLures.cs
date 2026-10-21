@@ -23,7 +23,7 @@ namespace Relicable.Data;
 // -- the item was never usable there, so it stalled at the bell "farming for more" forever (the
 // reported symptom). ItemSourceName splits them apart.
 //
-// Keyed by the leve's English name (resolved at runtime via Sheets.LeveName) so no numeric Leve row
+// Keyed by the leve's CN name (resolved at runtime via Sheets.LeveName) so no numeric Leve row
 // id is hardcoded, matching EscortLevePaths / LeveNamedTargets / LeveStartOverrides.
 //
 // SEAM (offline-untestable; verify in-game): the exact object-table name strings, that the "prime

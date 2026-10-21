@@ -16,7 +16,8 @@ committed C#**, and the runtime stays fully offline.
 ```sh
 python -m pip install -r tools/requirements.txt   # just `requests`
 ```
-Needs internet (calls `https://v2.xivapi.com`). Python 3.9+.
+Needs internet (calls `https://v2.xivapi.com` for the structure and
+raw.githubusercontent.com for the CN names). Python 3.9+.
 
 ## Tools
 
@@ -66,14 +67,14 @@ python tools/validate_leve_tables.py --check   # also fail if the generated .cs 
 ```
 
 ### `gen_quest_tables.py` — base-relic quest data
-Pulls the ten ARR `A Relic Reborn (<weapon>)` forge quests and writes, under
+拉取十把 ARR `复苏的上古武器（<武器>）` 锻造任务 and writes, under
 `tools/generated/` (**never** the shipped `Relicable/Data`, so a half-authored
 skeleton can't load at runtime):
 
 | Artifact | Contents |
 |---|---|
 | `zodiac_relic_quests.json` | the deterministic "everything the API gave" dump — id, name, weapon, level, journal genre, prerequisite chain, and the accept/turn-in NPC with its `Level`-sheet position |
-| `questpaths/<masked>_A Relic Reborn (<weapon>).json` | one bookend quest-path skeleton per job (accept @ Gerolt seq 0, turn-in seq 255) in the qstxiv schema `QuestPathLoader` reads; the trial gauntlet in between is an annotated TODO |
+| `questpaths/<masked>_复苏的上古武器（<武器>）.json` | one bookend quest-path skeleton per job (在盖罗尔特处接取 seq 0，交付 seq 255) in the qstxiv schema `QuestPathLoader` reads; the trial gauntlet in between is an annotated TODO |
 | `quest_gap_checklist.md` | exactly what still needs an in-game `/relic questwork` capture, separating the **one-time** shared `GlobalParts` sequence calibration from the per-job hand-authored facts |
 
 It also emits the **stage-intro** quests (`ZodiacQuestRegistry`, Atma→Zeta + the
@@ -95,16 +96,15 @@ that job's exact beastman targets — so a single playthrough closes the gaps.
 
 ```sh
 python tools/gen_quest_tables.py                     # base-relic + stage artifacts
-python tools/gen_quest_tables.py --worksheet Curtana # + a capture worksheet for the quest you're on
+python tools/gen_quest_tables.py --worksheet 无锋剑柯塔纳 # + a capture worksheet for the quest you're on
 python tools/gen_quest_tables.py --stdout            # preview the base-relic JSON dump
 python tools/gen_quest_tables.py --check             # fail if either JSON dump is stale
 ```
 
 ### `validate_quest_tables.py` — validate
-Checks the hand-authored `ZodiacQuestRegistry` ids/names and the `BaseRelicData`
-Gerolt constants + per-job weapon→quest mappings against the live sheets, so a
-stale quest id or moved NPC fails the build instead of silently mis-detecting a
-stage (the same silent-bug class the leve validator guards against).
+按国服 ffxiv-datamining-cn 表校验手写的 `ZodiacQuestRegistry` id/名称、`BaseRelicData`
+的盖罗尔特常量，以及每个职业的武器→任务映射；过期的任务 id 或移动过的 NPC
+会让构建失败，而不是静默指向错误的任务（与理符校验器防范的同一类问题）。
 
 ```sh
 python tools/validate_quest_tables.py           # exit 1 on any mismatch

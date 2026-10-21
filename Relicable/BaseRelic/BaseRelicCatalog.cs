@@ -6,7 +6,7 @@ using Relicable.Model;
 
 namespace Relicable.BaseRelic;
 
-// Resolves the base-relic content's English names to game ids via Lumina, once,
+// Resolves the base-relic content's CN names to game ids via Lumina, once,
 // cached. Mirrors MateriaCatalog: build a name -> row-id map from the relevant sheet
 // and look each referenced name up, so nothing is hardcoded to a numeric id.
 //

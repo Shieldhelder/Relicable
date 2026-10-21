@@ -40,6 +40,8 @@ def main() -> int:
     try:
         versions = client.versions()
         derived = ld.derive(client)
+        ld.localize_cn(derived)
+        ld.preserve_localized(derived, args.out)
     except XIVAPIError as e:
         print(f"error: XIVAPI request failed: {e}", file=sys.stderr)
         return 2

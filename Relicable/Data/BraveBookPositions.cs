@@ -200,7 +200,7 @@ public static class BraveBookPositions
         // "Gauging" FATEs are approximate (their zone is W. La Noscea, near their "Breaching" pair);
         // the executor homes on the live FATE position once it streams in, so an approximate stage is
         // sufficient. 610 (The Enemy of My Enemy) is the wiki-verified East Shroud Larkscall spot -- and
-        // is where the standing BNpc "Mianne Thousandmalm" who SPAWNS it stands (see FateSpawnerNpc: 610
+        // 生成它的常驻 BNpc「千里眼 米安娜」所在位置（见 FateSpawnerNpc：610
         // is NPC-SPAWNED, not in the FATE table until she is talked to, so the executor must interact
         // with her here to spawn it). VERIFY the Gauging coords in-game.
         [568] = new(138, 18, 20.0f, 19.0f),  // Gauging North Tidegate -> 569 Breaching North Tidegate
@@ -232,11 +232,10 @@ public static class BraveBookPositions
     // resumes the normal prereq flow. Empty for a prereq that spawns on its own (e.g. the Gauging Tidegates).
     public static readonly IReadOnlyDictionary<uint, string> FateSpawnerNpc = new Dictionary<uint, string>
     {
-        // 610 "The Enemy of My Enemy" (East Shroud, Larkscall) is spawned by talking to the standing BNpc
-        // "Mianne Thousandmalm" and accepting her proposal (a Yes/No); clearing 610 then spawns the book
-        // target 611 "The Enmity of My Enemy" (in which Mianne is the defend-target). She is present when
-        // 610 is on its rotation, so the executor rotates to another objective and retries if she is absent.
-        [610] = "Mianne Thousandmalm",
+        // 610 "百灵啼遭遇战"（东萨纳兰，百灵啼）由与站在原地的 BNpc「千里眼 米安娜」对话并接受
+        // 提议（是/否）后生成；完成 610 后才会出现书 1 的目标 FATE 611「百灵啼持久战」（米安娜
+        // 是防守目标）。她只在 610 进入轮换时出现，因此不在时执行器会转向其它目标并稍后重试。
+        [610] = "千里眼 米安娜",
     };
 
     // The spawner NPC name for an NPC-SPAWNED prerequisite FATE, or null when the FATE spawns on its own.

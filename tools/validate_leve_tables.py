@@ -175,6 +175,8 @@ def main() -> int:
     rep = Report()
     try:
         derived = ld.derive(client)
+        ld.localize_cn(derived)
+        ld.preserve_localized(derived, os.path.join(REPO, ld.GENERATED_PATH_REL))
 
         check_map(rep, "LeveItemLures",
                   {k: (v[0], v[1], v[2]) for k, v in

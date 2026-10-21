@@ -46,13 +46,12 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // "atma enhancement").
     protected override string[] MainMenuNeedles => new[] { "强化“上古武器·魂晶”", "atma enhancement" };
 
-    protected override string FlowLabel => "Animus upgrade (加尔赞)";
+    protected override string FlowLabel => "魂灵强化（加尔赞）";
 
     protected override string RegisterFailGuidance =>
-        "加尔赞的 dialogue ended but no Animus weapon appeared. Make sure the Atma weapon is " +
-        "UNEQUIPPED, all 9 Trials of the Braves books are complete, then choose 'Relic Weapon Atma " +
-        "Enhancement' at 加尔赞 (秋瓜浮村, 黑衣森林北部林区) and select the weapon to turn in. " +
-        "Do it manually if this persists (see the logged menu entries above).";
+        "加尔赞的对话已结束，但没有出现魂灵武器。请确认已卸下魂晶武器、已完成全部 9 本" +
+        "黄道文书，然后在加尔赞（秋瓜浮村, 黑衣森林北部林区）处选择" +
+        "「强化“上古武器·魂晶”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
     // The held Atma weapon's display name, captured at Start; the turn-in menu lists it (the weapon
     // is unequipped, so the equipped-hand name would be wrong/empty).
@@ -83,14 +82,12 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
     protected override string? BlockedReason(ExecutionContext ctx)
     {
         if (!GameState.IsQuestComplete(TrialsOfTheBravesQuestId))
-            return "the 'Trials of the Braves' quest is not complete, so the Animus stage is not " +
-                   "unlocked and 加尔赞 does not offer the Atma enhancement. Finish it (it introduces " +
-                   "G'Jusana in 摩杜纳), then /relic start.";
+            return "尚未完成「黄道文书」，因此魂灵阶段未解锁，加尔赞不会提供魂晶强化。请先完成该任务" +
+                   "（它会在摩杜纳引荐相关 NPC），然后 /relic start。";
         if (!GameState.TryFindHeldRelic(id => RelicWeaponStages.StageOf(id) == RelicStage.Atma,
                 includeEquipped: true, out _, out _, out _))
-            return "no Atma weapon found in your hands, armoury chest, or bags. The Atma -> Animus " +
-                   "enhancement turns in the Atma weapon, so obtain it first (the Zenith enhancement " +
-                   "at 加尔赞 with 12 atmas).";
+            return "背包、兵装库和雇员背包中都没有魂晶武器。魂晶 → 魂灵的强化会交还魂晶武器，" +
+                   "请先取得它（在加尔赞处用 12 块魂晶完成天极强化）。";
         return null;
     }
 

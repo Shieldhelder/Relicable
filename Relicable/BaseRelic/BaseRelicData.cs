@@ -6,9 +6,9 @@ using Relicable.Model;
 namespace Relicable.BaseRelic;
 
 // Static content for the "复苏的上古武器" (base 2-star) stage, transcribed from the
-// FFXIV Console Games Wiki (Zodiac_Weapons/Quest). All item names are the English
-// Item-sheet names, resolved to ids at runtime by BaseRelicCatalog; all quest names
-// are English Quest-sheet titles, resolved by QuestManager lookups in the catalog.
+// FFXIV Console Games Wiki (Zodiac_Weapons/Quest), then adapted to the CN client.
+// All item, object and quest names are the CN sheet values (国服 EXD), resolved to
+// ids at runtime by BaseRelicCatalog / QuestManager lookups in the catalog.
 //
 // TerritoryType ids feed the deferred in-zone routing pass (teleport-to-zone then
 // vnavmesh to the map coordinate); they are stable ARR overworld ids. The map
@@ -383,7 +383,7 @@ public static class BaseRelicData
                 RelicWeaponName = "无锋剑柯塔纳", SecondaryRewardName = "神圣盾",
                 ClassWeaponName = "神风弯刀",
                 BrokenWeapon = new MapStop("不悔战阵", SouthernThanalan, 31.2f, 18.2f),
-                BrokenWeaponCoffer = new QuestCoffer(2002492, "Treasure Coffer", SouthernThanalan,
+                BrokenWeaponCoffer = new QuestCoffer(2002492, "宝箱", SouthernThanalan,
                     483.864f, 9.280f, -162.980f),
                 Materia = Meld("刚柔魔晶石叁型"),
                 CraftMaterials = new[]
@@ -406,7 +406,7 @@ public static class BaseRelicData
                 RelicWeaponName = "勇悍斧",
                 ClassWeaponName = "野蛮巨斧",
                 BrokenWeapon = new MapStop("武伽玛罗武装矿山", OuterLaNoscea, 24.7f, 7.6f),
-                BrokenWeaponCoffer = new QuestCoffer(2002491, "Treasure Coffer", OuterLaNoscea,
+                BrokenWeaponCoffer = new QuestCoffer(2002491, "宝箱", OuterLaNoscea,
                     160.072f, 22.767f, -694.006f),
                 Materia = Meld("刚柔魔晶石叁型"),
                 CraftMaterials = new[]
@@ -429,7 +429,7 @@ public static class BaseRelicData
                 RelicWeaponName = "穿心枪盖博尔格",
                 ClassWeaponName = "冠军骑枪",
                 BrokenWeapon = new MapStop("风扬殖民地", CoerthasCentralHighlands, 34.2f, 24.3f),
-                BrokenWeaponCoffer = new QuestCoffer(2002494, "Treasure Coffer", CoerthasCentralHighlands,
+                BrokenWeaponCoffer = new QuestCoffer(2002494, "宝箱", CoerthasCentralHighlands,
                     638.219f, 286.442f, 140.518f),
                 Materia = Meld("武略魔晶石叁型"),
                 CraftMaterials = new[]
@@ -454,7 +454,7 @@ public static class BaseRelicData
                 RelicWeaponName = "释法来",
                 ClassWeaponName = "野性钢拳",
                 BrokenWeapon = new MapStop("不悔战阵", SouthernThanalan, 32.6f, 18f),
-                BrokenWeaponCoffer = new QuestCoffer(2002493, "Treasure Coffer", SouthernThanalan,
+                BrokenWeaponCoffer = new QuestCoffer(2002493, "宝箱", SouthernThanalan,
                     553.699f, 7.600f, -172.166f),
                 Materia = Meld("武略魔晶石叁型"),
                 CraftMaterials = new[]
@@ -475,10 +475,10 @@ public static class BaseRelicData
                 Job = RelicJob.Ninja,
                 RelicWeaponName = "吉光",
                 ClassWeaponName = "吸血匕首",
-                // Ninja's Yoshimitsu is the one relic whose part-1 object is NOT a "Treasure Coffer"
-                // (EObjName 2003951 reads "Banded Chest"), which is why the object name is per-job.
+                // Every CN EObjName for these quest coffers is "宝箱" (including Ninja's 2003951),
+                // so DataId is the reliable discriminator where two coffers share a stronghold.
                 BrokenWeapon = new MapStop("萨普沙产卵地", WesternLaNoscea, 12.8f, 15.3f),
-                BrokenWeaponCoffer = new QuestCoffer(2003951, "Banded Chest", WesternLaNoscea,
+                BrokenWeaponCoffer = new QuestCoffer(2003951, "宝箱", WesternLaNoscea,
                     -433.556f, -31.493f, -307.161f),
                 Materia = Meld("神眼魔晶石叁型"),
                 CraftMaterials = new[]
@@ -506,7 +506,7 @@ public static class BaseRelicData
                 // The reference row: identical to the hand-authored, live-run Bard quest path
                 // (Data/questpaths/1125, sequence 1), which is what validates the derivation for
                 // the other nine jobs.
-                BrokenWeaponCoffer = new QuestCoffer(2002497, "Treasure Coffer", CoerthasCentralHighlands,
+                BrokenWeaponCoffer = new QuestCoffer(2002497, "宝箱", CoerthasCentralHighlands,
                     697.691f, 287.493f, 38.492f),
                 Materia = Meld("神眼魔晶石叁型"),
                 CraftMaterials = new[]
@@ -531,7 +531,7 @@ public static class BaseRelicData
                 RelicWeaponName = "星尘杖",
                 ClassWeaponName = "染血咒杖",
                 BrokenWeapon = new MapStop("武伽玛罗武装矿山", OuterLaNoscea, 26f, 8.5f),
-                BrokenWeaponCoffer = new QuestCoffer(2002495, "Treasure Coffer", OuterLaNoscea,
+                BrokenWeaponCoffer = new QuestCoffer(2002495, "宝箱", OuterLaNoscea,
                     224.967f, 24.131f, -651.320f),
                 Materia = Meld("雄略魔晶石叁型"),
                 CraftMaterials = new[]
@@ -557,7 +557,7 @@ public static class BaseRelicData
                 // SearchRadius, so the run flew to open ground in the Sylphlands, never streamed the
                 // coffer in, and timed out without opening anything. Reported live on Summoner.
                 BrokenWeapon = new MapStop("妖精领", EastShroud, 23.8f, 15.6f),
-                BrokenWeaponCoffer = new QuestCoffer(2002498, "Treasure Coffer", EastShroud,
+                BrokenWeaponCoffer = new QuestCoffer(2002498, "宝箱", EastShroud,
                     116.073f, -21.432f, -294.892f),
                 Materia = Meld("雄略魔晶石叁型"),
                 CraftMaterials = new[]
@@ -583,7 +583,7 @@ public static class BaseRelicData
                 RelicWeaponName = "酒神杖",
                 ClassWeaponName = "狂人低语",
                 BrokenWeapon = new MapStop("武伽玛罗武装矿山", OuterLaNoscea, 24.5f, 6.4f),
-                BrokenWeaponCoffer = new QuestCoffer(2002496, "Treasure Coffer", OuterLaNoscea,
+                BrokenWeaponCoffer = new QuestCoffer(2002496, "宝箱", OuterLaNoscea,
                     149.995f, 25.342f, -755.587f),
                 Materia = Meld("咏唱魔晶石叁型"),
                 CraftMaterials = new[]
@@ -608,7 +608,7 @@ public static class BaseRelicData
                 RelicWeaponName = "万辞全书",
                 ClassWeaponName = "博学治愈巫书",
                 BrokenWeapon = new MapStop("萨普沙产卵地", WesternLaNoscea, 15.1f, 15.9f),
-                BrokenWeaponCoffer = new QuestCoffer(2002499, "Treasure Coffer", WesternLaNoscea,
+                BrokenWeaponCoffer = new QuestCoffer(2002499, "宝箱", WesternLaNoscea,
                     -319.167f, -36.627f, -278.727f),
                 Materia = Meld("咏唱魔晶石叁型"),
                 CraftMaterials = new[]

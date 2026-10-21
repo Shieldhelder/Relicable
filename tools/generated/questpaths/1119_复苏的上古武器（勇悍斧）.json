@@ -1,0 +1,47 @@
+{
+  "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
+  "Author": "Relicable gen_quest_tables（仅国服可推导的端点）",
+  // 生成的骨架：复苏的上古武器（勇悍斧）（掩码 id 1119）。
+  // 游戏表只提供接取与交付端点：在 盖罗尔特（id 1003075）处接取。
+  // 中间的试炼流程（奇美拉、职业武器、无限城古堡、24 只蛮族、海德拉、三蛮神、淬火油）
+  // 不在 Quest.TodoParams 中；它由 BaseRelicData.GlobalParts 驱动，并用
+  // /relic questwork 校准。用游戏内捕获填写下面的序列 1..N，然后把此文件移入
+  // Relicable/Data/questpaths/ 启用（并递增 csproj 版本）。见 quest_gap_checklist.md。
+  "QuestSequence": [
+    {
+      "Sequence": 0,
+      "Steps": [
+        {
+          "DataId": 1003075,
+          "Position": {
+            "X": 440.726,
+            "Y": -0.937455,
+            "Z": -62.1923
+          },
+          "TerritoryId": 154,
+          "InteractionType": "AcceptQuest",
+          "Fly": true
+        }
+      ]
+    },
+    // TODO: 序列 1..N —— 中间的试炼流程。用 /relic questwork 捕获每个实时序列
+    // （发布者/目标 DataId、Position、TerritoryId、InteractionType；
+    // 战斗/副本步骤还要记录敌人名 + 数量 / 副本 territory）。
+    {
+      "Sequence": 255,
+      "Steps": [
+        {
+          "DataId": 1003075,
+          "Position": {
+            "X": 440.726,
+            "Y": -0.937455,
+            "Z": -62.1923
+          },
+          "TerritoryId": 154,
+          "InteractionType": "CompleteQuest",
+          "Fly": true
+        }
+      ]
+    }
+  ]
+}

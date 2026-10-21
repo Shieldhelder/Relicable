@@ -19,11 +19,10 @@ public sealed class NexusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // sibling we skip.
     protected override string[] MainMenuNeedles => new[] { "绝灵化", "novus enhancement" };
 
-    protected override string FlowLabel => "Nexus upgrade (加尔赞)";
+    protected override string FlowLabel => "镇魂强化（加尔赞）";
 
     protected override string RegisterFailGuidance =>
-        "加尔赞的 dialogue ended but the relic did not upgrade to Nexus. Either the Light is " +
-        "not full (need 2000/2000 on the equipped Novus weapon) or the upgrade menu option was " +
-        "not matched (see the logged menu entries above). Perform the 'Relic Weapon: Novus " +
-        "Enhancement' upgrade at 加尔赞 manually if this persists.";
+        "加尔赞的对话已结束，但武器没有强化为镇魂。可能是光之力未满（装备的新星武器需要 " +
+        "2000/2000），或没有匹配到强化菜单项（见上方记录的菜单项）。若仍失败，请在加尔赞处" +
+        "手动完成「将“上古武器·新星”绝灵化」。";
 }

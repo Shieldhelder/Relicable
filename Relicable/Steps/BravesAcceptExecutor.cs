@@ -218,10 +218,10 @@ public sealed class BravesAcceptExecutor : ITaskExecutor
     {
         if (!string.Equals(_quest, BravesData.QuestZodiac, StringComparison.OrdinalIgnoreCase)
             && !IsInHand(BravesData.QuestZodiac))
-            return $"'{BravesData.QuestZodiac}' is not in hand, and none of the material quests are offered until it is.";
+            return $"「{BravesData.QuestZodiac}」尚未接取；在接取它之前，所有材料任务都不会出现。";
         if (GameState.EquippedRelicStage() < RelicStage.Nexus)
-            return "the Braves stage needs your Nexus weapon equipped.";
-        return "It may need a prerequisite this engine does not track.";
+            return "黄道阶段需要先装备镇魂武器。";
+        return "可能还需要本引擎未追踪的前置条件。";
     }
 
     // Drive the quest offer. Returns true while a window we are steering is open, so the caller does

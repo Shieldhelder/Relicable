@@ -628,7 +628,7 @@ public sealed class MainWindow : Window
         ImGui.ProgressBar(System.Math.Clamp((float)shown / max, 0f, 1f), new Vector2(-1, 0), $"{shown} / {max}");
         if (charged)
         {
-            Ui.Wrapped(Green, "12 个已全部充能：卸下古武，在 加尔赞（林场水车，黑衣森林北部林区）处选择「黄道武器 Awakening」。");
+            Ui.Wrapped(Green, "12 个已全部充能：卸下古武，在 加尔赞（林场水车，黑衣森林北部林区）处选择「黄道武器觉醒」。");
         }
         else
         {

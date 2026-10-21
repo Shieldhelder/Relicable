@@ -41,13 +41,12 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
     // cannot match the "Atma/Novus/Animus Enhancement" siblings or "Zodiac Weapon Awakening".
     protected override string[] MainMenuNeedles => new[] { "强化“上古武器·天极”", "zenith enhancement" };
 
-    protected override string FlowLabel => "Atma upgrade (加尔赞)";
+    protected override string FlowLabel => "天极强化（加尔赞）";
 
     protected override string RegisterFailGuidance =>
-        "加尔赞的 dialogue ended but no Atma weapon appeared. Make sure the Zenith weapon is " +
-        "UNEQUIPPED, all 12 atmas are held, and 'Up in Arms' is complete, then choose 'Relic Weapon " +
-        "Zenith Enhancement' at 加尔赞 (秋瓜浮村, 黑衣森林北部林区) and select the weapon to turn " +
-        "in. Do it manually if this persists (see the logged menu entries above).";
+        "加尔赞的对话已结束，但没有出现天极武器。请确认已卸下天极武器、持有全部 12 块魂晶、" +
+        "且已完成「寻找英雄的武器」，然后在加尔赞（秋瓜浮村, 黑衣森林北部林区）处选择" +
+        "「强化“上古武器·天极”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
     // The held Zenith weapon's display name, captured at Start; the turn-in menu lists it (the
     // weapon is unequipped, so the equipped-hand name would be wrong/empty).
@@ -81,15 +80,14 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
         if (BaseRelicState.ActiveRelicJob() == RelicJob.None)
             return "无法确定当前职业的古武任务。请切换到要制作古武的职业（并装备灵魂水晶）后重试。";
         if (!GameState.IsQuestComplete(UpInArmsQuestId))
-            return "the 'Up in Arms' quest is not complete, so 加尔赞 does not offer the Zenith " +
-                   "enhancement. Accept it from 盖罗尔特 (林场水车, 黑衣森林北部林区) and finish it -- it " +
-                   "sends you to 加尔赞 -- then /relic start.";
+            return "尚未完成「寻找英雄的武器」，因此加尔赞不会提供天极强化。请先在盖罗尔特" +
+                   "（林场水车, 黑衣森林北部林区）接取并完成该任务——它会把你引向加尔赞——然后 /relic start。";
         var held = GameState.AtmaCollectedCount();
         if (held < 12)
-            return $"only {held}/12 atmas held -- the Zenith enhancement needs all 12. Finish the atma FATE farm first.";
+            return $"当前只持有 {held}/12 块魂晶——天极强化需要全部 12 块。请先完成魂晶 FATE 刷取。";
         if (!GameState.TryFindHeldRelic(IsActiveJobZenith, includeEquipped: true, out _, out _, out _))
-            return "no Zenith weapon for the current job found in your hands, armoury chest, or bags. " +
-                   "Trade your base relic + 萨维奈灵药 at 冶炼炉 (盖罗尔特, 林场水车) for its Zenith form first.";
+            return "背包、兵装库和雇员背包中都没有当前职业的天极武器。请先在冶炼炉（盖罗尔特, 林场水车）" +
+                   "用上古武器 + 萨维奈灵药换取天极形态。";
         return null;
     }
 

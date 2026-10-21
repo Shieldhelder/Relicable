@@ -47,13 +47,12 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // "animus enhancement").
     protected override string[] MainMenuNeedles => new[] { "强化“上古武器·魂灵”", "animus enhancement" };
 
-    protected override string FlowLabel => "Novus upgrade (加尔赞)";
+    protected override string FlowLabel => "新星强化（加尔赞）";
 
     protected override string RegisterFailGuidance =>
-        "加尔赞的 dialogue ended but no Novus weapon appeared. Make sure the Animus weapon is " +
-        "UNEQUIPPED and the Sphere Scroll is at its cap, then choose 'Relic Weapon Animus " +
-        "Enhancement' at 加尔赞 (林场水车, 黑衣森林北部林区 -- teleport to 秋瓜浮村) and select " +
-        "the weapon to turn in. Do it manually if this persists (see the logged menu entries above).";
+        "加尔赞的对话已结束，但没有出现新星武器。请确认已卸下魂灵武器、天球书卷已注满，" +
+        "然后在加尔赞（林场水车, 黑衣森林北部林区——传送到秋瓜浮村）处选择" +
+        "「强化“上古武器·魂灵”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
     // The held Animus weapon's display name, captured at Start; the turn-in menu lists it (the weapon
     // is unequipped by then, so the equipped-hand name would be empty).
@@ -86,23 +85,20 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
     {
         if (!GameState.IsQuestComplete(StarLightStarBrightQuestId) &&
             GameState.QuestSequence(StarLightStarBrightQuestId) == 0)
-            return "the 'Star Light, Star Bright' quest has not been picked up, so 加尔赞 does not " +
-                   "offer the Animus enhancement yet. Take it from him (林场水车, 黑衣森林北部林区) -- it " +
-                   "is what hands out the Sphere Scroll -- then /relic start.";
+            return "尚未接取「新星璀璨」，因此加尔赞还不会提供魂灵强化。请先在他那里接取" +
+                   "（林场水车, 黑衣森林北部林区）——该任务会发放天球书卷——然后 /relic start。";
 
         if (!NovusScrollState.IsScrollFull(ctx.Config))
         {
             var (cur, max) = NovusScrollState.Progress(ctx.Config);
-            return $"the Sphere Scroll is not full yet ({cur}/{max} infused at the last reading). " +
-                   "Finish the melding route first -- open /relic novus, or open the scroll's window " +
-                   "once so the count can be read if you melded it elsewhere.";
+            return $"天球书卷尚未注满（上次读取为 {cur}/{max}）。请先完成魔晶石镶嵌路线——" +
+                   "打开 /relic novus，或在别处镶嵌后打开一次书卷窗口以便读取进度。";
         }
 
         if (!GameState.TryFindHeldRelic(id => RelicWeaponStages.StageOf(id) == RelicStage.Animus,
                 includeEquipped: true, out _, out _, out _))
-            return "no Animus weapon found in your hands, armoury chest, or bags. The Animus -> Novus " +
-                   "enhancement turns in the Animus weapon, so obtain it first (the Atma enhancement " +
-                   "at 加尔赞 with the nine Trials of the Braves books).";
+            return "背包、兵装库和雇员背包中都没有魂灵武器。魂灵 → 新星的强化会交还魂灵武器，" +
+                   "请先取得它（在加尔赞处用九本黄道文书完成魂晶强化）。";
 
         return null;
     }

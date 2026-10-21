@@ -1525,7 +1525,7 @@ public sealed class RelicController
             var seq = GameState.QuestSequence(Data.BravesData.MaterialQuestId(name));
             if (seq > 0)
                 sb.Append($"\n'{name}' 仍处于已接受状态（步骤 {seq}），作为已完成武器的遗留" +
-                          "任务被忽略——其奖励已被 'His Dark Materia' 消耗，因此" +
+                          "任务被忽略——其奖励已被「大器晚成」消耗，因此" +
                           "无法交付任何东西。如果不想保留，可在任务日志中放弃它。");
         }
         return sb.ToString();
@@ -1552,12 +1552,12 @@ public sealed class RelicController
     }
 
     // The stop guidance for a stage whose four material quests are all delivered. Gerolt's spot is
-    // the authored 'His Dark Materia' bookend (ENpc 1003075, Hyrstmill -- see
-    // tools/generated/questpaths_stages/361_His Dark Materia.json).
+    // the authored '大器晚成' bookend (ENpc 1003075, Hyrstmill -- see
+    // tools/generated/questpaths_stages/361_大器晚成.json).
     private const string BravesFinisherGuidance =
         "黄道：这把武器的四个材料任务都已交付——«星天文书»、" +
         "黄道物质、黄道书卷和无瑕的星光变石已在你的背包中。请在 盖罗尔特（林场水车, 黑衣森林北部林区）完成「大器晚成」" +
-        "以获得黄道武器（重复制作的武器改用加尔赞的「黄道武器重制」），然后 /relic start。";
+        "以获得黄道武器（重复制作的武器改用加尔赞的「再铸“黄道武器”」），然后 /relic start。";
 
     // "Who / where to report to" for each accepted material quest, appended to the "no dungeon
     // requested" guidance so the player knows exactly which NPC advances/turns in each quest (its

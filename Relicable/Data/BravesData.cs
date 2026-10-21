@@ -396,7 +396,7 @@ public static class BravesData
                 NexusData.JalzahnPosition, "林场水车, 黑衣森林北部林区"),
             QuestPonze  => new("帕帕娜",       1010809, 156, new Vector3(73.1265f, 33.0666f, -704.391f), "丧灵钟, 摩杜纳"),
             QuestLabor  => new("盖丁·斯塔", 1006971, 156, new Vector3(24.3083f, 29.0217f, -726.856f), "丧灵钟, 摩杜纳"),
-            QuestMethod => new("阿德金",        1010810, 141, new Vector3(109.488f, 31f,      -388.829f), "Black Brush Station, Central Thanalan"),
+            QuestMethod => new("阿德金",        1010810, 141, new Vector3(109.488f, 31f,      -388.829f), "黑尘驿站, 中萨纳兰"),
             QuestMother => new("布兰格维茵",    1006981, 156, new Vector3(25.7269f, 29f,      -738.206f), "丧灵钟, 摩杜纳"),
             _ => null,
         };

@@ -9,7 +9,7 @@ namespace Relicable.Data;
 // the target -- yet only the target's death completes the leve. For these leves the runner prefers the
 // named target whenever it is loaded and ignores the (optional) adds.
 //
-// Keyed by the leve's English name (resolved at runtime via Sheets.LeveName) so no numeric Leve row id
+// Keyed by the leve's CN name (resolved at runtime via Sheets.LeveName) so no numeric Leve row id
 // is hardcoded, matching EscortLevePaths. The value is the target's BNpcName exactly as it appears in
 // the object table (matched case-insensitively by Targeting.FindNearestEnemy).
 public static class LeveNamedTargets

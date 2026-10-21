@@ -40,13 +40,13 @@
         {
           // SEAMS (derived offline from the game sheets, NOT observed in-game -- verify on
           // a live run): DataId 2002497 comes from the EObj -> Quest link for masked quest
-          // 1125, and "Treasure Coffer" from its EObjName row. Either needle alone finds the
-          // object, so a wrong id still works via the name and vice versa.
+          // 1125, and "宝箱" from its EObjName row. DataId is the primary needle; the name
+          // is only a fallback because every coffer in the stronghold shares it.
           // The Position is the coffer's Level-sheet row, corroborated independently: it
           // converts (MapCoords' formula) to map (35.4, 22.2), matching the authored
           // BaseRelicData Natalan stop for Bard to two decimals.
           "DataId": 2002497,
-          "ObjectName": "Treasure Coffer",
+          "ObjectName": "宝箱",
           "Position": {
             "X": 697.691,
             "Y": 287.493,

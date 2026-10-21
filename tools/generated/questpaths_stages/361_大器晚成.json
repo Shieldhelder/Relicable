@@ -1,11 +1,11 @@
 {
   "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
-  "Author": "Relicable gen_quest_tables (XIVAPI v2 bookends only)",
-  // GENERATED SKELETON for His Dark Materia (Braves stage, masked id 361).
-  // Accept @ Gerolt, turn-in @ Gerolt.
-  // The Braves grind between them is already plugin-driven (not a quest path).
-  // NOT loader-ready: QuestPathLoader currently only consumes per-job Relic-stage
-  // paths. This is a reference/authoring artifact -- see stage_gap_checklist.md.
+  "Author": "Relicable gen_quest_tables（仅国服可推导的端点）",
+  // 生成的骨架：大器晚成（Braves 阶段，掩码 id 361）。
+  // 在 盖罗尔特 处接取，在 盖罗尔特 处交付。
+  // 中间的 Braves 刷取已由插件驱动（不是任务路径）。
+  // 尚不能直接加载：QuestPathLoader 目前只读取每个职业的 Relic 阶段路径。
+  // 这是参考/编写产物——见 stage_gap_checklist.md。
   "QuestSequence": [
     {
       "Sequence": 0,
@@ -23,8 +23,8 @@
         }
       ]
     },
-    // TODO: the Braves grind parks the quest at a final sequence (commonly 255)
-    // until the stage's objective is met -- the plugin already drives that part.
+    // TODO: Braves 刷取会把任务停在最终序列（通常是 255），
+    // 直到阶段目标完成——这部分已由插件驱动。
     {
       "Sequence": 255,
       "Steps": [

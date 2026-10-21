@@ -35,7 +35,7 @@ public enum MaterialSource
     Reward,           // the finished relic weapon
 }
 
-// One required material: resolved to an item id by English name at runtime.
+// One required material: resolved to an item id by CN name at runtime.
 public sealed class MaterialReq
 {
     public string ItemName { get; init; } = string.Empty;
@@ -97,7 +97,7 @@ public sealed class MapStop
 // Unlike MapStop -- a hand-transcribed wiki coordinate kept for display -- every field here is
 // DERIVED FROM THE GAME SHEETS, by the same chain that produced the hand-authored Bard path (1125):
 //   EObj.Data      -> the relic quest row, so the object is identified by the quest it belongs to
-//   EObjName       -> its display name
+//   EObjName       -> its display name (国服: 宝箱)
 //   Level(Object=) -> its exact world position, height included
 // The Bard row reproduces that file's coffer exactly (2002497 at 697.691, 287.493, 38.492), which
 // is what validates the other nine.
@@ -115,9 +115,9 @@ public sealed class QuestCoffer
     // Natalan: Dragoon + Bard, Sapsa: Ninja + Scholar).
     public uint DataId { get; init; }
 
-    // The object's display name (EObjName). "Treasure Coffer" for the nine ARR relics; Ninja's
-    // Yoshimitsu is a "Banded Chest", which is why this is per-job data and not the constant the
-    // generator used to hard-code for every job.
+    // The object's display name (EObjName). The CN sheet calls all ten quest coffers "宝箱",
+    // so the name is only a fallback; DataId is the primary discriminator when a stronghold
+    // holds several jobs' coffers under the same name.
     public string ObjectName { get; init; } = string.Empty;
 
     // TerritoryType of the object's Level row -- the zone actually teleported to.

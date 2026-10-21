@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Relicable.Data;
 
 // Authored "make the rounds" battle-leve mechanics (the game's BattleLeveRound rule): leves whose
-// objective is to travel to a series of "目的地" marker objects, each of which springs an ambush
+// objective is to travel to a series of "巡视地点" marker objects, each of which springs an ambush
 // (SPAWNS an enemy) when you get close; you slay it and move to the next Destination. LeveRunner's
 // default fight loop only clears loaded BattleLeveDirector objective enemies, so at the start -- before
 // any Destination is reached and any enemy has spawned -- it just holds at the anchor and the leve
@@ -15,11 +15,11 @@ namespace Relicable.Data;
 // route" -- run to each "目的地", an enemy (plasma spark / diaphanous doblyn / earth sprite /
 // ceruleum bomb) ambushes, kill it, repeat.
 //
-// Keyed by the leve's English name (resolved at runtime via Sheets.LeveName), matching EscortLevePaths
+// Keyed by the leve's CN name (resolved at runtime via Sheets.LeveName), matching EscortLevePaths
 // / LeveNamedTargets / LeveItemLures / LeveStartOverrides. The value is the Destination marker's
 // object-table name (matched case-insensitively by Targeting.FindNearestInteractable).
 //
-// SEAM (offline-untestable; verify in-game): the marker is named "目的地" and is a targetable
+// SEAM (offline-untestable; verify in-game): the marker is named "巡视地点" and is a targetable
 // object, and getting within LeveRunner.DestinationArriveRange of it springs the ambush. Both are a
 // data / const value so a mismatch is an edit, not a code change; the 300s leve timeout is the backstop.
 public static class LeveDestinations

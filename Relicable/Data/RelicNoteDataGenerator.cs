@@ -114,7 +114,7 @@ public static class RelicNoteDataGenerator
                     Stage = RelicStage.Animus,
                     Book = (int)note.RowId,
                     Id = $"animus-{note.RowId}-monster-{slot}",
-                    DisplayName = $"Book {note.RowId}: {Name(monsterName, $"monster slot {slot}")}",
+                    DisplayName = $"第{note.RowId}本：{Name(monsterName, $"monster slot {slot}")}",
                     TargetName = monsterName,
                     Territory = BraveBookPositions.MonsterTerritory(targetRef.RowId),
                     Steps = monsterSteps,
@@ -165,7 +165,7 @@ public static class RelicNoteDataGenerator
                     Stage = RelicStage.Animus,
                     Book = (int)note.RowId,
                     Id = $"animus-{note.RowId}-fate-{slot}",
-                    DisplayName = $"Book {note.RowId}: {Name(Sheets.FateName(fateRef.RowId), $"FATE {fateRef.RowId}")}",
+                    DisplayName = $"第{note.RowId}本：{Name(Sheets.FateName(fateRef.RowId), $"FATE {fateRef.RowId}")}",
                     Territory = fateTerritory,
                     Steps = fateSteps,
                     Completion = new CompletionCondition
@@ -211,7 +211,7 @@ public static class RelicNoteDataGenerator
                     Stage = RelicStage.Animus,
                     Book = (int)note.RowId,
                     Id = $"animus-{note.RowId}-leve-{slot}",
-                    DisplayName = $"Book {note.RowId}: {Name(Sheets.LeveName(leveRef.RowId), $"Leve {leveRef.RowId}")}",
+                    DisplayName = $"第{note.RowId}本：{Name(Sheets.LeveName(leveRef.RowId), $"Leve {leveRef.RowId}")}",
                     Steps = leveSteps,
                     Completion = new CompletionCondition
                     {
@@ -269,7 +269,7 @@ public static class RelicNoteDataGenerator
                     Stage = RelicStage.Animus,
                     Book = (int)note.RowId,
                     Id = $"animus-{note.RowId}-dungeon-{slot}",
-                    DisplayName = $"Book {note.RowId}: {dungeonName}"
+                    DisplayName = $"第{note.RowId}本：{dungeonName}"
                         + (string.IsNullOrEmpty(bossName) ? " (dungeon)" : $" (dungeon boss: {bossName})"),
                     TargetName = bossName,
                     Steps = new List<StepData>

@@ -48,7 +48,7 @@ public static class BravesDungeonGenerator
                 // via /relic bravesseq); the controller only runs the dungeon while the quest is there.
                 ActiveAtQuestSequences = new List<int>(m.RequestedAtSequences),
                 Id = $"braves-{m.Quest}-{m.ItemName}",
-                DisplayName = $"Braves ({m.Quest}): {m.Where} -> {m.ItemName}",
+                DisplayName = $"黄道任务（{m.Quest}）：{m.Where} -> {m.ItemName}",
                 Steps = new List<StepData>
                 {
                     // Unsynced so AutoDuty can solo the old ARR dungeon.
