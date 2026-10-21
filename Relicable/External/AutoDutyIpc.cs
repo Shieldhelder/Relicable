@@ -85,11 +85,21 @@ public sealed class AutoDutyIpc
 
     // Set AutoDuty's duty mode (e.g. "Trial", "Regular") via its reflection-based
     // SetConfig IPC. The Light farm needs "Trial" so a solo player queues the trial.
-    public void SetDutyMode(string mode) => SetConfig("DutyModeEnum", mode);
+    public void SetDutyMode(string mode)
+    {
+        // CN AutoDuty nests these under Meta; older/global builds keep them at the top level.
+        if (!SetConfig("Meta.DutyModeEnum", mode))
+            SetConfig("DutyModeEnum", mode);
+    }
 
     // Toggle AutoDuty's Unsynced flag, which sets the Duty Finder "Unrestricted Party"
     // box (level sync off, party-size limits lifted) so old content can be soloed.
-    public void SetUnsynced(bool on) => SetConfig("Unsynced", on ? "true" : "false");
+    public void SetUnsynced(bool on)
+    {
+        var value = on ? "true" : "false";
+        if (!SetConfig("Meta.Unsynced", value))
+            SetConfig("Unsynced", value);
+    }
 
     // Ensure AutoDuty LEAVES the instance after the clear (its AutoExitDuty config). Relicable
     // needs the duty to exit so the relic run can advance to the next objective; if AutoExitDuty is
@@ -97,7 +107,12 @@ public sealed class AutoDutyIpc
     // setting -- AutoDuty clears the duty then just sits in it forever ("not exiting at all"). There
     // is no AutoDuty "delay before exit" config (only this on/off), so a timed in-duty linger is not
     // available; credit is instead covered by the post-exit RelicNote poll (see CreditGraceMs).
-    public void SetAutoExit(bool on) => SetConfig("AutoExitDuty", on ? "true" : "false");
+    public void SetAutoExit(bool on)
+    {
+        var value = on ? "true" : "false";
+        if (!SetConfig("DutyConfig.AutoExitDuty", value))
+            SetConfig("AutoExitDuty", value);
+    }
 
     // True when AutoDuty has a navigation path file for this duty. Best-effort: a
     // missing gate returns false, in which case the caller may still attempt the run.
@@ -118,7 +133,7 @@ public sealed class AutoDutyIpc
         catch { return string.Empty; }
     }
 
-    private void SetConfig(string key, string value)
+    private bool SetConfig(string key, string value)
     {
         if (_setConfig is not { HasAction: true })
         {
@@ -126,7 +141,7 @@ public sealed class AutoDutyIpc
                 $"AutoDuty -> SetConfig {key}={value} SKIPPED: the AutoDuty.SetConfig IPC is unavailable " +
                 "(HasAction false), so the mode/unsynced are NOT applied and a synced duty will not " +
                 "solo-queue. Set AutoDuty's own Duty Mode + Unsynced in its window as a workaround.");
-            return;
+            return false;
         }
         try
         {
@@ -138,8 +153,10 @@ public sealed class AutoDutyIpc
             Diagnostics.DebugLog.Info(
                 $"AutoDuty -> SetConfig {key}={value} (read-back '{readBack}'"
                 + (string.IsNullOrEmpty(readBack) ? "; EMPTY = no such AutoDuty config field, the name differs)" : ")"));
+            return !string.IsNullOrEmpty(readBack);
         }
         catch { /* unavailable */ }
+        return false;
     }
 
     public void Stop()
