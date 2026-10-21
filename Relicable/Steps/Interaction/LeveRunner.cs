@@ -89,7 +89,7 @@ internal sealed unsafe class LeveRunner
     // These battle leves (e.g. Necrologos: Pale Oblation) start with NO enemies: a "Parchment" event
     // object in the area must be READ to spawn each wave of voidsent. RunFight reads one whenever there
     // is nothing to fight. A normal kill leve has no such object, so the behaviour is inert there.
-    private const string ParchmentName = "Parchment";
+    private const string ParchmentName = "奇怪的羊皮纸";
     private const float ParchmentReadRange = 4.0f;
     private const long WaveGraceMs = 4000; // after a read, let the wave stream in before reading another page
     private const long ActionThrottleMs = 700;
