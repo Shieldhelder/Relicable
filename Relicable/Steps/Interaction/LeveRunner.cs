@@ -615,6 +615,14 @@ internal sealed unsafe class LeveRunner
         //    GetInventoryItemCount).
         if (haveItem && ctx.Targeting.FindNearestInteractable(lure.PrimeTargetName) is { } prime)
         {
+            // The item use is a normal cast, so any ambient add that aggroed us interrupts it and the
+            // loop burns the whole window re-firing. Clear the aggressor FIRST (it is not a leve
+            // objective, so no finder above sees it), then come back to the marker.
+            if (Combat.CombatAssist.DefendSelf(ctx, ref _defendArmedId))
+            {
+                _lureStuckSince = 0;
+                return;
+            }
             if (UseLeveItemOnTarget(ctx, prime, lure.ItemId) != LureResult.CannotUse)
             {
                 _lureStuckSince = 0; // approaching / waiting / fired -> making progress; the lure owns this tick
