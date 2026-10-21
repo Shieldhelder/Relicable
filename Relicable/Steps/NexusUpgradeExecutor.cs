@@ -17,7 +17,7 @@ public sealed class NexusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // Stage 1: Jalzahn's main menu -> the Novus branch (kept as the full phrase so it does not
     // also match a Novus-branch submenu header). "Relic Weapon: Animus Enhancement" is the
     // sibling we skip.
-    protected override string[] MainMenuNeedles => new[] { "新星强化", "novus enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "绝灵化", "novus enhancement" };
 
     protected override string FlowLabel => "Nexus upgrade (加尔赞)";
 

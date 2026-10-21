@@ -38,7 +38,7 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
 
     // Jalzahn's main menu -> the Zenith enhancement branch (CustomTalk 721061). Full phrase so it
     // cannot match the "Atma/Novus/Animus Enhancement" siblings or "Zodiac Weapon Awakening".
-    protected override string[] MainMenuNeedles => new[] { "天极强化", "zenith enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "上古武器·天极", "天极强化", "zenith enhancement" };
 
     protected override string FlowLabel => "Atma upgrade (加尔赞)";
 
