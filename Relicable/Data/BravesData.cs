@@ -195,6 +195,28 @@ public static class BravesData
     // sheet and live in the separate KeyItems container. Resolved here so they can be counted via
     // GameState.KeyItemCount -- ItemId()/GetInventoryItemCount always return 0 for them.
     private static readonly Dictionary<string, uint> KeyIdByName = new(StringComparer.OrdinalIgnoreCase);
+    // CN EventItem enumeration can omit these old key items at plugin load; keep their row ids
+    // as a fallback (language-independent, one row per dungeon drop).
+    private static readonly Dictionary<string, uint> KeyItemIdFallbacks = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["巴特拉尔的尖角"] = 2001528,
+        ["6号哥布林钢板"] = 2001529,
+        ["那罗希摩的皮膜"] = 2001530,
+        ["芬里尔的尖牙"] = 2001531,
+        ["黄辉石"] = 2001532,
+        ["虚无魔布"] = 2001533,
+        ["无限城纸片"] = 2001534,
+        ["苍茫玉"] = 2001535,
+        ["冬贝利王的血液"] = 2001536,
+        ["岩窟王的血液"] = 2001537,
+        ["克拉肯的血液"] = 2001538,
+        ["代言者的血液"] = 2001539,
+        ["古城的秘宝"] = 2001540,
+        ["灯塔的秘宝"] = 2001541,
+        ["墓园的秘宝"] = 2001542,
+        ["城塞的秘宝"] = 2001543,
+    };
+
     private static readonly List<string> Unresolved = new();
     private static bool _resolved;
 
@@ -691,6 +713,8 @@ public static class BravesData
                     IdByName[key] = id;
                 else if (keyByName.TryGetValue(key, out var kid))
                     KeyIdByName[key] = kid; // a Key Item (dungeon drop): counted via KeyItemCount
+                else if (KeyItemIdFallbacks.TryGetValue(key, out var fallback))
+                    KeyIdByName[key] = fallback;
                 else
                     Unresolved.Add(m.ItemName);
             }

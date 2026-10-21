@@ -40,6 +40,11 @@ internal static unsafe class Mount
         // code only checked Mounted, so a descent in progress could be re-mounted underneath it.
         if (!IsGrounded() || Landing)
             return;
+        // Inside an active FATE there is nothing worth mounting for: the next goal is a ring mob
+        // a few yalms away, and mounting/dismounting every time the target flips is the reported
+        // "up/down/up/down while killing FATE mobs" loop. Travel to the FATE happens before this.
+        if (GameState.CurrentFateId() != 0)
+            return;
         if (Plugin.Condition[ConditionFlag.InCombat]
             || Plugin.Condition[ConditionFlag.BoundByDuty]
             || Plugin.Condition[ConditionFlag.Casting])
