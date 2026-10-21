@@ -2,7 +2,7 @@
   "Author": "OmegaJackie",
   "Name": "Relicable",
   "InternalName": "Relicable",
-  "AssemblyVersion": "1.5.9.9",
+  "AssemblyVersion": "1.5.9.91",
   "Punchline": "自动推进 ARR 黄道古武任务线",
   "Description": "面向 ARR 黄道古武任务线的数据驱动自动化引擎，调度 vnavmesh、Rotation Solver Reborn、Lifestream、TextAdvance 与 AutoDuty。",
   "ApplicableVersion": "any",
