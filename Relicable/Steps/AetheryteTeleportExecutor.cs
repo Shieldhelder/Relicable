@@ -53,6 +53,11 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     private const long AirborneGiveUpMs = 10000;
     // Lifestream/Teleport refuses to start immediately after dismount; mirror ATH's settle.
     private const long PostDismountMs = 600;
+    // After the loading screen clears, wait one more settle window before handing the next step
+    // control. The object table can still expose the OLD zone's position for a frame or two; a
+    // follow-up NpcInteractor/MoveToFlag that starts immediately then queues a vnav path from the
+    // previous zone, which looks like the character being stuck/sliding once the black screen ends.
+    private const long ArrivalSettleMs = 800;
 
     private ushort _destTerritory;
     private bool _resolved;
@@ -61,6 +66,7 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     private int _attempts;
     private long _lastAttemptTicks;
     private bool _castSeen;   // the Teleport cast was observed since the last attempt
+    private long _arrivedSince; // settle clock after the destination zone finishes loading
     private long _stateLog;
     private long _combatSince; // when we started waiting for combat to drop (0 = not waiting)
     // CombatAssist.DefendSelf's per-caller latch: the id we last armed the backend for, so the mode
@@ -78,6 +84,7 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         _resolveFailed = false;
         _safeSince = 0;
         _castSeen = false;
+        _arrivedSince = 0;
         _stateLog = 0;
         _combatSince = 0;
         _defendArmedId = 0;
@@ -175,9 +182,15 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
             return ExecutorStatus.InProgress;
         }
 
-        // Arrived: in the destination territory and no longer zoning.
+        // Arrived: in the destination territory and no longer zoning. Hold one settle window after
+        // the loading screen before completing, so the next step does not issue vnav movement from
+        // the stale pre-teleport position while the client is still swapping the object table.
         if (Teleporter.InTerritory(_destTerritory) && !Teleporter.IsZoning() && Teleporter.PlayerReady())
         {
+            if (_arrivedSince == 0)
+                _arrivedSince = Environment.TickCount64;
+            if (Environment.TickCount64 - _arrivedSince < ArrivalSettleMs)
+                return ExecutorStatus.InProgress;
             DebugLog.Verbose($"Teleport: arrived in territory {_destTerritory}");
             return ExecutorStatus.Complete;
         }

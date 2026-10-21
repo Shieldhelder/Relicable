@@ -145,6 +145,7 @@ internal sealed unsafe class LeveRunner
     private long _startTicks;
     private long _actionThrottle;
     private long _completeDeadline;
+    private long _lastCompletionStop;
     private Vector3 _pos;
     private bool _confirmedActive;
     private bool _sawBound;      // we entered the in-leve (BoundByDuty) state; robust completion signal
@@ -204,6 +205,7 @@ internal sealed unsafe class LeveRunner
         _startTicks = Environment.TickCount64;
         _actionThrottle = 0;
         _completeDeadline = 0;
+        _lastCompletionStop = 0;
         _confirmedActive = false;
         _sawBound = false;
         _lastIdleLog = 0;
@@ -311,6 +313,14 @@ internal sealed unsafe class LeveRunner
                 ctx.Navmesh.Stop();
                 ctx.Rotation.Disable();
                 _completeDeadline = Environment.TickCount64 + CompleteGraceMs;
+                _lastCompletionStop = Environment.TickCount64;
+            }
+            else
+            {
+                // Keep the mesh stopped for the whole completion grace / loading transition. A
+                // single Stop can be lost when the game is between areas; without this the old
+                // anchor path resumes once the black screen ends and the character visibly lurches.
+                KeepNavStopped(ctx);
             }
             if (Environment.TickCount64 < _completeDeadline)
                 return false;
@@ -324,7 +334,10 @@ internal sealed unsafe class LeveRunner
             if (DialogueMenu.IsOpen("SelectYesno"))
             {
                 if (Environment.TickCount64 - _completeDeadline < CompleteHardCapMs)
+                {
+                    KeepNavStopped(ctx);
                     return false;
+                }
                 DialogueMenu.LogOpenMenus($"Leve {_leveId} completion: return prompt not clearing");
             }
             // "run ended", NOT "objective credited": this fires when the leve leaves the active
@@ -1236,6 +1249,15 @@ internal sealed unsafe class LeveRunner
         var agent = AgentQuestJournal.Instance();
         if (agent != null)
             agent->OpenForQuest(_leveId, 2, keepOpen: true);
+    }
+
+    private void KeepNavStopped(ExecutionContext ctx)
+    {
+        if (Environment.TickCount64 - _lastCompletionStop < 250)
+            return;
+        _lastCompletionStop = Environment.TickCount64;
+        ctx.Navmesh.Stop();
+        ctx.Rotation.Disable();
     }
 
     private bool Finish(ExecutionContext ctx)
