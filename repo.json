@@ -33,8 +33,8 @@
     "IsTestingExclusive": false,
     "AcceptsFeedback": false,
     "FeedbackMessage": "请在 GitHub 反馈问题：https://github.com/Shieldhelder/Relicable/issues",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/plugins/Relicable.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/plugins/Relicable.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/plugins/Relicable.zip"
+    "DownloadLinkInstall": "https://github.com/Shieldhelder/Relicable/releases/download/v1.5.9.8/Relicable.zip",
+    "DownloadLinkUpdate": "https://github.com/Shieldhelder/Relicable/releases/download/v1.5.9.8/Relicable.zip",
+    "DownloadLinkTesting": "https://github.com/Shieldhelder/Relicable/releases/download/v1.5.9.8/Relicable.zip"
   }
 ]
