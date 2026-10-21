@@ -1185,6 +1185,11 @@ internal static class Fates
         {
             if (avoidId != 0 && f.FateId == avoidId)
                 continue;
+            // Atma's "any active FATE" mode is for combat credit. Collection FATEs (hand an item
+            // to an ObjectiveNpc) do not progress the atma farm and would park the run in a
+            // hand-in loop, so skip them when choosing a destination.
+            if (IsCollectionFate(f))
+                continue;
             // Running FATEs, PLUS not-yet-started NPC-initiated ones: a "speak to begin" boss FATE has a
             // MotivationNpc and sits in Preparing until interacted with, so including it here lets the
             // Atma "any FATE in zone" mode walk over and START it (DriveFateStart) instead of treating
@@ -1201,6 +1206,20 @@ internal static class Fates
             }
         }
         return best;
+    }
+
+    // True when the FATE is a collection/hand-in FATE. FateContext.ObjectiveNpc is the NPC that
+    // accepts the collected item; ReqEventItem / TurnInEventItem are the item links. A normal
+    // kill FATE leaves all three unset. 0 / 0xE0000000 means "none".
+    private static unsafe bool IsCollectionFate(IFate fate)
+    {
+        if (fate.Address == nint.Zero)
+            return false;
+        var ctx = (CSFateContext*)fate.Address;
+        var objectiveNpc = ctx->ObjectiveNpc;
+        return (objectiveNpc != 0 && objectiveNpc != 0xE0000000)
+               || ctx->ReqEventItem != 0
+               || ctx->TurnInEventItem != 0;
     }
 
     // True when the FATE is NPC-initiated -- it carries a MotivationNpc (start NPC) id. Read straight
