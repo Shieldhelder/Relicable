@@ -158,10 +158,6 @@ their notices are listed in [NOTICE.md](NOTICE.md).
 
 ---
 
----
-
----
-
 ## 国服中文本地化分支说明（追加）
 
 本仓库是 `Shieldhelder/Relicable` 的国服中文本地化分支。
