@@ -32,6 +32,13 @@ public sealed class Targeting
 {
     private readonly IObjectProvider _provider;
 
+    // Sticky lock for a named FATE objective (see NearestHostileInFate). Several 起风珠 can be
+    // alive at once; re-picking the nearest every tick would flip the hard target (and RSR Manual
+    // target) between two equally close orbs. Keep the first acquired one until it dies/unloads.
+    private ushort _priorityFateId;
+    private string? _priorityName;
+    private ulong _priorityObjectId;
+
     public Targeting(IObjectProvider provider) => _provider = provider;
 
     // Find the nearest hostile, targetable, alive BattleNpc matching name. When
@@ -148,12 +155,26 @@ public sealed class Targeting
         // nearest hostile so the FATE still makes progress between spawns.
         if (!string.IsNullOrEmpty(priorityName))
         {
+            var locked = _priorityFateId == fateId
+                         && string.Equals(_priorityName, priorityName, StringComparison.Ordinal)
+                         && _priorityObjectId != 0
+                ? candidates.FirstOrDefault(o => o.GameObjectId == _priorityObjectId)
+                : null;
+            if (locked != null)
+                return locked;
+
+            _priorityObjectId = 0;
             var priority = candidates
                 .Where(o => string.Equals(o.Name.TextValue, priorityName, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(o => Vector3.DistanceSquared(me, o.Position))
                 .FirstOrDefault();
             if (priority != null)
+            {
+                _priorityFateId = fateId;
+                _priorityName = priorityName;
+                _priorityObjectId = priority.GameObjectId;
                 return priority;
+            }
         }
 
         return candidates
