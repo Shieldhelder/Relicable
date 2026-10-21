@@ -49,8 +49,8 @@ public sealed class BravesMaterial
 
 // Static content + id resolution for the Zodiac Braves (il125) stage shopping list,
 // transcribed from the FFXIV Console Games Wiki (Zodiac_Braves_Weapons/Quest). The stage
-// is: "Wherefore Art Thou, Zodiac" -> four repeatable material quests (A Ponze of Flesh,
-// Labor of Love, Method in His Malice, A Treasured Mother) -> "His Dark Materia" ->
+// is: "踏上黄道的征途" -> four repeatable material quests (A Ponze of Flesh,
+// Labor of Love, Method in His Malice, A Treasured Mother) -> "大器晚成" ->
 // Jalzahn's (guaranteed) Zodiac Weapon Recreation. Each material quest consumes:
 //   1 Bombard Core (20,000 GC seals), 1 Sacred Spring Water (200 Poetics), 1 zone-vendor
 //   item (100,000 gil), 2 HQ level-50 3-star crafted items, and 4 dungeon drops.
@@ -62,12 +62,12 @@ public static class BravesData
     // The umbrella quest that OPENS the Braves stage. Taken from Jalzahn (Quest.csv 65892, ACTOR0
     // 1008948), and until it is taken none of the four material quests are offered at all -- which is
     // why a Nexus weapon with nothing accepted has no work and the run used to stop dead.
-    public const string QuestZodiac = "Wherefore Art Thou, Zodiac";
+    public const string QuestZodiac = "踏上黄道的征途";
 
-    public const string QuestPonze = "A Ponze of Flesh";
-    public const string QuestLabor = "Labor of Love";
-    public const string QuestMethod = "Method in His Malice";
-    public const string QuestMother = "A Treasured Mother";
+    public const string QuestPonze = "滴水之恩";
+    public const string QuestLabor = "挑战未知的工匠";
+    public const string QuestMethod = "激情与梦想";
+    public const string QuestMother = "慈母手中物";
 
     public const long GilVendorCost = 100_000;
     public const long SealsPerCore = 20_000;
@@ -87,69 +87,69 @@ public static class BravesData
         // ---- Grand Company seals: 4x Bombard Core (one per material quest) ----
         new BravesMaterial
         {
-            ItemName = "Bombard Core", Quantity = 4, Source = BravesSource.VendorSeals,
-            FixedCost = SealsPerCore, Quest = "all four material quests",
-            Where = "Grand Company Quartermaster (Second Lieutenant or higher)",
+            ItemName = "大炎兽核心", Quantity = 4, Source = BravesSource.VendorSeals,
+            FixedCost = SealsPerCore, Quest = "四个材料任务",
+            Where = "大国防联军军需官（少尉及以上）",
         },
 
         // ---- Poetics: 4x Sacred Spring Water (one per material quest) ----
         new BravesMaterial
         {
-            ItemName = "Sacred Spring Water", Quantity = 4, Source = BravesSource.VendorPoetics,
-            FixedCost = PoeticsPerWater, Quest = "all four material quests",
-            Where = "any Rowena's Representative, or Hismena / Auriana at Revenant's Toll, Mor Dhona (Poetics)",
+            ItemName = "灵峰泉水", Quantity = 4, Source = BravesSource.VendorPoetics,
+            FixedCost = PoeticsPerWater, Quest = "四个材料任务",
+            Where = "任意 罗薇娜的代表，或 丧灵钟, 摩杜纳 的 希丝梅娜 / 奥里亚娜（诗学）",
             Territory = MorDhona, MapX = 22.7f, MapY = 6.7f,
         },
 
         // ---- Gil vendor items: 100,000 gil each, one per material quest ----
         new BravesMaterial
         {
-            ItemName = "Bronze Lake Crystal", Quantity = 1, Source = BravesSource.VendorGil,
+            ItemName = "石绿湖水晶", Quantity = 1, Source = BravesSource.VendorGil,
             FixedCost = GilVendorCost, Quest = QuestPonze,
-            Where = "Junkmonger, Jijiroon's Trading Post, Upper La Noscea (X:26.1 Y:26.4)",
+            Where = "杂货商，吉吉卢恩交易站, 拉诺西亚高地（X:26.1 Y:26.4）",
             Territory = UpperLaNoscea, MapX = 26.1f, MapY = 26.4f,
         },
         new BravesMaterial
         {
-            ItemName = "Allagan Resin", Quantity = 1, Source = BravesSource.VendorGil,
+            ItemName = "亚拉戈树脂", Quantity = 1, Source = BravesSource.VendorGil,
             FixedCost = GilVendorCost, Quest = QuestLabor,
-            Where = "Merchant & Mender, Forgotten Springs, Southern Thanalan (X:15.9 Y:29.0)",
+            Where = "商人兼修理工，遗忘绿洲, 南萨纳兰（X:15.9 Y:29.0）",
             Territory = SouthernThanalan, MapX = 15.9f, MapY = 29.0f,
         },
         new BravesMaterial
         {
-            ItemName = "Furite Sand", Quantity = 1, Source = BravesSource.VendorGil,
+            ItemName = "战神沙", Quantity = 1, Source = BravesSource.VendorGil,
             FixedCost = GilVendorCost, Quest = QuestMethod,
-            Where = "Merchant & Mender, Whitebrim Front, Coerthas Central Highlands (X:12.0 Y:16.5)",
+            Where = "商人兼修理工，白云崖前哨, 库尔札斯中央高地（X:12.0 Y:16.5）",
             Territory = CoerthasCentralHighlands, MapX = 12.0f, MapY = 16.5f,
         },
         new BravesMaterial
         {
-            ItemName = "Brass Kettle", Quantity = 1, Source = BravesSource.VendorGil,
+            ItemName = "黄铜壶", Quantity = 1, Source = BravesSource.VendorGil,
             FixedCost = GilVendorCost, Quest = QuestMother,
-            Where = "Tool Supplier & Mender, Hyrstmill, North Shroud (X:30.4 Y:19.7)",
+            Where = "工具商兼修理工，林场水车, 黑衣森林北部林区（X:30.4 Y:19.7）",
             Territory = NorthShroud, MapX = 30.4f, MapY = 19.7f,
         },
 
         // ---- Crafted (HQ level-50 3-star) -- 8 items, 2 per material quest ----
-        new BravesMaterial { ItemName = "Perfect Firewood", Source = BravesSource.Craft, Quest = QuestPonze,  CraftJob = "Carpenter",     DesynthFrom = "Aged Spear" },
-        new BravesMaterial { ItemName = "Furnace Ring",     Source = BravesSource.Craft, Quest = QuestPonze,  CraftJob = "Goldsmith",     DesynthFrom = "Aged Ring" },
-        new BravesMaterial { ItemName = "Perfect Pestle",   Source = BravesSource.Craft, Quest = QuestLabor,  CraftJob = "Blacksmith",    DesynthFrom = "Aged Pestle" },
-        new BravesMaterial { ItemName = "Perfect Mortar",   Source = BravesSource.Craft, Quest = QuestLabor,  CraftJob = "Armorer",       DesynthFrom = "Aged Mortar" },
-        new BravesMaterial { ItemName = "Perfect Vellum",   Source = BravesSource.Craft, Quest = QuestMethod, CraftJob = "Leatherworker", DesynthFrom = "Aged Grimoire" },
-        new BravesMaterial { ItemName = "Perfect Pounce",   Source = BravesSource.Craft, Quest = QuestMethod, CraftJob = "Alchemist",     DesynthFrom = "Aged Phial" },
-        new BravesMaterial { ItemName = "Perfect Cloth",    Source = BravesSource.Craft, Quest = QuestMother, CraftJob = "Weaver",        DesynthFrom = "Aged Robe" },
-        new BravesMaterial { ItemName = "Tailor-made Eel Pie", Source = BravesSource.Craft, Quest = QuestMother, CraftJob = "Culinarian", DesynthFrom = "Aged Decanter" },
+        new BravesMaterial { ItemName = "高质的木柴", Source = BravesSource.Craft, Quest = QuestPonze,  CraftJob = "木工",     DesynthFrom = "年代久远的长枪" },
+        new BravesMaterial { ItemName = "熔火指环",     Source = BravesSource.Craft, Quest = QuestPonze,  CraftJob = "雕金匠",     DesynthFrom = "年代久远的指环" },
+        new BravesMaterial { ItemName = "高质的钵杵",   Source = BravesSource.Craft, Quest = QuestLabor,  CraftJob = "锻铁匠",    DesynthFrom = "年代久远的钵杵" },
+        new BravesMaterial { ItemName = "高质的研钵",   Source = BravesSource.Craft, Quest = QuestLabor,  CraftJob = "铸甲匠",       DesynthFrom = "年代久远的研钵" },
+        new BravesMaterial { ItemName = "高质的羊皮纸",   Source = BravesSource.Craft, Quest = QuestMethod, CraftJob = "制革匠", DesynthFrom = "年代久远的魔导书" },
+        new BravesMaterial { ItemName = "高质的安定粉",   Source = BravesSource.Craft, Quest = QuestMethod, CraftJob = "炼金术士",     DesynthFrom = "年代久远的药瓶" },
+        new BravesMaterial { ItemName = "高质的古布料",    Source = BravesSource.Craft, Quest = QuestMother, CraftJob = "裁衣匠",        DesynthFrom = "年代久远的法袍" },
+        new BravesMaterial { ItemName = "秘制鳗鱼派", Source = BravesSource.Craft, Quest = QuestMother, CraftJob = "烹调师", DesynthFrom = "年代久远的酒瓶" },
 
         // ---- Desynth source items: 3,000 gil each, only needed if crafting ----
-        new BravesMaterial { ItemName = "Aged Spear",    Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestPonze,  Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Aged Spear Shaft)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Ring",     Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestPonze,  Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Aged Eye of Fire)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Pestle",   Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestLabor,  Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Aged Pestle Pieces)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Mortar",   Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestLabor,  Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Aged Mortar Pieces)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Grimoire", Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMethod, Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Aged Vellum)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Phial",    Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMethod, Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Dried Ether)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Robe",     Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMother, Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Stained Cloth)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
-        new BravesMaterial { ItemName = "Aged Decanter", Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMother, Where = "Merchant & Mender, The Silver Bazaar, Western Thanalan (desynth for Vintage Cooking Sherry)", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的长枪",    Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestPonze,  Where = "商人兼修理工，白银集市, 西萨纳兰（分解 古枪杆 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的指环",     Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestPonze,  Where = "商人兼修理工，白银集市, 西萨纳兰（分解 古火眼石 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的钵杵",   Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestLabor,  Where = "商人兼修理工，白银集市, 西萨纳兰（分解 古钵杵头 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的研钵",   Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestLabor,  Where = "商人兼修理工，白银集市, 西萨纳兰（分解 古研钵碎片 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的魔导书", Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMethod, Where = "商人兼修理工，白银集市, 西萨纳兰（分解 古羊皮纸 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的药瓶",    Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMethod, Where = "商人兼修理工，白银集市, 西萨纳兰（分解 干燥以太药 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的法袍",     Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMother, Where = "商人兼修理工，白银集市, 西萨纳兰（分解 肮脏的古布料 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
+        new BravesMaterial { ItemName = "年代久远的酒瓶", Source = BravesSource.DesynthSource, FixedCost = DesynthSourceGil, Quest = QuestMother, Where = "商人兼修理工，白银集市, 西萨纳兰（分解 珍藏料酒 获得）", Territory = WesternThanalan, MapX = 25.0f, MapY = 24.6f },
 
         // ---- Dungeon drops: 16 total, 4 per material quest (untradable; must be farmed) ----
         // RequestedAtSequences = the live BravesQuest sequence(s) at which the quest actually asks for
@@ -162,10 +162,10 @@ public static class BravesData
         // this same live sequence value and whose ToDoLocation names the duty: Ponze 2,2,4,4 / Labor
         // 2,2,4,4 / Method 1,3,5,7 / Mother 3,3,3,5. Every number below matches, including the Labor
         // pair that had only been derived by analogy.
-        new BravesMaterial { ItemName = "Horn of the Beast",   Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "Dzemael Darkhold",           RequestedAtSequences = new[] { 2 } },
-        new BravesMaterial { ItemName = "Gobmachine Bangplate", Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "Brayflox's Longstop (Hard)", RequestedAtSequences = new[] { 2 } },
-        new BravesMaterial { ItemName = "Narasimha Hide",      Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "Halatali (Hard)",            RequestedAtSequences = new[] { 4 } },
-        new BravesMaterial { ItemName = "Sickle Fang",         Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "Snowcloak",                  RequestedAtSequences = new[] { 4 } },
+        new BravesMaterial { ItemName = "巴特拉尔的尖角",   Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "山中战线泽梅尔要塞",           RequestedAtSequences = new[] { 2 } },
+        new BravesMaterial { ItemName = "6号哥布林钢板", Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "纷争要地布雷福洛克斯野营地", RequestedAtSequences = new[] { 2 } },
+        new BravesMaterial { ItemName = "那罗希摩的皮膜",      Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "剑斗领域日影地修炼所",            RequestedAtSequences = new[] { 4 } },
+        new BravesMaterial { ItemName = "芬里尔的尖牙",         Source = BravesSource.DungeonDrop, Quest = QuestPonze, Where = "凛冽洞天披雪大冰壁",                  RequestedAtSequences = new[] { 4 } },
 
         // Labor of Love: CORRECTED from a live /relic bravesseq (2026-07-18). The quest was stuck at
         // sequence 2 with Vale Bubo (seq 2) obtained but Voidweave NOT held, so seq 2 requests BOTH -- the
@@ -174,20 +174,20 @@ public static class BravesData
         // held item leaving the quest parked proves the batch needs the other one too. The earlier 2/3/5/6
         // "one per sequence" was a bad guess. The seq-4 pair (derived by analogy at the time) is now
         // confirmed by Quest.TodoParams: seq 4 points at The Lost City of Amdapor and Sastasha (Hard).
-        new BravesMaterial { ItemName = "Vale Bubo",      Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "The Aurum Vale",          RequestedAtSequences = new[] { 2 } },
-        new BravesMaterial { ItemName = "Voidweave",      Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "Haukke Manor (Hard)",     RequestedAtSequences = new[] { 2 } },
-        new BravesMaterial { ItemName = "Amdapor Vellum", Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "The Lost City of Amdapor", RequestedAtSequences = new[] { 4 } },
-        new BravesMaterial { ItemName = "Indigo Pearl",   Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "Sastasha (Hard)",         RequestedAtSequences = new[] { 4 } },
+        new BravesMaterial { ItemName = "黄辉石",      Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "毒雾洞窟黄金谷",          RequestedAtSequences = new[] { 2 } },
+        new BravesMaterial { ItemName = "虚无魔布",      Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "恶灵府邸静语庄园",     RequestedAtSequences = new[] { 2 } },
+        new BravesMaterial { ItemName = "无限城纸片", Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "腐坏遗迹无限城市街古迹", RequestedAtSequences = new[] { 4 } },
+        new BravesMaterial { ItemName = "苍茫玉",   Source = BravesSource.DungeonDrop, Quest = QuestLabor, Where = "逆转要害沙斯塔夏溶洞",         RequestedAtSequences = new[] { 4 } },
 
-        new BravesMaterial { ItemName = "Tonberry King Blood", Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "The Wanderer's Palace",         RequestedAtSequences = new[] { 1 } },
-        new BravesMaterial { ItemName = "Royal Gigant Blood",  Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "Copperbell Mines (Hard)",        RequestedAtSequences = new[] { 3 } },
-        new BravesMaterial { ItemName = "Kraken Blood",        Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "Hullbreaker Isle",              RequestedAtSequences = new[] { 5 } },
-        new BravesMaterial { ItemName = "Vicegerent Blood",    Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "The Sunken Temple of Qarn (Hard)", RequestedAtSequences = new[] { 7 } },
+        new BravesMaterial { ItemName = "冬贝利王的血液", Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "神灵圣域放浪神古神殿",         RequestedAtSequences = new[] { 1 } },
+        new BravesMaterial { ItemName = "岩窟王的血液",  Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "骚乱坑道铜铃铜山",        RequestedAtSequences = new[] { 3 } },
+        new BravesMaterial { ItemName = "克拉肯的血液",        Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "财宝传说破舰岛",              RequestedAtSequences = new[] { 5 } },
+        new BravesMaterial { ItemName = "代言者的血液",    Source = BravesSource.DungeonDrop, Quest = QuestMethod, Where = "苏醒遗迹喀恩埋没圣堂", RequestedAtSequences = new[] { 7 } },
 
-        new BravesMaterial { ItemName = "Lost Treasure of Amdapor",                Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "Amdapor Keep",                RequestedAtSequences = new[] { 3 } },
-        new BravesMaterial { ItemName = "Lost Treasure of Pharos Sirius",          Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "Pharos Sirius",               RequestedAtSequences = new[] { 3 } },
-        new BravesMaterial { ItemName = "Lost Treasure of the Tam-Tara Deepcroft", Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "The Tam-Tara Deepcroft (Hard)", RequestedAtSequences = new[] { 3 } },
-        new BravesMaterial { ItemName = "Lost Treasure of the Stone Vigil",        Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "The Stone Vigil (Hard)",       RequestedAtSequences = new[] { 5 } },
+        new BravesMaterial { ItemName = "古城的秘宝",                Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "邪教驻地无限城古堡",                RequestedAtSequences = new[] { 3 } },
+        new BravesMaterial { ItemName = "灯塔的秘宝",          Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "领航明灯天狼星灯塔",               RequestedAtSequences = new[] { 3 } },
+        new BravesMaterial { ItemName = "墓园的秘宝", Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "惨剧灵殿塔姆·塔拉墓园", RequestedAtSequences = new[] { 3 } },
+        new BravesMaterial { ItemName = "城塞的秘宝",        Source = BravesSource.DungeonDrop, Quest = QuestMother, Where = "激战城塞石卫塔",       RequestedAtSequences = new[] { 5 } },
     };
 
     private static readonly Dictionary<string, uint> IdByName = new(StringComparer.OrdinalIgnoreCase);
@@ -261,10 +261,10 @@ public static class BravesData
     public static string RewardItemName(string questName)
         => (questName?.Trim() ?? string.Empty) switch
         {
-            QuestPonze  => "Book of Skylight",
-            QuestLabor  => "Zodium",
-            QuestMethod => "Zodiac Scroll",
-            QuestMother => "Flawless Alexandrite",
+            QuestPonze  => "«星天文书»",
+            QuestLabor  => "黄道物质",
+            QuestMethod => "黄道书卷",
+            QuestMother => "无瑕的星光变石",
             _ => string.Empty,
         };
 
@@ -370,12 +370,12 @@ public static class BravesData
             // The umbrella quest is Jalzahn's, at the Hyrstmill anvil -- the same NPC and approach spot
             // the four relic enhancements use (NexusData), so it is taken from there rather than
             // re-authored here.
-            QuestZodiac => new("Jalzahn", NexusData.JalzahnNpcId, NexusData.JalzahnTerritory,
-                NexusData.JalzahnPosition, "Hyrstmill, North Shroud"),
-            QuestPonze  => new("Papana",       1010809, 156, new Vector3(73.1265f, 33.0666f, -704.391f), "Revenant's Toll, Mor Dhona"),
-            QuestLabor  => new("Guiding Star", 1006971, 156, new Vector3(24.3083f, 29.0217f, -726.856f), "Revenant's Toll, Mor Dhona"),
-            QuestMethod => new("Adkin",        1010810, 141, new Vector3(109.488f, 31f,      -388.829f), "Black Brush Station, Central Thanalan"),
-            QuestMother => new("Brangwine",    1006981, 156, new Vector3(25.7269f, 29f,      -738.206f), "Revenant's Toll, Mor Dhona"),
+            QuestZodiac => new("加尔赞", NexusData.JalzahnNpcId, NexusData.JalzahnTerritory,
+                NexusData.JalzahnPosition, "林场水车, 黑衣森林北部林区"),
+            QuestPonze  => new("帕帕娜",       1010809, 156, new Vector3(73.1265f, 33.0666f, -704.391f), "丧灵钟, 摩杜纳"),
+            QuestLabor  => new("盖丁·斯塔", 1006971, 156, new Vector3(24.3083f, 29.0217f, -726.856f), "丧灵钟, 摩杜纳"),
+            QuestMethod => new("阿德金",        1010810, 141, new Vector3(109.488f, 31f,      -388.829f), "Black Brush Station, Central Thanalan"),
+            QuestMother => new("布兰格维茵",    1006981, 156, new Vector3(25.7269f, 29f,      -738.206f), "丧灵钟, 摩杜纳"),
             _ => null,
         };
 
@@ -386,7 +386,7 @@ public static class BravesData
     private static BravesNpc? Reporter(string? questName)
         => (questName?.Trim() ?? string.Empty) switch
         {
-            QuestMother => new("Ealdwine", 1010811, 138, new Vector3(645.282f, 5.632f, 551.612f), "Swiftperch, Western La Noscea"),
+            QuestMother => new("艾尔德瓦因", 1010811, 138, new Vector3(645.282f, 5.632f, 551.612f), "雨燕塔殖民地, 西拉诺西亚"),
             var other => Bookend(other),
         };
 
@@ -404,7 +404,7 @@ public static class BravesData
     public static (uint QuestId, string Name, string Npc, string Where) Prerequisite(string questName)
         => (questName?.Trim() ?? string.Empty) switch
         {
-            QuestMother => (66676u, "One Man's Trash", "Ealdwine", "Swiftperch, Western La Noscea"),
+            QuestMother => (66676u, "寻宝猎人的人间惨剧", "艾尔德瓦因", "雨燕塔殖民地, 西拉诺西亚"),
             _ => (0u, string.Empty, string.Empty, string.Empty),
         };
 

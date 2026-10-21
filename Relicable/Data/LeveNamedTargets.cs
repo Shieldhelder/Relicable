@@ -18,18 +18,18 @@ public static class LeveNamedTargets
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             // Leve 848: seek out and slay the giant Mimas; the "help close by" (adds) need not die.
-            ["Someone's Got a Big Mouth"] = "Mimas",
+            ["歼敌指令：怒号的米玛斯"] = "怒号的米玛斯",
 
             // Leve 860 (Coerthas / Whitebrim; the game's CompanyLeveSummon rule; Leve[1] of Trials-of-
-            // the-Braves book 3): the "frost aevis" SUMMONS adds (dragonfly chaser / red aevis /
+            // the-Braves book 3): the "冰霜龙鸟" SUMMONS adds (dragonfly chaser / red aevis /
             // blizzard biast) as it fights, but only slaying the aevis itself (1/1) completes the leve,
             // so prefer it and ignore the summoned adds rather than risk tunnelling the respawning adds.
-            ["If You Put It That Way"] = "frost aevis",
+            ["歼敌指令：冰霜龙鸟"] = "冰霜龙鸟",
 
             // Leve 873 (Mor Dhona; the third CompanyLeveSummon book leve). The summoner is the first /
-            // highest-level struct enemy "Okeanos the Red" (summons gigas mastiff / beggar sozu /
+            // highest-level struct enemy "红发的俄刻阿诺斯" (summons gigas mastiff / beggar sozu /
             // beggar bonze); slaying it completes the leve. Same derivation as the two above.
-            ["Who Writes History"] = "Okeanos the Red",
+            ["歼敌指令：红发的俄刻阿诺斯"] = "红发的俄刻阿诺斯",
         };
 
     // The priority kill-target for an accepted leve name, or null when the leve is not an authored

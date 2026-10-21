@@ -171,8 +171,8 @@ public sealed class RelicController
                 || o.Completion.Kind != CompletionKind.ItemCount)
                 return string.Empty;
             var target = AtmaTarget(o);
-            return $"This zone's atma: {GameState.InventoryCount(o.Completion.ItemId)}/{target} " +
-                   "held, then on to the next zone.";
+            return $"本区域魂晶：已持有 {GameState.InventoryCount(o.Completion.ItemId)}/{target}，" +
+                   "之后前往下一区域。";
         }
     }
 
@@ -208,27 +208,27 @@ public sealed class RelicController
     {
         var equipped = GameState.EquippedRelicItemId();
         if (equipped == 0)
-            return "no relic weapon is equipped. Equip the Atma weapon whose books you finished, then run this again.";
+            return "未装备古武。请装备你已完成书页的魂灵武器，然后再次执行此命令。";
 
         var stage = GameState.EquippedRelicStage();
         if ((int)stage >= (int)RelicStage.Animus)
-            return $"the equipped weapon is already {stage}, so its Animus enhancement is done -- nothing to record.";
+            return $"已装备的武器已经是 {stage}，其魂灵强化已完成——无需记录。";
         if (stage != RelicStage.Atma)
-            return $"the equipped weapon is {stage}, not an Atma weapon. The Trials of the Braves are done ON an " +
-                   "Atma weapon, so equip that one first.";
+            return $"已装备的武器是 {stage}，不是魂灵武器。黄道文书需要在魂灵武器上完成，" +
+                   "请先装备它。";
 
         AnimusWrapWeaponId = equipped;
-        // Also overrides a "Jalzahn declined this weapon" conclusion from earlier in the session:
+        // Also overrides a "加尔赞 declined this weapon" conclusion from earlier in the session:
         // the user is telling us directly, and they outrank an inference drawn from a failed menu.
         _animusUpgradeRefusedWeaponId = 0;
         _animusUpgradeFailures = 0;
         var note = GameState.ActiveRelicNoteId();
         var incomplete = GameState.IncompleteActiveBookSlots();
         if (incomplete.Count > 0)
-            return $"recorded, but note {note} still shows incomplete slot(s): {string.Join(", ", incomplete)}. " +
-                   "Jalzahn will not offer the enhancement until the book is actually finished.";
-        return $"recorded: the books for this Atma weapon are finished (note {note}). /relic start will now go to " +
-               "Jalzahn (Fallgourd Float, North Shroud) for the Atma -> Animus enhancement.";
+            return $"已记录，但 Note {note} 仍显示未完成的槽位：{string.Join(", ", incomplete)}。" +
+                   "在书真正完成之前，加尔赞 不会提供强化。";
+        return $"已记录：这把魂灵武器的书已完成（Note {note}）。/relic start 现在会前往 " +
+               "加尔赞（秋瓜浮村, 黑衣森林北部林区）进行魂灵 → 新星强化。";
     }
 
     // Replace the objective set (used by /relic reload). Re-plans if mid-run.
@@ -299,7 +299,7 @@ public sealed class RelicController
         // objective, so the objective is what stops being selected.
         var accept = step.Type == StepType.AcceptBravesQuest;
         var skipId = accept ? BravesAcceptObjectiveId(quest) : _objective.Id;
-        var label = accept ? $"Accept '{quest}'" : _objective.DisplayName;
+        var label = accept ? $"接取 '{quest}'" : _objective.DisplayName;
 
         // Log what the engine actually read, not just the skip: this is the only place the
         // disagreement between "I already have this quest / I already did this" and what game memory
@@ -327,8 +327,8 @@ public sealed class RelicController
         else
             _state = State.SelectObjective;
 
-        return $"Skipped: {label}. Relicable will not pick it again this session " +
-               "(reload the plugin to un-skip it).";
+        return $"已跳过：{label}。本次会话中 Relicable 不会再选择它" +
+               "（重载插件可取消跳过）。";
     }
 
     // The skipped steps, for a stop message: a stage that has gone quiet because YOU waved its
@@ -339,7 +339,7 @@ public sealed class RelicController
             return string.Empty;
         var sb = new System.Text.StringBuilder();
         foreach (var name in _skippedObjectives.Values)
-            sb.Append($"\nSkipped by you (Skip Step): {name}. Reload the plugin to un-skip it.");
+            sb.Append($"\n已被你跳过（跳过步骤）：{name}。重载插件可取消跳过。");
         return sb.ToString();
     }
 
@@ -377,7 +377,7 @@ public sealed class RelicController
         _lastPathSeq = -1;
         _fateCheckedTick.Clear();
         _aggro.Reset();
-        // A fresh Start re-earns the "Jalzahn declined this weapon" conclusion rather than inheriting
+        // A fresh Start re-earns the "加尔赞 declined this weapon" conclusion rather than inheriting
         // it: the user may have fixed whatever actually blocked the enhancement (a full inventory, a
         // half-open menu), and re-trying costs a trip while being wrong costs nine books.
         _animusUpgradeTriedWeaponId = 0;
@@ -555,7 +555,7 @@ public sealed class RelicController
         // do. Checked here rather than at the upgrade site so a manual enhancement clears it too.
         if (AnimusWrapWeaponId != 0 && (int)GameState.EquippedRelicStage() >= (int)RelicStage.Animus)
         {
-            DebugLog.Info("The Atma -> Animus enhancement is done; clearing the books-driven marker " +
+            DebugLog.Info("The 魂晶 -> 魂灵 enhancement is done; clearing the books-driven marker " +
                           "so the next relic on this job grinds its own books.");
             AnimusWrapWeaponId = 0;
         }
@@ -615,7 +615,7 @@ public sealed class RelicController
             // completion is a re-armable inventory count -- the Novus Alexandrite farm
             // never reads "complete" once its Alexandrite is consumed -- parks the
             // engine there even for a player already holding a Nexus (or later) weapon.
-            // That is the "Nexus seen as Novus" symptom. Manual mode intentionally skips
+            // That is the "镇魂 seen as 新星" symptom. Manual mode intentionally skips
             // this so a passed stage can still be revisited to farm more.
             // The equipped read, or -- while a step has deliberately taken the weapon OFF for a
             // turn-in it could not otherwise make (the Jalzahn trades, the sequence-14 hand-over) --
@@ -652,7 +652,7 @@ public sealed class RelicController
             // Base-relic gate: the Atma+ stages upgrade an EXISTING relic, so the engine
             // must not advance into them while the equipped job's base-relic quest is
             // still in progress (sequence > 0) or has never been finished. This is keyed
-            // on the per-job quest "A Relic Reborn (<weapon>)", NOT on the equipped weapon
+            // on the per-job quest "复苏的上古武器 (<weapon>)", NOT on the equipped weapon
             // -- an unfinished relic equipped for the Part 5 beastmen hunt makes
             // EquippedRelicStage read "Relic", which previously let the engine wrongly
             // jump to Atma. The Relic pool is taken from the full incomplete set (not
@@ -674,12 +674,12 @@ public sealed class RelicController
                 {
                     var rawJob = BaseRelicState.ActiveClassJobId();
                     var jobName = GameState.ClassJobName(rawJob);
-                    StopWith($"A base-relic quest is active (sequence {liveSeq}) but the job could not be " +
-                             $"determined: the game reports ClassJob {rawJob}" +
+                    StopWith($"初始古武任务正在进行（序列 {liveSeq}），但无法确定职业：" +
+                             $"游戏报告的 ClassJob 是 {rawJob}" +
                              (jobName.Length > 0 ? $" ({jobName})" : string.Empty) +
-                             ". Every relic objective belongs to a specific job, so nothing can be selected. " +
-                             "If you are on Arcanist, equip your Summoner or Scholar soul crystal; otherwise " +
-                             "switch to the job whose relic you are building, then /relic start.");
+                             "。每个古武目标都属于特定职业，因此无法选择任何目标。" +
+                             "如果你正在使用秘术师，请装备召唤师或学者的灵魂水晶；否则" +
+                             "请切换到你要制作古武的职业，然后 /relic start。");
                     return;
                 }
 
@@ -704,18 +704,17 @@ public sealed class RelicController
                     //     there is no start work for this job -- do not re-accept a done quest.
                     if (BaseRelicState.IsBaseRelicObtained(activeJob))
                     {
-                        StopWith($"{RelicJobs.DisplayName(activeJob)}'s base relic is already complete; no " +
-                                 "start-of-line work for this job. Switch to the job whose relic you want to " +
-                                 "progress, then /relic start.");
+                        StopWith($"{RelicJobs.DisplayName(activeJob)} 的初始古武已经完成；此职业没有" +
+                                 "起始阶段的工作。请切换到你想推进古武的职业，然后 /relic start。");
                         return;
                     }
-                    // (b) The line is not unlocked, so "A Relic Reborn" cannot be accepted. Stop with
+                    // (b) The line is not unlocked, so "复苏的上古武器" cannot be accepted. Stop with
                     //     guidance instead of talking to Gerolt with no quest to accept and idling.
                     if (!BaseRelicState.RelicLineUnlocked())
                     {
-                        StopWith("Cannot start this relic: the Zodiac line is not unlocked yet. Complete " +
-                                      "'The Weaponsmith of Legend' (Nedrick Ironheart, Vesper Bay) -- and the ARR " +
-                                      "finale 'The Ultimate Weapon' -- then equip the class and /relic start.");
+                        StopWith("无法开始这把古武：黄道任务线尚未解锁。请先完成 " +
+                                      "「传说中的武器工匠」（奈德里克·艾恩哈特，黄昏湾）以及 ARR " +
+                                      "终章「超越幻想，究极神兵」，然后装备该职业并 /relic start。");
                         return;
                     }
                 }
@@ -741,9 +740,9 @@ public sealed class RelicController
                                 _acceptStalledSince = Environment.TickCount64;
                             else if (Environment.TickCount64 - _acceptStalledSince > AcceptStallMs)
                             {
-                                StopWith("Interacted with Gerolt but 'A Relic Reborn' was not accepted (the quest " +
-                                              "sequence did not advance). Ensure the line is unlocked ('The Weaponsmith " +
-                                              "of Legend') and your class's level-50 job quest is complete, then /relic start.");
+                                StopWith("已与 盖罗尔特 交互，但 '复苏的上古武器' 未被接受（任务" +
+                                              "序列没有推进）。请确认任务线已解锁（'The Weaponsmith " +
+                                              "of Legend'），且该职业的 50 级职业任务已完成，然后 /relic start。");
                                 return;
                             }
                         }
@@ -785,12 +784,12 @@ public sealed class RelicController
                         if (Data.ClassWeaponSteps.IsWindow(liveSeq)
                             && Data.ClassWeaponSteps.For(activeJob) is { } classWeapon)
                         {
-                            StopWith($"Base relic (sequence {liveSeq}): the quest wants the melded class " +
-                                          $"weapon -- {classWeapon.Annotation}. Buy or craft it, meld the " +
-                                          $"{classWeapon.MateriaCount} materia at a materia melder, then hand it to " +
-                                          "Gerolt. Open /relic for the step: the weapon and materia there search an " +
-                                          "open market board on click, with a travel button to the Limsa Lominsa " +
-                                          "board and an Artisan crafting list for the weapon and its pre-crafts.");
+                            StopWith($"初始古武（序列 {liveSeq}）：任务需要已镶嵌的职业" +
+                                          $"武器——{classWeapon.Annotation}。购买或制作它，在魔晶石" +
+                                          $"镶嵌师处镶嵌 {classWeapon.MateriaCount} 颗魔晶石，然后交给 " +
+                                          "盖罗尔特。打开 /relic 查看该步骤：其中的武器和魔晶石可点击搜索" +
+                                          "已打开的市场布告板，还有前往利姆萨·罗敏萨 " +
+                                          "布告板的传送按钮，以及用于该武器及其半成品的 Artisan 制作清单。");
                             return;
                         }
 
@@ -806,11 +805,11 @@ public sealed class RelicController
                             .FirstOrDefault();
                         if (gatedNext != null)
                         {
-                            StopWith($"Base relic ({RelicJobs.DisplayName(activeJob)}): at sequence {liveSeq}, " +
-                                          $"the next automated step ('{gatedNext.DisplayName}') is not active until " +
-                                          $"sequence {gatedNext.ActiveFromSequence}. Advance the quest first -- report to " +
-                                          "Gerolt at Hyrstmill (or deliver the requested item), then /relic start. The " +
-                                          "between-trial turn-ins are not yet automated.");
+                            StopWith($"初始古武（{RelicJobs.DisplayName(activeJob)}）：当前在序列 {liveSeq}，" +
+                                          $"下一个自动化步骤（'{gatedNext.DisplayName}'）要到" +
+                                          $"序列 {gatedNext.ActiveFromSequence} 才生效。请先推进任务——到 " +
+                                          "林场水车 向 盖罗尔特 报告（或交付所需物品），然后 /relic start。" +
+                                          "试炼之间的交接步骤尚未自动化。");
                             return;
                         }
 
@@ -819,11 +818,12 @@ public sealed class RelicController
                         // plainly instead of dumping the diagnostic.
                         if (generated.Count > 0 && generated.All(IsObjectiveComplete))
                         {
-                            StopWith($"Base relic ({RelicJobs.DisplayName(activeJob)}): all automatable " +
-                                          $"content is complete (sequence {liveSeq}, Relicable {ver}). Follow the " +
-                                          "quest journal to finish: buy Radz-at-Han Quenching Oil from Auriana " +
-                                          "(15 Allagan tomestones of poetics, Revenant's Toll) and turn in to " +
-                                          "Gerolt. The oil exchange and final turn-in are not yet automated.");
+                            StopWith($"初始古武（{RelicJobs.DisplayName(activeJob)}）：所有可自动化的" +
+                                          $"内容都已完成（序列 {liveSeq}，Relicable {ver}）。请按" +
+                                          "任务日志收尾：从 奥里亚娜 " +
+                                          "（丧灵钟）购买 拉札罕淬火油" +
+                                          "（15 亚拉戈诗学神典石）并交给 " +
+                                          "盖罗尔特。油的兑换和最终交付尚未自动化。");
                             return;
                         }
 
@@ -838,17 +838,17 @@ public sealed class RelicController
                             DebugLog.Warn($"  [{(IsObjectiveComplete(o) ? "done" : "open")}] {o.Id} " +
                                           $"activeAt={o.ActiveAtSequence} completeAt={o.CompleteAtSequence} " +
                                           $"oneTimeDuty={o.OneTimeDutyContentId}");
-                        StopWith("If no p06-p09 trial rows are listed, the trial duties did not resolve " +
-                                 "(name/case); otherwise they are being marked complete. Run /relic prereq.");
+                        StopWith("如果日志中没有列出 p06-p09 的试炼条目，说明试炼副本未能解析" +
+                                 "（名称/大小写）；否则它们被判定为已完成。请运行 /relic prereq。");
                         return;
                     }
                     pool = genPool;
                 }
             }
-            // The book branch only owns selection when the equipped weapon is at least the Atma
-            // tier: Trials of the Braves books are Animus-stage work done ON an Atma weapon. The
+            // The book branch only owns selection when the equipped weapon is at least the 魂晶
+            // tier: 黄道文书 books are 魂灵-stage work done ON an 魂晶 weapon. The
             // game keeps the LAST bought Relic Note active forever (it only changes on a G'Jusana
-            // purchase), so a repeat relic still at the Zenith step carries the previous relic's
+            // purchase), so a repeat relic still at the 天极 step carries the previous relic's
             // completed book -- that stale note must not capture the run and stop it ("Relic Note
             // 9 is complete but the weapon is still Relic"); the Atma-stage gate below owns the
             // pre-Atma weapon instead.
@@ -869,7 +869,7 @@ public sealed class RelicController
                 {
                     // The book's entries are all complete AND the equipped weapon proves Animus is
                     // done (an Animus weapon or later), so genuinely advance to the later stages.
-                    DebugLog.Info($"Relic note {activeNote} has no incomplete entries; advancing past Animus");
+                    DebugLog.Info($"Relic note {activeNote} has no incomplete entries; advancing past 魂灵");
                     pool = advanced.Where(o => o.Stage > RelicStage.Animus).ToList();
                 }
                 else
@@ -884,12 +884,12 @@ public sealed class RelicController
                     if (incompleteSlots.Count > 0)
                     {
                         var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                        StopWith($"Relic Note {activeNote} has no objective the engine can run, but the game's " +
-                                 $"book memory still shows incomplete slot(s): {string.Join(", ", incompleteSlots)}. " +
-                                 "The book is NOT finished, so the next book cannot be bought yet. The usual cause is a " +
-                                 "book slot Relicable could not generate (a dungeon whose TerritoryType did not resolve); " +
-                                 $"update Relicable ({ver}) or clear those slots manually from the Trials of the Braves " +
-                                 "book, then /relic start.");
+                        StopWith($"黄道文书 {activeNote} 没有引擎可执行的目标，但游戏的" +
+                                 $"书记忆仍显示未完成的槽位：{string.Join(", ", incompleteSlots)}。" +
+                                 "这本书并未完成，因此还不能购买下一本。常见原因是 " +
+                                 "Relicable 无法生成某个书槽位（某个副本的 TerritoryType 未能解析）；" +
+                                 $"请更新 Relicable（{ver}），或在黄道文书 " +
+                                 "书中手动清除这些槽位，然后 /relic start。");
                         return;
                     }
 
@@ -925,7 +925,7 @@ public sealed class RelicController
                         // when the enhancement flow gives up on this weapon -- see RunStep).
                         //
                         // It used to be the other way round, keyed off the Animus stage quest ("you have
-                        // finished Animus before, so this note is a leftover"). That is not a
+                        // finished 魂灵 before, so this note is a leftover"). That is not a
                         // discriminator at all: per AnimusUpgradeExecutor, quest 66972 completes EARLY in
                         // the stage rather than at the enhancement, so it reads true for anyone past
                         // their first book -- first relic included. It sent freshly-finished book runs
@@ -940,16 +940,16 @@ public sealed class RelicController
                             // it must be visible without the debug toggle -- but by now it is a
                             // CONCLUSION rather than a guess, because the enhancement was tried and the
                             // game declined it.
-                            DebugLog.Warn($"Jalzahn would not enhance Atma weapon {equippedId}, so the complete note " +
+                            DebugLog.Warn($"加尔赞 would not enhance 魂晶 weapon {equippedId}, so the complete note " +
                                           $"{activeNote} it carries belongs to a PREVIOUS relic. Starting this weapon's " +
-                                          "own Trials of the Braves run (buy book 1) from G'Jusana.");
+                                          "own 黄道文书 run (buy book 1) from G'Jusana.");
                             pool = new List<RelicObjective> { BuildBuyBookObjective(activeNote, firstBook) };
                         }
                         else
                         {
                             // The last book is complete on an Atma weapon and the game has not told us
                             // otherwise, so the remaining Animus work is the Atma -> Animus enhancement at
-                            // Jalzahn ("Relic Weapon Atma Enhancement"). AnimusUpgradeExecutor unequips the
+                            // Jalzahn ("Relic Weapon 魂晶 Enhancement"). AnimusUpgradeExecutor unequips the
                             // Atma weapon (it must be unequipped to list in the turn-in menu; the same job is
                             // kept), drives the menu, and re-equips the resulting Animus weapon. Selected
                             // explicitly (not via the normal pool) because a stale complete note leaves the
@@ -960,19 +960,20 @@ public sealed class RelicController
                             if (upgrade != null)
                             {
                                 _animusUpgradeTriedWeaponId = equippedId;
-                                DebugLog.Info($"Relic Note {activeNote} (the last book) is complete on Atma weapon " +
-                                              $"{equippedId}; running the Atma -> Animus enhancement at Jalzahn. " +
+                                DebugLog.Info($"Relic Note {activeNote} (the last book) is complete on 魂晶 weapon " +
+                                              $"{equippedId}; running the 魂晶 -> 魂灵 enhancement at 加尔赞. " +
                                               (AnimusWrapWeaponId == equippedId && equippedId != 0
-                                                  ? "These are this weapon's own books."
-                                                  : "There is no record of this weapon driving these books, so if Jalzahn " +
-                                                    "declines they belong to a previous relic and book 1 is bought instead."));
+                                                  ? "这些书属于当前武器。"
+                                                  : "没有记录表明当前武器推进过这些书；如果加尔赞 " +
+                                                    "拒绝，它们属于上一把古武，会改为购买第一卷。"));
                                 pool = new List<RelicObjective> { upgrade };
                             }
                             else
                             {
-                                StopWith($"Relic Note {activeNote} (the last book) is complete, but the animus-upgrade " +
-                                              "objective did not load (run /relic reload). Perform the 'Relic Weapon Atma " +
-                                              "Enhancement' at Jalzahn (Fallgourd Float, North Shroud) manually, then /relic start.");
+                                StopWith($"黄道文书 {activeNote}（最后一本）已完成，但魂灵强化" +
+                                              "目标未加载（请运行 /relic reload）。请手动在 加尔赞 " +
+                                              "（秋瓜浮村, 黑衣森林北部林区）完成「魂晶强化」，" +
+                                              "然后 /relic start。");
                                 return;
                             }
                         }
@@ -990,7 +991,7 @@ public sealed class RelicController
                 var (firstBook, _) = Data.AnimusBookData.NextBook(0);
                 if (firstBook != 0 && Data.AnimusBookData.GJusanaNpcId != 0)
                 {
-                    DebugLog.Info("Atma weapon equipped, no book yet: auto-buying the first Trials of the Braves book from G'Jusana (Mor Dhona).");
+                    DebugLog.Info("魂晶 weapon equipped, no book yet: auto-buying the first 黄道文书 book from G'Jusana (摩杜纳).");
                     pool = new List<RelicObjective> { BuildBuyBookObjective(0, firstBook) };
                     // This weapon is starting its book run -> a later complete last-book note is "books
                     // done" (manual Animus enhancement), not a fresh stale note to wrap.
@@ -998,8 +999,9 @@ public sealed class RelicController
                 }
                 else
                 {
-                    StopWith("Atma weapon equipped: buy the first Trials of the Braves book from G'Jusana in Mor " +
-                                  "Dhona and equip it, then /relic start. (Auto-buy could not resolve G'Jusana or the first book row.)");
+                    StopWith("已装备魂晶武器：请从 摩杜纳 " +
+                                  "的古·茱萨娜购买第一本黄道文书并装备，然后 /relic start。" +
+                                  "（自动购买无法解析古·茱萨娜或第一本书的行。）");
                     return;
                 }
             }
@@ -1032,10 +1034,10 @@ public sealed class RelicController
                     }
                     else
                     {
-                        StopWith("Base relic done, but the equipped weapon has not been Zenith-upgraded yet, " +
-                                      "and the zenith-upgrade objective is not loadable (run /relic reload). Trade " +
-                                      "it + 3x Thavnairian Mist at the Furnace beside Gerolt (Hyrstmill, North " +
-                                      "Shroud) -- see the main window's Zenith guidance -- then /relic start.");
+                        StopWith("初始古武已完成，但已装备的武器尚未升级为天极，" +
+                                      "且天极升级目标无法加载（请运行 /relic reload）。请" +
+                                      "在 盖罗尔特 旁的冶炼炉（林场水车, 黑衣森林北部林区）用它 + 3 个" +
+                                      "萨维奈灵药进行兑换——参见主窗口的天极指引——然后 /relic start。");
                         return;
                     }
                 }
@@ -1053,9 +1055,9 @@ public sealed class RelicController
                     }
                     else
                     {
-                        StopWith("Zenith equipped but no Atma-stage objective is loadable (the atma farm/upgrade " +
-                                      "data files are missing?). Run /relic reload, or farm the 12 atmas and perform " +
-                                      "the 'Relic Weapon Zenith Enhancement' at Jalzahn (Hyrstmill) manually.");
+                        StopWith("已装备魂晶，但没有可加载的魂晶阶段目标（atma 刷取/升级" +
+                                      "数据文件缺失？）。请运行 /relic reload，或刷取 12 个魂晶并手动在 " +
+                                      "加尔赞（林场水车）完成 'Relic Weapon 天极 Enhancement'。");
                         return;
                     }
                 }
@@ -1084,14 +1086,14 @@ public sealed class RelicController
                 // check last, "A Treasured Mother" (last in the order) was never picked up at all.
                 if (TrySelectBravesAccept() is { } accept)
                 {
-                    DebugLog.Info($"Braves: {accept.DisplayName}.");
+                    DebugLog.Info($"黄道: {accept.DisplayName}.");
                     pool = new List<RelicObjective> { accept };
                 }
                 else if (TrySelectBravesFetch() is { } fetch)
                 {
                     // Pull the quest materials you already own off your retainers before the dungeons,
                     // so the report step is not reached only to stop on items that were parked all along.
-                    DebugLog.Info($"Braves: {fetch.DisplayName}.");
+                    DebugLog.Info($"黄道: {fetch.DisplayName}.");
                     pool = new List<RelicObjective> { fetch };
                 }
                 else
@@ -1107,7 +1109,7 @@ public sealed class RelicController
                     {
                         // No dungeon eligible, but a quest has obtained a batch and is waiting for the
                         // NPC report/turn-in -> do that (teleport, interact, hand over) to advance it.
-                        DebugLog.Info($"Braves: no dungeon requested; {report.DisplayName}.");
+                        DebugLog.Info($"黄道: no dungeon requested; {report.DisplayName}.");
                         pool = new List<RelicObjective> { report };
                     }
                     else
@@ -1117,16 +1119,15 @@ public sealed class RelicController
                             : AllBravesQuestsDelivered()
                             ? BravesFinisherGuidance
                             : AnyBravesMaterialQuestAccepted()
-                            ? "Braves: no dungeon item is being requested right now across your accepted material " +
-                              "quest(s) -- the current step's drops are obtained, or the next batch is not requested " +
-                              "yet. Gather the vendor/crafted items and turn in what you have; the engine resumes when " +
-                              "a quest asks for the next dungeon items." + BravesReportGuidance() + BravesAcceptBlockedGuidance()
+                            ? "黄道：你已接受的材料任务目前都没有在请求副本物品" +
+                              "——当前步骤的掉落已取得，或下一批尚未请求。" +
+                              "请收集商店/制作物品并交付你手上的东西；当" +
+                              "任务要求下一批副本物品时，引擎会继续。" + BravesReportGuidance() + BravesAcceptBlockedGuidance()
                                                                         + SkippedStepGuidance()
-                            : "Nexus complete, but no Braves quest could be accepted automatically. Take " +
-                              $"'{Data.BravesData.QuestZodiac}' from Jalzahn (Hyrstmill, North Shroud), then the four " +
-                              "material quests (A Ponze of Flesh, Labor of Love, Method in His Malice, A Treasured " +
-                              "Mother -- all four can be active at once), and the engine will run whichever dungeons " +
-                              "are being requested." + BravesAcceptBlockedGuidance() + SkippedStepGuidance());
+                            : "黄道已完成，但无法自动接受任何黄道任务。请从 加尔赞（林场水车, 黑衣森林北部林区）接取 " +
+                              $"'{Data.BravesData.QuestZodiac}'，然后是四个" +
+                              "材料任务（滴水之恩、挑战未知的工匠、激情与梦想、慈母手中物" +
+                              "——四个可以同时进行），引擎会执行当前被请求的任何副本。" + BravesAcceptBlockedGuidance() + SkippedStepGuidance());
                         return;
                     }
                 }
@@ -1141,7 +1142,7 @@ public sealed class RelicController
         // quests can be worked simultaneously.
         //
         // ENTRY IS GATED ON HOLDING THE END ITEM, not on the pool. The old test -- "does the pool
-        // contain a quest-tagged Braves objective?" -- was documented as a no-op for every other
+        // contain a quest-tagged 黄道 objective?" -- was documented as a no-op for every other
         // stage, and that was simply false. Pool membership only means INCOMPLETE, and a Braves
         // dungeon objective completes on KeyItemCount: the drop being absent from your key items.
         // That is true for everyone who has not reached the stage, and true again afterwards because
@@ -1158,12 +1159,12 @@ public sealed class RelicController
             // dungeon that became eligible from the FIRST accepted quest preempts the rest forever.
             if (TrySelectBravesAccept() is { } pending)
             {
-                DebugLog.Info($"Braves: {pending.DisplayName}.");
+                DebugLog.Info($"黄道: {pending.DisplayName}.");
                 pool = new List<RelicObjective> { pending };
             }
             else if (TrySelectBravesFetch() is { } pendingFetch)
             {
-                DebugLog.Info($"Braves: {pendingFetch.DisplayName}.");
+                DebugLog.Info($"黄道: {pendingFetch.DisplayName}.");
                 pool = new List<RelicObjective> { pendingFetch };
             }
             else
@@ -1178,7 +1179,7 @@ public sealed class RelicController
                     // hand over the vendor/crafted/drop batch instead of stopping with the items in hand).
                     if (TrySelectBravesReport() is { } report)
                     {
-                        DebugLog.Info($"Braves: no dungeon requested; {report.DisplayName}.");
+                        DebugLog.Info($"黄道: no dungeon requested; {report.DisplayName}.");
                         pool = new List<RelicObjective> { report };
                     }
                     else
@@ -1188,13 +1189,13 @@ public sealed class RelicController
                             : AllBravesQuestsDelivered()
                             ? BravesFinisherGuidance
                             : AnyBravesMaterialQuestAccepted()
-                            ? "Braves: no dungeon item is being requested right now across your accepted material " +
-                              "quest(s) (the current step's drops are obtained, or the next batch is not requested yet). " +
-                              "Turn in what you have; the engine resumes when a quest asks for the next dungeon items." +
+                            ? "黄道：你已接受的材料任务目前都没有在请求副本物品" +
+                              "（当前步骤的掉落已取得，或下一批尚未请求）。" +
+                              "请交付你手上的东西；当任务要求下一批副本物品时，引擎会继续。" +
                               BravesReportGuidance() + BravesAcceptBlockedGuidance() + SkippedStepGuidance()
-                            : "Braves: no stage quest could be accepted automatically. Take " +
-                              $"'{Data.BravesData.QuestZodiac}' from Jalzahn (Hyrstmill, North Shroud), then the four " +
-                              "material quests, and the engine will run whichever dungeons are being requested." +
+                            : "黄道：无法自动接受任何阶段任务。请从 加尔赞（林场水车, 黑衣森林北部林区）接取 " +
+                              $"'{Data.BravesData.QuestZodiac}'，然后是四个" +
+                              "材料任务，引擎会执行当前被请求的任何副本。" +
                               BravesAcceptBlockedGuidance() + SkippedStepGuidance());
                         return;
                     }
@@ -1493,9 +1494,9 @@ public sealed class RelicController
         if (!_bravesDoneLogged)
         {
             _bravesDoneLogged = true;
-            DebugLog.Info($"Braves: {held} finished relic weapon(s) held, the target is {target}, and no " +
+            DebugLog.Info($"黄道: {held} finished relic weapon(s) held, the target is {target}, and no " +
                           "equipped weapon still needs the stage; its quests are done and will not be taken " +
-                          "again. Equip a relic below Braves to keep building it, or raise 'Relics to build' " +
+                          "again. Equip a relic below 黄道 to keep building it, or raise 'Relics to build' " +
                           "/ tick 'Repeat completed stages' to run it again.");
         }
         return true;
@@ -1514,18 +1515,18 @@ public sealed class RelicController
         var target = Math.Max(1, _ctx.Config.RelicTargetCount);
         var held = GameState.HeldRelicCountAtOrAbove(RelicStage.Braves);
         var sb = new System.Text.StringBuilder(
-            $"Braves: you hold {held} finished relic weapon(s), 'Relics to build' is {target}, and nothing " +
-            "you have equipped still needs this stage -- so its quests are done and Relicable will not run " +
-            "them again, including turning in a copy still sitting in your journal. Equip the relic you want " +
-            "carried through Braves (anything below the il125 weapon re-opens the stage on its own), or raise " +
-            "'Relics to build' / tick 'Repeat completed stages' in Settings, then /relic start.");
+            $"黄道：你持有 {held} 把已完成的古武武器，「要制作的古武数量」为 {target}，而你" +
+            "装备的武器都不再需要此阶段——所以其任务已完成，Relicable 不会再执行" +
+            "它们，包括交付仍留在任务日志中的副本。请装备你想" +
+            "推进到黄道的武器（任何低于 il125 武器的古武都会自动重新开放此阶段），或在设置中提高 " +
+            "「要制作的古武数量」/ 勾选「重复已完成阶段」，然后 /relic start。");
         foreach (var name in Data.BravesData.MaterialQuests)
         {
             var seq = GameState.QuestSequence(Data.BravesData.MaterialQuestId(name));
             if (seq > 0)
-                sb.Append($"\n'{name}' is still accepted (step {seq}) and is being ignored as a leftover " +
-                          "from the finished weapon -- its reward was consumed by 'His Dark Materia', so " +
-                          "nothing about it can be handed over. Abandon it in your journal if you want it gone.");
+                sb.Append($"\n'{name}' 仍处于已接受状态（步骤 {seq}），作为已完成武器的遗留" +
+                          "任务被忽略——其奖励已被 'His Dark Materia' 消耗，因此" +
+                          "无法交付任何东西。如果不想保留，可在任务日志中放弃它。");
         }
         return sb.ToString();
     }
@@ -1554,10 +1555,9 @@ public sealed class RelicController
     // the authored 'His Dark Materia' bookend (ENpc 1003075, Hyrstmill -- see
     // tools/generated/questpaths_stages/361_His Dark Materia.json).
     private const string BravesFinisherGuidance =
-        "Braves: all four material quests are delivered for this weapon -- the Book of Skylight, " +
-        "Zodium, Zodiac Scroll and Flawless Alexandrite are in your bags. Complete 'His Dark " +
-        "Materia' at Gerolt (Hyrstmill, North Shroud) to receive the Zodiac weapon (a repeat " +
-        "weapon uses Jalzahn's 'Zodiac Weapon Recreation' instead), then /relic start.";
+        "黄道：这把武器的四个材料任务都已交付——«星天文书»、" +
+        "黄道物质、黄道书卷和无瑕的星光变石已在你的背包中。请在 盖罗尔特（林场水车, 黑衣森林北部林区）完成「大器晚成」" +
+        "以获得黄道武器（重复制作的武器改用加尔赞的「黄道武器重制」），然后 /relic start。";
 
     // "Who / where to report to" for each accepted material quest, appended to the "no dungeon
     // requested" guidance so the player knows exactly which NPC advances/turns in each quest (its
@@ -1582,12 +1582,12 @@ public sealed class RelicController
             // says "turn in what you have" for a turn-in that has just been proven impossible, and
             // the answer lives in another window.
             parts.Add(_bravesReportFailed.Contains(BravesReportObjectiveId(name, seq))
-                ? $"{name} -> {npc} ({where}) [tried: {npc} could not take it{BravesShortfall(name)}]"
-                : $"{name} -> {npc} ({where})");
+                ? $"{name} -> {npc}（{where}）[已尝试：{npc} 无法接受{BravesShortfall(name)}]"
+                : $"{name} -> {npc}（{where}）");
         }
         return parts.Count == 0
             ? string.Empty
-            : " Report to / turn in at: " + string.Join("; ", parts) + ".";
+            : " 报告/交付给：" + string.Join("; ", parts) + "。";
     }
 
     // What a material quest is still short of, read off the live plan, so a turn-in that could not be
@@ -1617,7 +1617,7 @@ public sealed class RelicController
                 continue;
             parts.Add(line.Need > 1 ? $"{line.Material.ItemName} x{line.Need}" : line.Material.ItemName);
         }
-        return parts.Count == 0 ? string.Empty : "; still short: " + string.Join(", ", parts);
+        return parts.Count == 0 ? string.Empty : "；仍缺少：" + string.Join(", ", parts);
     }
 
     // A Braves material quest that is accepted AND holds an obtained dungeon drop not yet handed over is
@@ -1647,15 +1647,15 @@ public sealed class RelicController
                 continue;
             var prereq = Data.BravesData.Prerequisite(quest);
             if (prereq.QuestId != 0 && !GameState.IsQuestComplete(prereq.QuestId))
-                sb.Append($"\n'{quest}' is not offered yet: it is gated behind the sidequest " +
-                          $"'{prereq.Name}' from {prereq.Npc} ({prereq.Where}). Complete that and " +
-                          "Relicable will pick the quest up on the next Start.");
+                sb.Append($"\n'{quest}' 尚未被提供：它被支线任务 " +
+                          $"'{prereq.Name}'（{prereq.Npc}，{prereq.Where}）锁定。完成该支线后，" +
+                          "Relicable 会在下次 Start 时接取此任务。");
             else if (_skippedObjectives.ContainsKey(BravesAcceptObjectiveId(quest)))
-                sb.Append($"\n'{quest}' is being skipped (you pressed Skip Step), so Relicable is not " +
-                          "accepting it. Reload the plugin to un-skip it.");
+                sb.Append($"\n'{quest}' 已被跳过（你按下了「跳过步骤」），因此 Relicable 不会" +
+                          "接取它。重载插件可取消跳过。");
             else if (_bravesAcceptFailed.Contains(quest))
-                sb.Append($"\n'{quest}' could not be accepted (its giver did not offer it); accept it yourself, " +
-                          "then /relic start.");
+                sb.Append($"\n'{quest}' 无法被接取（发布者没有提供）；请自行接取，" +
+                          "然后 /relic start。");
         }
         return sb.ToString();
     }
@@ -1688,7 +1688,7 @@ public sealed class RelicController
         {
             Stage = RelicStage.Braves,
             Id = "braves-fetch-materials",
-            DisplayName = $"Fetch {want.Count} Braves material(s) from your retainers",
+            DisplayName = $"从雇员处取出 {want.Count} 份黄道材料",
             Steps = new List<StepData> { new() { Type = StepType.FetchBravesMaterials } },
             Completion = new CompletionCondition { Kind = CompletionKind.BravesMaterialsFetched },
         };
@@ -1733,8 +1733,8 @@ public sealed class RelicController
             Stage = RelicStage.Braves,
             Id = BravesAcceptObjectiveId(first.Quest),
             DisplayName = stops.Count == 1
-                ? $"Accept '{first.Quest}' ({first.Giver.Npc}, {first.Giver.Where}) -- click to travel there"
-                : $"Accept {stops.Count} Braves quests, starting at {first.Giver.Npc} ({first.Giver.Where}) " +
+                ? $"接取 '{first.Quest}'（{first.Giver.Npc}，{first.Giver.Where}）-- 点击前往"
+                : $"接取 {stops.Count} 个黄道任务，起点为 {first.Giver.Npc}（{first.Giver.Where}） " +
                   $"-- {string.Join(", ", stops.Select(s => s.Quest))}",
             BravesQuest = first.Quest,
             Territory = first.Giver.Territory,
@@ -1863,7 +1863,7 @@ public sealed class RelicController
                 if (GameState.QuestSequence(Data.BravesData.MaterialQuestId(name)) <= 0)
                     continue;
                 if (_bravesDeliveredLogged.Add(name))
-                    DebugLog.Info($"Braves: '{name}' is still accepted, but the stage is finished; " +
+                    DebugLog.Info($"黄道: '{name}' is still accepted, but the stage is finished; " +
                                   "ignoring the leftover copy. Abandon it in your journal if you want it " +
                                   "gone, or raise 'Relics to build' to work the stage again.");
             }
@@ -1882,7 +1882,7 @@ public sealed class RelicController
             if (Data.BravesData.QuestDelivered(name))
             {
                 if (_bravesDeliveredLogged.Add(name))
-                    DebugLog.Info($"Braves: '{name}' is already delivered for this weapon " +
+                    DebugLog.Info($"黄道: '{name}' is already delivered for this weapon " +
                                   $"({Data.BravesData.RewardItemName(name)} in hand); ignoring the accepted copy. " +
                                   "It will serve the next weapon, or abandon it in the journal.");
                 continue;
@@ -1957,7 +1957,7 @@ public sealed class RelicController
             Stage = RelicStage.Braves,
             BravesQuest = quest,
             Id = BravesReportObjectiveId(quest, seq),
-            DisplayName = $"Braves ({quest}): report to {Data.BravesData.TurnInNpc(quest, seq).Npc} to advance the quest",
+            DisplayName = $"黄道（{quest}）：向 {Data.BravesData.TurnInNpc(quest, seq).Npc} 报告以推进任务",
             Steps = new List<StepData> { new() { Type = StepType.BravesReport } },
             Completion = new CompletionCondition { Kind = CompletionKind.AllStepsDone },
         };
@@ -1978,7 +1978,7 @@ public sealed class RelicController
             if (_lastBravesSeqLogged.quest == qid && _lastBravesSeqLogged.seq == seq)
                 return; // already logged this quest+sequence
             _lastBravesSeqLogged = (qid, seq);
-            DebugLog.Info($"Braves calibration: quest '{name}' now at sequence {seq}. If the journal is " +
+            DebugLog.Info($"黄道 calibration: quest '{name}' now at sequence {seq}. If the journal is " +
                           $"asking for a dungeon item, that drop's RequestedAtSequences = {seq}. " +
                           "Run /relic bravesseq for the full held-drop readout.");
             return;
@@ -2183,7 +2183,7 @@ public sealed class RelicController
             Stage = RelicStage.Animus,
             Book = completedBook,
             Id = $"animus-buybook-{targetBook}",
-            DisplayName = $"Buy Trials of the Braves book {targetBook} (G'Jusana, Mor Dhona)",
+            DisplayName = $"购买黄道文书 第 {targetBook} 本书（G'Jusana, 摩杜纳）",
             Steps = new List<StepData> { new() { Type = StepType.BuyRelicBook } },
             Completion = new CompletionCondition { Kind = CompletionKind.RelicNoteAdvanced, Book = completedBook },
         };
@@ -2220,19 +2220,19 @@ public sealed class RelicController
         {
             if (activeNote == 0)
             {
-                StopWith("No relic note is active. Equip the relic weapon for this step, then /relic start.");
+                StopWith("没有激活的 Relic Note。请装备此步骤所需的古武，然后 /relic start。");
                 return false;
             }
             if (o.Book != 0 && activeNote != o.Book)
             {
-                StopWith($"Wrong relic equipped: active book {activeNote}, this step needs book {o.Book}. Equip the matching relic.");
+                StopWith($"装备的古武不匹配：当前激活的书是 {activeNote}，此步骤需要书 {o.Book}。请装备对应的古武。");
                 return false;
             }
         }
 
         if (o.RequiredWeaponItemId != 0 && GameState.EquippedRelicItemId() != o.RequiredWeaponItemId)
         {
-            StopWith($"Wrong weapon equipped: need item {o.RequiredWeaponItemId}, have {GameState.EquippedRelicItemId()}.");
+            StopWith($"装备的武器不匹配：需要物品 {o.RequiredWeaponItemId}，当前为 {GameState.EquippedRelicItemId()}。");
             return false;
         }
 
@@ -2244,8 +2244,8 @@ public sealed class RelicController
         // il125 weapon once the player has actually reached the Braves stage.
         if (o.Completion.Kind == CompletionKind.MahatmaGauge && !GameState.HasBravesRelicEquipped())
         {
-            StopWith("The Zeta (Mahatma) farm needs the il125 Zodiac Braves weapon equipped. " +
-                          "Equip it (or finish the Braves stage to obtain it first), then /relic start.");
+            StopWith("究极（圣魂）刷取需要装备 il125 的黄道武器。" +
+                          "请装备它（或先完成黄道阶段获得它），然后 /relic start。");
             return false;
         }
 
@@ -2256,6 +2256,23 @@ public sealed class RelicController
     {
         if (_objective == null || _activeExecutor == null)
         {
+            _state = State.SelectObjective;
+            return;
+        }
+
+        // Atma FATE farm: the objective completes on the held item count, not on "a FATE ended".
+        // The player can receive the atma mid-FATE (or already hold it when the step starts), and
+        // the FATE executor would otherwise keep participating in further FATEs until its own
+        // count fires. Re-check the authoritative item count before every executor tick so the
+        // zone ends as soon as the target is met.
+        if (_objective.Stage == RelicStage.Atma
+            && _objective.Completion.Kind == CompletionKind.ItemCount
+            && IsObjectiveComplete(_objective))
+        {
+            DebugLog.Info($"Atma zone target reached ({GameState.InventoryCount(_objective.Completion.ItemId)}/" +
+                          $"{AtmaTarget(_objective)}); leaving the FATE step and moving to the next objective.");
+            _activeExecutor.Stop(_ctx);
+            _stepIndex = _objective.Steps.Count;
             _state = State.SelectObjective;
             return;
         }
@@ -2361,10 +2378,10 @@ public sealed class RelicController
                     if (_animusUpgradeFailures >= AnimusUpgradeFailuresBeforeBookRun)
                     {
                         _animusUpgradeRefusedWeaponId = _animusUpgradeTriedWeaponId;
-                        DebugLog.Warn($"The Atma -> Animus enhancement failed {_animusUpgradeFailures} times for weapon " +
-                                      $"{_animusUpgradeTriedWeaponId}; taking that as Jalzahn declining it, so the " +
+                        DebugLog.Warn($"The 魂晶 -> 魂灵 enhancement failed {_animusUpgradeFailures} times for weapon " +
+                                      $"{_animusUpgradeTriedWeaponId}; taking that as 加尔赞 declining it, so the " +
                                       "complete Relic Note belongs to a previous relic. Buying book 1 to start this " +
-                                      "weapon's own Trials of the Braves run. If that is wrong -- the books really are " +
+                                      "weapon's own 黄道文书 run. If that is wrong -- the books really are " +
                                       "done and something else broke -- stop the run and check the menu lines logged above.");
                     }
                 }
@@ -2381,8 +2398,8 @@ public sealed class RelicController
 
                 if (_consecutiveFailures >= MaxConsecutiveFailures)
                 {
-                    StopWith($"'{_objective.DisplayName}' failed {_consecutiveFailures}x; stopping to avoid a loop. " +
-                             "For Novus melding, infuse from the /relic novus window (the controller does not meld unless auto-meld is on).");
+                    StopWith($"'{_objective.DisplayName}' 连续失败 {_consecutiveFailures} 次；为避免死循环已停止。" +
+                             "新星镶嵌请从 /relic novus 窗口进行（未开启自动镶嵌时控制器不会执行镶嵌）。");
                     return;
                 }
 
@@ -2506,7 +2523,7 @@ public sealed class RelicController
             // The Novus -> Nexus upgrade is done once the equipped weapon proves the Nexus tier
             // (job-agnostic, read from the weapon rather than a per-job item id).
             CompletionKind.NexusUpgraded => GameState.EquippedRelicStage() >= RelicStage.Nexus,
-            // The Furnace trade is done once a "<base> Zenith" weapon is in the hands. The base and
+            // The Furnace trade is done once a "<base> 天极" weapon is in the hands. The base and
             // Zenith forms are both RelicStage.Relic (the enum has no Zenith tier), so the stage read
             // cannot tell them apart -- the item id is the only thing that can.
             CompletionKind.ZenithTraded => Data.RelicWeaponStages.IsZenithWeapon(GameState.EquippedRelicItemId()),

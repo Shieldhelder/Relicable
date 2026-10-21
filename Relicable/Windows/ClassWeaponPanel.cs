@@ -10,7 +10,7 @@ using Relicable.Steps;
 
 namespace Relicable.Windows;
 
-// The "A Relic Reborn" Part 2 step, drawn as an annotated, actionable line:
+// The "复苏的上古武器" Part 2 step, drawn as an annotated, actionable line:
 //
 //   Paladin: Aeolian Scimitar (Battledance Materia III x2)
 //
@@ -57,15 +57,15 @@ internal static class ClassWeaponPanel
         ImGui.SameLine();
         SearchLink(step.WeaponName, $"cwWeapon{idSuffix}{step.Job}",
             $"{step.WeaponName}\n" +
-            (step.CraftJob.Length > 0 ? $"Level 50 {step.CraftJob} recipe, or buy it on the market board.\n" : string.Empty) +
-            "Click to search an open market board for it; with no board open the name is copied to your clipboard.");
+            (step.CraftJob.Length > 0 ? $"50 级 {step.CraftJob} 配方，或在市场交易板购买。\n" : string.Empty) +
+            "点击在已打开的市场交易板搜索；未打开时，名称会复制到剪贴板。");
         ImGui.SameLine(0f, 0f);
         ImGui.TextUnformatted(" (");
         ImGui.SameLine(0f, 0f);
         SearchLink(step.MateriaName, $"cwMateria{idSuffix}{step.Job}",
             $"{step.MateriaName}\n" +
-            $"Meld {step.MateriaCount} onto the {step.WeaponName} at a materia melder (needs 'Waking the Spirit').\n" +
-            "Click to search an open market board for it; with no board open the name is copied to your clipboard.");
+            $"在魔晶石镶嵌师处将 {step.MateriaCount} 个镶嵌到 {step.WeaponName}（需完成「Waking the Spirit」）。\n" +
+            "点击在已打开的市场交易板搜索；未打开时，名称会复制到剪贴板。");
         ImGui.SameLine(0f, 0f);
         ImGui.TextUnformatted($" x{step.MateriaCount})");
     }
@@ -75,23 +75,22 @@ internal static class ClassWeaponPanel
     {
         var haveWeapon = step.WeaponItemId == 0 ? 0 : GameState.InventoryCount(step.WeaponItemId);
         var haveMateria = step.MateriaItemId == 0 ? 0 : GameState.InventoryCount(step.MateriaItemId);
-        ImGui.TextColored(haveWeapon > 0 ? Green : Grey, $"   weapon {haveWeapon} / 1");
+        ImGui.TextColored(haveWeapon > 0 ? Green : Grey, $"   武器 {haveWeapon} / 1");
         ImGui.SameLine();
         ImGui.TextColored(haveMateria >= step.MateriaCount ? Green : Grey,
-            $"   materia {haveMateria} / {step.MateriaCount}");
+            $"   魔晶石 {haveMateria} / {step.MateriaCount}");
         ImGui.SameLine();
-        ImGui.TextColored(Grey, "(in your bags)");
-        Ui.Tooltip("Counted in your own bags only. Once the melded weapon is handed to Gerolt these " +
-                   "drop back to zero -- that is expected, the quest has taken it.");
+        ImGui.TextColored(Grey, "（在背包中）");
+        Ui.Tooltip("仅统计你自己的背包。镶嵌后的武器交给 盖罗尔特 后这些会归零——" +
+                   "这是正常的，任务已将其收走。");
     }
 
     private static void DrawActions(ClassWeaponStep step, ArtisanCraftingList artisan, string idSuffix)
     {
-        if (ImGui.Button($"Market board (Limsa)##cwMb{idSuffix}"))
+        if (ImGui.Button($"市场交易板（Limsa）##cwMb{idSuffix}"))
             LocationNavigator.GoWorld(ClassWeaponSteps.MarketBoardTerritory, ClassWeaponSteps.MarketBoardWorld);
-        Ui.Tooltip($"Flag the market board nearest the {ClassWeaponSteps.MarketBoardLabel} aetheryte, teleport " +
-                   "there, and walk to the flag. It is the closest board to the teleport point, so you land " +
-                   "beside it; then click the weapon or materia above to search for it.");
+        Ui.Tooltip($"标记距 {ClassWeaponSteps.MarketBoardLabel} 以太之光最近的市场交易板，传送 " +
+                   "过去后走向标记。它离传送点最近，落地即在旁边；然后点击上方武器或魔晶石进行搜索。");
 
         ImGui.SameLine();
         DrawCraftingListButton(step, artisan, idSuffix);
@@ -104,18 +103,18 @@ internal static class ClassWeaponPanel
     {
         if (step.RecipeId == 0)
         {
-            ImGui.TextDisabled("no recipe");
-            Ui.Tooltip($"{step.WeaponName} has no crafting recipe in the game data, so it can only be bought.");
+            ImGui.TextDisabled("无配方");
+            Ui.Tooltip($"{step.WeaponName} 在游戏数据中没有制作配方，只能购买。");
             return;
         }
         if (!artisan.Available)
         {
-            ImGui.TextDisabled("Artisan: not available");
-            Ui.Tooltip("Install and enable Artisan to build a crafting list for this weapon and its pre-crafts.");
+            ImGui.TextDisabled("Artisan：不可用");
+            Ui.Tooltip("安装并启用 Artisan，以为该武器及其半成品生成制作清单。");
             return;
         }
 
-        if (ImGui.Button($"Add to crafting list##cwList{idSuffix}"))
+        if (ImGui.Button($"加入制作清单##cwList{idSuffix}"))
         {
             var listName = $"Relicable - {step.WeaponName}";
             if (artisan.TryCreate(listName, step.RecipeId, 1, out var error))
@@ -126,13 +125,13 @@ internal static class ClassWeaponPanel
             }
             else
             {
-                _lastError = $"Crafting list not created: {error}";
+                _lastError = $"未能创建制作清单：{error}";
                 _lastErrorJob = step.Job;
             }
         }
-        Ui.Tooltip($"Create an Artisan crafting list named \"Relicable - {step.WeaponName}\" containing the " +
-                   $"{step.WeaponName}{(step.CraftJob.Length > 0 ? $" ({step.CraftJob})" : string.Empty)} and every " +
-                   "pre-craft it needs. Open Artisan's Crafting Lists to run it.");
+        Ui.Tooltip($"创建一个名为 \"Relicable - {step.WeaponName}\" 的 Artisan 制作清单，包含 " +
+                   $"{step.WeaponName}{(step.CraftJob.Length > 0 ? $"（{step.CraftJob}）" : string.Empty)} 及其所需的" +
+                   "全部半成品。打开 Artisan 的制作清单即可运行。");
     }
 
     // "[Artisan] <weapon> Crafting List created." in the game chat log, with the weapon as a real
@@ -146,7 +145,7 @@ internal static class ClassWeaponPanel
                 builder.AddItemLink(step.WeaponItemId, false, step.WeaponName);
             else
                 builder.AddText(step.WeaponName);
-            Svc.Chat.Print(builder.AddText(" Crafting List created.").Build());
+            Svc.Chat.Print(builder.AddText(" 制作清单已创建。").Build());
         }
         catch (Exception ex)
         {
@@ -161,7 +160,7 @@ internal static class ClassWeaponPanel
     {
         if (string.IsNullOrEmpty(name))
         {
-            ImGui.TextDisabled("(unresolved)");
+            ImGui.TextDisabled("（未解析）");
             return;
         }
         var size = ImGui.CalcTextSize(name);

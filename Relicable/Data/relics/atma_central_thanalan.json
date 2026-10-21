@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-central-thanalan",
-  "displayName": "Atma of the Scales (FATEs in Central Thanalan)",
+  "displayName": "天秤之魂晶（中萨纳兰的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 53 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

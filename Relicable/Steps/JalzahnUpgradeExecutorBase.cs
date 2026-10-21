@@ -49,7 +49,7 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor
     // phrases so a needle cannot also match a sibling branch's submenu header.
     protected abstract string[] MainMenuNeedles { get; }
 
-    // Log prefix for the menu capture, e.g. "Nexus upgrade (Jalzahn)".
+    // Log prefix for the menu capture, e.g. "Nexus upgrade (加尔赞)".
     protected abstract string FlowLabel { get; }
 
     // Guidance logged when Jalzahn's dialogue ends without the weapon upgrading.

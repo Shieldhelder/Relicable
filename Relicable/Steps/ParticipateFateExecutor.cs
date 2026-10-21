@@ -1157,8 +1157,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         if (target == null || target.GameObjectId == _markedId)
             return;
         _markedId = target.GameObjectId;
-        try { ECommons.Automation.Chat.ExecuteCommand("/enemysign attack1 <t>"); }
-        catch (System.Exception ex) { DebugLog.Warn($"FATE: /enemysign failed: {ex.Message}"); }
+        GameActions.MarkAttack1();
     }
 }
 

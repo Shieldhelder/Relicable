@@ -59,7 +59,7 @@ public static class NovusScrollState
 
         if (!wasFull && max > 0 && current >= max)
             DebugLog.Info($"Sphere Scroll '{scrollName}' is full ({current}/{max}); the Animus -> Novus " +
-                          "enhancement at Jalzahn is next.");
+                          "enhancement at 加尔赞 is next.");
     }
 
     // True once EVERY scroll the configured weapon needs is at its cap -- Paladin has two (Curtana 53

@@ -11,7 +11,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-upgrade",
-  "displayName": "Relic Weapon Zenith Enhancement (Jalzahn) -- click to fly there",
+  "displayName": "魂晶强化（加尔赞）—— 点击飞往该处",
   "steps": [
     { "type": "AtmaUpgrade" }
   ],

@@ -55,6 +55,6 @@ public static class ZetaData
         }
 
         if (_remonAetheryte == 0)
-            Plugin.Log.Warning("Relicable: could not resolve the Swiftperch aetheryte for the Zeta Mahatma attach; the attach step will rely on navigation only.");
+            Plugin.Log.Warning("Relicable: could not resolve the 雨燕塔殖民地 aetheryte for the Zeta Mahatma attach; the attach step will rely on navigation only.");
     }
 }

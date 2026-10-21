@@ -56,7 +56,7 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
         _completedBook = GameState.ActiveRelicNoteId();
         (_targetBook, _targetName) = AnimusBookData.NextBook(_completedBook);
         // Repeat-relic restart: the finished note is the LAST book (no next row), but the Animus
-        // umbrella quest ("Trials of the Braves", once-ever) is already complete, so this is a fresh
+        // umbrella quest ("黄道文书", once-ever) is already complete, so this is a fresh
         // Atma weapon carrying a previous relic's stale note -- start its own run at book 1. The
         // controller only creates this objective when it has decided to wrap (guarded per-weapon), so
         // mirroring the target here is safe; the executor re-derives it because it reads the live note.
@@ -81,7 +81,7 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
             ctx.TextAdvance.Enable();
 
         DebugLog.Info($"Buy relic book: finished book {_completedBook}; buying next book {_targetBook} " +
-                      $"('{(_targetName.Length > 0 ? _targetName : "?")}') from G'Jusana in Mor Dhona.");
+                      $"('{(_targetName.Length > 0 ? _targetName : "?")}') from G'Jusana in 摩杜纳.");
 
         // Coming straight off a book dungeon's last boss, the player can still be bound by the
         // instance (the duty-complete / eject window). Teleport is blocked there, so wait for the
@@ -207,7 +207,7 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
                     else if (Environment.TickCount64 > _doneDeadline)
                     {
                         DebugLog.Warn(
-                            $"Buy relic book: G'Jusana's dialogue ended but the Relic Note did not advance " +
+                            $"Buy relic book: 古·茱萨娜的 dialogue ended but the Relic Note did not advance " +
                             $"(still book {_completedBook}). The purchase option for '{_targetName}' was not " +
                             "matched, it costs a currency you are short on, or G'Jusana is not the vendor. The " +
                             "open menu was logged above -- tell me its exact wording to wire the option.");
@@ -219,8 +219,8 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
 
             default: // Blocked
                 DebugLog.Warn(AnimusBookData.GJusanaNpcId == 0
-                    ? "Buy relic book: could not resolve G'Jusana's NPC id, so the next book cannot be auto-bought. " +
-                      "Buy it from G'Jusana in Mor Dhona and equip it, then /relic start."
+                    ? "Buy relic book: could not resolve 古·茱萨娜的 NPC id, so the next book cannot be auto-bought. " +
+                      "Buy it from G'Jusana in 摩杜纳 and equip it, then /relic start."
                     : "Buy relic book: no next book row after the finished book -- the final Animus weapon upgrade " +
                       "is a separate step that is not yet automated. Finish it manually, then /relic start.");
                 return ExecutorStatus.Failed;
@@ -255,15 +255,21 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
             foreach (var e in icon.Entries)
             {
                 var text = e.Text ?? string.Empty;
-                if (text.Contains("exchange", StringComparison.OrdinalIgnoreCase)
-                    && text.Contains("braves", StringComparison.OrdinalIgnoreCase))
+                if ((text.Contains("exchange", StringComparison.OrdinalIgnoreCase)
+                     || text.Contains("兑换", StringComparison.OrdinalIgnoreCase)
+                     || text.Contains("交换", StringComparison.OrdinalIgnoreCase))
+                    && (text.Contains("braves", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("黄道", StringComparison.OrdinalIgnoreCase)
+                        || text.Contains("勇者", StringComparison.OrdinalIgnoreCase)))
                 {
                     e.Select();
                     return;
                 }
             }
             foreach (var e in icon.Entries)
-                if ((e.Text ?? string.Empty).Contains("exchange", StringComparison.OrdinalIgnoreCase))
+                if ((e.Text ?? string.Empty).Contains("exchange", StringComparison.OrdinalIgnoreCase)
+                    || (e.Text ?? string.Empty).Contains("兑换", StringComparison.OrdinalIgnoreCase)
+                    || (e.Text ?? string.Empty).Contains("交换", StringComparison.OrdinalIgnoreCase))
                 {
                     e.Select();
                     return;
@@ -280,22 +286,31 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
         // book name carries the Sky/Nether family for the off-hand relic are unconfirmed in-game.
         if (TryGetAddonMaster<AddonMaster.SelectString>("SelectString", out var split) && split.IsAddonReady)
         {
-            var wantShield = _targetName.Contains("nether", StringComparison.OrdinalIgnoreCase);
-            var wantSword = _targetName.Contains("sky", StringComparison.OrdinalIgnoreCase);
+            var wantShield = _targetName.Contains("nether", StringComparison.OrdinalIgnoreCase)
+                             || _targetName.Contains("狱", StringComparison.OrdinalIgnoreCase);
+            var wantSword = _targetName.Contains("sky", StringComparison.OrdinalIgnoreCase)
+                            || _targetName.Contains("天文书", StringComparison.OrdinalIgnoreCase);
             if (wantShield || wantSword)
                 foreach (var e in split.Entries)
                 {
                     var t = e.Text ?? string.Empty;
                     // Only a swords/shields BRANCH line, never an element group ("The Books of Fire"),
                     // which also contains "book" but neither "sword"/"shield" nor "pertaining".
+                    // 国服：分支写作「关于剑的文书」/「关于盾的文书」。
                     var isBranch = t.Contains("pertaining", StringComparison.OrdinalIgnoreCase)
-                        || (t.Contains("book", StringComparison.OrdinalIgnoreCase)
+                        || t.Contains("关于", StringComparison.OrdinalIgnoreCase)
+                        || ((t.Contains("book", StringComparison.OrdinalIgnoreCase)
+                             || t.Contains("文书", StringComparison.OrdinalIgnoreCase))
                             && (t.Contains("sword", StringComparison.OrdinalIgnoreCase)
-                                || t.Contains("shield", StringComparison.OrdinalIgnoreCase)));
+                                || t.Contains("剑", StringComparison.OrdinalIgnoreCase)
+                                || t.Contains("shield", StringComparison.OrdinalIgnoreCase)
+                                || t.Contains("盾", StringComparison.OrdinalIgnoreCase)));
                     if (!isBranch)
                         continue;
-                    if ((wantShield && t.Contains("shield", StringComparison.OrdinalIgnoreCase))
-                        || (wantSword && t.Contains("sword", StringComparison.OrdinalIgnoreCase)))
+                    if ((wantShield && (t.Contains("shield", StringComparison.OrdinalIgnoreCase)
+                                        || t.Contains("盾", StringComparison.OrdinalIgnoreCase)))
+                        || (wantSword && (t.Contains("sword", StringComparison.OrdinalIgnoreCase)
+                                          || t.Contains("剑", StringComparison.OrdinalIgnoreCase))))
                     {
                         e.Select();
                         return;
@@ -350,15 +365,26 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
 
     // "The Books of Fall (Raises Vitality). Completed: 0 of 3" -> "Fall". Empty when the line is not
     // a "The Books of <Element>" group entry (e.g. the prompt or "Nothing").
+    // 国服分组写作「火天文书」「水天文书」「风天文书」「土天文书」，取「文书」前的元素名。
     private static string ExtractGroupElement(string label)
     {
         const string prefix = "The Books of ";
         var i = label.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
-        if (i < 0)
-            return string.Empty;
-        var rest = label[(i + prefix.Length)..];
-        var end = rest.IndexOfAny(new[] { '(', '.' });
-        return (end > 0 ? rest[..end] : rest).Trim();
+        if (i >= 0)
+        {
+            var rest = label[(i + prefix.Length)..];
+            var end = rest.IndexOfAny(new[] { '(', '.' });
+            return (end > 0 ? rest[..end] : rest).Trim();
+        }
+
+        var book = label.IndexOf("文书", StringComparison.OrdinalIgnoreCase);
+        if (book > 0)
+        {
+            var element = label[..book].Trim('«', '»', ' ', '\u3000');
+            // 只保留元素部分：菜单行可能带「第X卷」等后缀，这里取紧邻「文书」的两个字符。
+            return element.Length > 2 ? element[^2..] : element;
+        }
+        return string.Empty;
     }
 
     // Split a book line into its core name and trailing roman numeral. Handles the item-name forms
@@ -367,9 +393,37 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
     // ""), "Book of Skyfall II. Completed: ..." -> ("Skyfall", "II")). Empty core when the line is
     // not a single-book line: an element group "The Books of Fall" has the PLURAL "Books of", which
     // never contains the singular "Book of ", so a group header is skipped here (and vice versa).
+    //
+    // 国服物品名形如「«火天文书»第二卷」；菜单行可能带「（提升…）」等修饰，核心名与卷号仍需可比。
     private static (string Core, string Numeral) ParseBookName(string text)
     {
         var t = text ?? string.Empty;
+
+        // 国服：书名用 «» 包裹，卷号用「第一卷 / 第二卷」。
+        var open = t.IndexOf('«');
+        var close = open >= 0 ? t.IndexOf('»', open + 1) : -1;
+        if (open >= 0 && close > open)
+        {
+            var cnCore = t[(open + 1)..close].Trim();
+            var after = t[(close + 1)..];
+            var volAt = after.IndexOf('第');
+            var volEnd = volAt >= 0 ? after.IndexOf('卷', volAt + 1) : -1;
+            var cnNum = volAt >= 0 && volEnd > volAt ? after[(volAt + 1)..volEnd].Trim() : string.Empty;
+            if (cnCore.Length > 0)
+                return (cnCore, cnNum);
+        }
+
+        // 国服菜单也可能没有 «»，写成「火天文书第二卷（提升…）」。
+        var bareVolAt = t.IndexOf('第');
+        var bareVolEnd = bareVolAt >= 0 ? t.IndexOf('卷', bareVolAt + 1) : -1;
+        if (bareVolAt > 0 && bareVolEnd > bareVolAt)
+        {
+            var bareCore = t[..bareVolAt].Trim('«', '»', ' ');
+            var bareNum = t[(bareVolAt + 1)..bareVolEnd].Trim();
+            if (bareCore.Length > 0)
+                return (bareCore, bareNum);
+        }
+
         const string marker = "Book of ";
         var i = t.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         if (i < 0)

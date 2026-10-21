@@ -10,7 +10,7 @@
   "stage": "Nexus",
   "book": 0,
   "id": "nexus-upgrade",
-  "displayName": "Relic Weapon Novus Enhancement (Jalzahn) -- click to fly there",
+  "displayName": "镇魂强化（加尔赞）—— 点击飞往该处",
   "steps": [
     { "type": "NexusUpgrade" }
   ],

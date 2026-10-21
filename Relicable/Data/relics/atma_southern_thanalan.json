@@ -7,7 +7,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-southern-thanalan",
-  "displayName": "Atma of the Scorpion (FATEs in Southern Thanalan)",
+  "displayName": "天蝎之魂晶（南萨纳兰的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 19 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

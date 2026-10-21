@@ -3,18 +3,18 @@ using Relicable.Model;
 
 namespace Relicable.BaseRelic;
 
-// The "A Relic Reborn" beastmen hunt (part 5) kill counters, read from the relic quest's
+// The "复苏的上古武器" beastmen hunt (part 5) kill counters, read from the relic quest's
 // six QuestWork.Variables bytes.
 //
 // VERIFIED LAYOUT (two fully independent codebases agree byte for byte):
 //   (1) Sapphire (server emulator) src/scripts/quest/classquest/DoM/WHM/JobWhm001.cpp --
-//       quest 66660 (= row 1124, "A Relic Reborn (Thyrus)"). onBNpcKill increments UI8AL /
+//       quest 66660 (= row 1124, "复苏的上古武器 (Thyrus)"). onBNpcKill increments UI8AL /
 //       UI8BH / UI8BL, one per beastman type, and checkQuestCompletion tests
 //       `getSeq() == Seq10 && UI8AL >= 8 && UI8BH >= 8 && UI8BL >= 8`, then ZEROES all
 //       three and advances to Seq11. The nibble->byte identity comes from the QuestData
 //       union in src/common/Common.h, where vars[6] aliases UI8AL:4 / UI8AH:4 / UI8BL:4 /
 //       UI8BH:4 ... low nibble first, so UI8A = Variables[0] and UI8B = Variables[1].
-//   (2) Questionable's QuestPaths "1127_A Relic Reborn (Omnilex).json" (Scholar -- a
+//   (2) Questionable's QuestPaths "1127_复苏的上古武器 (Omnilex).json" (Scholar -- a
 //       different job, a different codebase) authors sequence 10's
 //       CompletionQuestVariablesFlags as exactly [{Low:8},{High:8,Low:8},null,null,null,null].
 //

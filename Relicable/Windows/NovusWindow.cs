@@ -35,7 +35,7 @@ public sealed class NovusWindow : Window
     private (int Weapon, int MaxStats) _lastCfgSig = (-1, -1);
 
     public NovusWindow(Configuration config, MateriaPlanner planner, NovusActionRunner runner, Action saveConfig)
-        : base("Relicable Novus")
+        : base("Relicable 新星")
     {
         Size = new Vector2(640, 560);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -72,10 +72,10 @@ public sealed class NovusWindow : Window
 
     private void DrawControls()
     {
-        ImGui.TextDisabled("Plan");
+        ImGui.TextDisabled("规划");
 
         var weapon = (int)_config.NovusWeapon;
-        if (ImGui.Combo("Weapon", ref weapon, "Standard\0Healer\0Paladin (Curtana + Holy Shield)\0"))
+        if (ImGui.Combo("武器", ref weapon, "标准\0治疗\0骑士（Curtana + Holy Shield）\0"))
         {
             _config.NovusWeapon = (NovusWeaponProfile)weapon;
             // A different weapon is a different scroll (or two) with different caps; drop all
@@ -85,7 +85,7 @@ public sealed class NovusWindow : Window
         }
 
         var scope = (int)_config.MarketScope;
-        if (ImGui.Combo("Market scope", ref scope, "World\0Data Center\0Region\0"))
+        if (ImGui.Combo("市场范围", ref scope, "世界\0数据中心\0区域\0"))
         {
             _config.MarketScope = (UniversalisScope)scope;
             _planner.EnsurePrices(force: true);
@@ -96,16 +96,16 @@ public sealed class NovusWindow : Window
         // a drag and every keystroke; mutate + recompute live, but hit the disk (a
         // synchronous JSON write) only once, when the edit finishes.
         var maxStats = _config.MaxMateriaStats;
-        if (ImGui.SliderInt("Max stats", ref maxStats, 2, 7))
+        if (ImGui.SliderInt("最大属性数", ref maxStats, 2, 7))
         {
             _config.MaxMateriaStats = maxStats;
             _needsRecompute = true;
         }
         if (ImGui.IsItemDeactivatedAfterEdit())
             _saveConfig();
-        Ui.Tooltip("The most stats the route may spread melds across.\n\n" +
-            "More stats stay in the cheap low grades; fewer force the expensive high grades. " +
-            "Only affects stats beyond those already infused (see below).");
+        Ui.Tooltip("路线可分配镶嵌的最大属性数量。\n\n" +
+            "属性越多，越会留在便宜的低阶魔晶石；属性越少，则被迫使用昂贵的高阶魔晶石。" +
+            "仅影响已镶嵌属性之外的新增属性（见下方）。");
 
         // Why 'Max stats' can look inert: the route always CONTINUES stats that already have infused
         // points (below), and Max stats only bounds how many NEW stats it may add on top. So if the
@@ -115,49 +115,49 @@ public sealed class NovusWindow : Window
         var (infusedSum, infusedCount) = InfusedProgress();
         if (infusedSum > 0)
         {
-            ImGui.TextColored(Yellow, $"Route continues {infusedSum} pt across {infusedCount} already-infused stat(s); " +
-                                      "'Max stats' only adds NEW stats beyond those.");
+            ImGui.TextColored(Yellow, $"路线将延续 {infusedSum} 点，涉及 {infusedCount} 项已镶嵌属性；" +
+                                      "「最大属性数」只会在其之上新增属性。");
             ImGui.SameLine();
-            if (ImGui.SmallButton("Reset##infusedinline"))
+            if (ImGui.SmallButton("重置##infusedinline"))
                 ResetInfused();
-            Ui.Tooltip("Clear the per-stat 'Already infused' values. A fresh scroll should start at 0 — " +
-                "stale values from a previous scroll pin the plan and make 'Max stats' look inert.");
+            Ui.Tooltip("清除各属性的「已镶嵌」值。新卷轴应从 0 开始——" +
+                "上次卷轴残留的旧值会锁定规划，让「最大属性数」看起来无效。");
         }
 
         var autoWithdraw = _config.AutoWithdrawFromRetainers;
-        if (ImGui.Checkbox("Pull items from retainers", ref autoWithdraw))
+        if (ImGui.Checkbox("从雇员取出物品", ref autoWithdraw))
         {
             _config.AutoWithdrawFromRetainers = autoWithdraw;
             _saveConfig();
         }
-        Ui.Tooltip("'Fetch from Retainer' drives the summoning bell itself, cycling through every retainer " +
-            "and pulling the route's materia into your bags.\n\n" +
-            "Turn off to only list what to withdraw. Either way the route shows retainer stock, and " +
-            "melding always sources from your bags. Shared with the Braves planner's fetch buttons.");
+        Ui.Tooltip("「从雇员取回」会直接驱动召唤铃，依次遍历每个雇员，" +
+            "把路线所需的魔晶石取入你的背包。\n\n" +
+            "关闭后只列出需要取出的物品。无论哪种方式，路线都会显示雇员库存，" +
+            "而镶嵌始终从背包取材。与黄道规划器的取回按钮共用。");
 
         var alexTarget = _config.AlexandriteTarget;
-        if (ImGui.InputInt("Alexandrite target", ref alexTarget))
+        if (ImGui.InputInt("星光变石目标数量", ref alexTarget))
         {
             _config.AlexandriteTarget = alexTarget < 0 ? 0 : alexTarget;
             _needsRecompute = true;
         }
         if (ImGui.IsItemDeactivatedAfterEdit())
             _saveConfig();
-        Ui.Tooltip("How many Alexandrite to hold before the treasure-map farm stops (one per meld; 75 fills " +
-            "a scroll). Raising it re-arms the farm. 0 disables the target.");
+        Ui.Tooltip("宝藏图刷取停止前要持有的星光变石数量（每次镶嵌消耗 1 个；75 个填满" +
+            "一张卷轴）。提高此值会重新启动刷取。0 表示禁用目标。");
 
         // '###infused' fixes the header's identity so its open/closed state survives the label
         // changing with the sum; the sum shows even while collapsed, so stale progress is visible.
         var infusedHeader = infusedSum > 0
-            ? $"Already infused (per stat): {infusedSum} pt across {infusedCount} stat(s)###infused"
-            : "Already infused (per stat)###infused";
+            ? $"已镶嵌（按属性）：{infusedSum} 点，涉及 {infusedCount} 项属性###infused"
+            : "已镶嵌（按属性）###infused";
         if (ImGui.CollapsingHeader(infusedHeader))
         {
-            ImGui.TextWrapped("Set how many points each stat already has on the scroll. The route continues " +
-                "each stat from its current grade and skips maxed stats. Keep these updated as you infuse.");
-            if (ImGui.Button("Reset all to 0 (fresh scroll)##resetinfused"))
+            ImGui.TextWrapped("设置卷轴上每项属性已有的点数。路线会从各属性当前阶数继续，" +
+                "并跳过已满的属性。镶嵌过程中请保持更新。");
+            if (ImGui.Button("全部重置为 0（新卷轴）##resetinfused"))
                 ResetInfused();
-            Ui.Tooltip("Zero every stat. Do this when starting a fresh Sphere Scroll so the plan starts from scratch.");
+            Ui.Tooltip("将所有属性归零。开始新卷轴时这样做，让规划从头开始。");
 
             // Per scroll: Paladin has TWO (Curtana + Holy Shield), each tracked separately; every other
             // job has one. Each stat's cap is per-scroll, and edits bind to that scroll's own progress.
@@ -173,7 +173,7 @@ public sealed class NovusWindow : Window
                     if (cap <= 0)
                         continue;
                     var v = prog.GetValueOrDefault(t);
-                    if (ImGui.InputInt($"{MateriaCatalog.Stat(t)} (max {cap})##prog{scroll.Name}{t}", ref v))
+                    if (ImGui.InputInt($"{MateriaCatalog.Stat(t)}（上限 {cap}）##prog{scroll.Name}{t}", ref v))
                     {
                         prog[t] = Math.Clamp(v, 0, cap);
                         _needsRecompute = true;
@@ -185,38 +185,38 @@ public sealed class NovusWindow : Window
         }
 
         var autoMeld = _config.EnableAutoMeld;
-        if (ImGui.Checkbox("Auto-meld the route (experimental)", ref autoMeld))
+        if (ImGui.Checkbox("自动镶嵌路线（实验性）", ref autoMeld))
         {
             _config.EnableAutoMeld = autoMeld;
             _saveConfig();
         }
-        Ui.Tooltip("Experimental: drives the Materia Melding window to infuse the route automatically. " +
-            "Open your Sphere Scroll's melding window first, and test with cheap materia — a wrong confirm " +
-            "can destroy materia.\n\nWhen off, the route is computed and sourced but you infuse it yourself.");
+        Ui.Tooltip("实验性：驱动镶嵌魔晶石窗口自动执行路线。" +
+            "请先打开球体卷轴的镶嵌窗口，并用廉价魔晶石测试——确认错误可能毁掉魔晶石。\n\n" +
+            "关闭时只计算并备好路线，由你自行镶嵌。");
 
         // The forced Universalis fetch fires when the edit FINISHES, not per keystroke:
         // per-keystroke forcing launched an HTTP request per partial name ("Aet",
         // "Aeth", ...), producing 404 error-flicker and needless API traffic.
         var overrideName = _config.MarketNameOverride;
-        if (ImGui.InputText("Market override", ref overrideName, 64))
+        if (ImGui.InputText("市场名称覆盖", ref overrideName, 64))
             _config.MarketNameOverride = overrideName;
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             _planner.EnsurePrices(force: true);
             Changed();
         }
-        Ui.Tooltip("Leave blank to use your home world, or enter a world, data centre, or region name.");
+        Ui.Tooltip("留空则使用你的所在世界，也可填写世界、数据中心或区域名称。");
 
-        if (ImGui.Button("Refresh prices"))
+        if (ImGui.Button("刷新价格"))
         {
             _planner.EnsurePrices(force: true);
             _needsRecompute = true;
         }
         ImGui.SameLine();
-        if (ImGui.Button("Recompute route"))
+        if (ImGui.Button("重新计算路线"))
             _needsRecompute = true;
         ImGui.SameLine();
-        if (ImGui.Button("Save settings"))
+        if (ImGui.Button("保存设置"))
             _saveConfig();
     }
 
@@ -224,26 +224,25 @@ public sealed class NovusWindow : Window
     // of the main controller -- so these work without pressing Start on the main window.
     private void DrawActions()
     {
-        ImGui.TextDisabled("Actions (run without starting the main automation)");
+        ImGui.TextDisabled("操作（无需启动主自动化即可运行）");
 
         // All three buttons are always shown so an action is always one click away
         // (previously Infuse/Fetch were hidden while busy, so clicks landed on nothing).
-        if (ImGui.Button("Infuse Sphere Scroll"))
+        if (ImGui.Button("镶嵌新星"))
             _runner.StartInfuse();
-        Ui.Tooltip("Open the Materia Melding window on your Sphere Scroll first, then click. " +
-            "Progress shows in the Status line below.");
+        Ui.Tooltip("请先在你的天球书卷上打开镶嵌魔晶石窗口，然后点击。" +
+            "进度显示在下方状态行。");
         ImGui.SameLine();
-        if (ImGui.Button("Fetch from Retainer"))
+        if (ImGui.Button("从雇员取回"))
             _runner.StartFetch();
-        Ui.Tooltip("Open a retainer at the bell ('Entrust or withdraw items'), then click.\n\n" +
-            "With 'Pull materia from retainers' on, the route's materia is retrieved into your bags " +
-            "one stack at a time; with it off, this lists what to withdraw. With no retainer open it " +
-            "reports which retainers hold what you still need.");
+        Ui.Tooltip("在召唤铃处打开一个雇员（「寄存或取出物品」），然后点击。\n\n" +
+            "开启「从雇员取出物品」时，路线所需的魔晶石会逐叠取入你的背包；" +
+            "关闭时只列出需要取出的物品。未打开雇员时，会报告哪些雇员持有你仍需要的物品。");
         ImGui.SameLine();
-        if (ImGui.Button("Stop"))
+        if (ImGui.Button("停止"))
             _runner.Stop();
 
-        Ui.Wrapped(_runner.Busy ? Yellow : Grey, "Status: " + _runner.Status);
+        Ui.Wrapped(_runner.Busy ? Yellow : Grey, "状态：" + _runner.Status);
         DrawScrollProgress();
     }
 
@@ -260,28 +259,26 @@ public sealed class NovusWindow : Window
         var full = NovusScrollState.IsScrollFull(_config);
         if (!full && current == 0)
         {
-            ImGui.TextColored(Grey, "Sphere Scroll: not read yet - open the scroll's melding window once.");
-            Ui.Tooltip("The infused count can only be read while the RelicSphereScroll window is open. " +
-                "Open it once (even without melding) and the count is remembered from then on, " +
-                "including for a scroll you melded by hand.");
+            ImGui.TextColored(Grey, "天球书卷：尚未读取——请先打开一次卷轴的镶嵌窗口。");
+            Ui.Tooltip("镶嵌计数只能在 RelicSphereScroll 窗口打开时读取。打开一次（即使不镶嵌），" +
+                "之后就会记住该计数，包括你手动镶嵌的卷轴。");
             return;
         }
 
-        ImGui.TextColored(full ? Green : Yellow, $"Sphere Scroll: {current}/{max} infused" +
-            (full ? " - ready to hand in at Jalzahn." : "."));
+        ImGui.TextColored(full ? Green : Yellow, $"天球书卷：已镶嵌 {current}/{max}" +
+            (full ? "——可以交给 加尔赞 了。" : "。"));
         Ui.Tooltip(full
-            ? "The scroll is at its cap. Press Start on the main window and the run travels to Jalzahn " +
-              "for the 'Relic Weapon Animus Enhancement' (the Animus weapon is unequipped for the " +
-              "turn-in and the Novus weapon re-equipped afterwards), or go yourself with the button."
-            : "Read from the scroll's own counter the last time its window was open. Melding updates it " +
-              "automatically; at the cap the run moves on to Jalzahn on its own.");
+            ? "卷轴已达上限。在主窗口点击开始，运行会前往 加尔赞 进行「Relic Weapon 魂灵 Enhancement」" +
+              "（上交时会卸下魂灵武器，随后重新装备魂灵武器），或用按钮自行前往。"
+            : "数值来自上次卷轴窗口打开时其自身的计数器。镶嵌会自动更新；" +
+              "到达上限后，运行会自动前往 加尔赞。");
 
         if (!full)
             return;
         ImGui.SameLine();
-        if (ImGui.SmallButton("Go to Jalzahn##novusjalzahn"))
+        if (ImGui.SmallButton("前往 加尔赞##novusjalzahn"))
             Steps.LocationNavigator.GoWorld(Data.NexusData.JalzahnTerritory, Data.NexusData.JalzahnPosition);
-        Ui.Tooltip("Flags Jalzahn (Hyrstmill, North Shroud), teleports to Fallgourd Float and flies there.");
+        Ui.Tooltip("标记 加尔赞（林场水车, 黑衣森林北部林区），传送至 秋瓜浮村 并飞往该处。");
     }
 
     private void DrawPriceStatus()
@@ -293,30 +290,30 @@ public sealed class NovusWindow : Window
         switch (u.State)
         {
             case UniversalisClient.FetchState.Loaded:
-                ImGui.TextColored(Green, $"loaded for {Market(market)} ({u.LastUpdatedUtc.ToLocalTime():HH:mm})");
+                ImGui.TextColored(Green, $"已加载 {Market(market)}（{u.LastUpdatedUtc.ToLocalTime():HH:mm}）");
                 break;
             case UniversalisClient.FetchState.Loading:
-                ImGui.TextColored(Yellow, $"loading {Market(market)}...");
+                ImGui.TextColored(Yellow, $"正在加载 {Market(market)}...");
                 break;
             case UniversalisClient.FetchState.Error:
-                ImGui.TextColored(Red, "price lookup failed");
-                Ui.Tooltip($"Check your connection and press 'Refresh prices'.\n\nDetail: {u.LastError}");
+                ImGui.TextColored(Red, "价格查询失败");
+                Ui.Tooltip($"请检查网络连接并点击「刷新价格」。\n\n详情：{u.LastError}");
                 break;
             default:
-                ImGui.TextColored(Grey, string.IsNullOrEmpty(market) ? "waiting for login / market" : "idle");
+                ImGui.TextColored(Grey, string.IsNullOrEmpty(market) ? "等待登录 / 市场" : "空闲");
                 break;
         }
     }
 
-    private static string Market(string m) => string.IsNullOrEmpty(m) ? "(unknown market)" : m;
+    private static string Market(string m) => string.IsNullOrEmpty(m) ? "（未知市场）" : m;
 
     private void DrawRoute()
     {
-        ImGui.TextDisabled("Route: use your materia first, then cheapest (in order)");
+        ImGui.TextDisabled("路线：优先使用自有魔晶石，其次按价格从低到高");
 
         if (_route == null || _route.TotalMelds == 0)
         {
-            ImGui.TextColored(Grey, "No route yet. Prices may still be loading.");
+            ImGui.TextColored(Grey, "暂无路线。价格可能仍在加载。");
             return;
         }
 
@@ -324,7 +321,7 @@ public sealed class NovusWindow : Window
             DrawScroll(scroll);
 
         ImGui.Spacing();
-        ImGui.TextUnformatted("Totals by material level:");
+        ImGui.TextUnformatted("按魔晶石等级合计：");
         for (var g = 1; g <= MateriaCatalog.MaxGrade; g++)
             if (_route.CostByGrade.TryGetValue(g, out var c) && c > 0)
             {
@@ -333,19 +330,18 @@ public sealed class NovusWindow : Window
             }
 
         ImGui.Spacing();
-        var costLabel = _route.FullyPriced ? Gil(_route.KnownCost) : $"{Gil(_route.KnownCost)} (some prices missing)";
+        var costLabel = _route.FullyPriced ? Gil(_route.KnownCost) : $"{Gil(_route.KnownCost)}（部分价格缺失）";
         ImGui.TextColored(_route.FullyPriced ? Green : Yellow,
-            $"Grand total to buy: {costLabel}   |   {_route.TotalMelds} melds, {_route.TotalAlexandrite} Alexandrite");
-        Ui.Tooltip("What you still need to buy at the cheapest current listings, after the materia you " +
-            "already own (bags + retainers).\n\n" +
-            "Failed melds destroy materia, so the counts are expected values — stock a few extra of the " +
-            "lossy higher grades. '(some prices missing)' means a needed grade has no listing.");
+            $"购买总价：{costLabel}   |   {_route.TotalMelds} 次镶嵌，{_route.TotalAlexandrite} 个星光变石");
+        Ui.Tooltip("在你已拥有的魔晶石（背包 + 雇员）之外，按当前最低上架价格仍需购买的部分。\n\n" +
+            "镶嵌失败会毁掉魔晶石，因此数量为期望值——对易损的高阶魔晶石多备几个。" +
+            "「（部分价格缺失）」表示所需等级没有上架记录。");
     }
 
     private void DrawScroll(ScrollRoute scroll)
     {
         ImGui.Spacing();
-        ImGui.TextColored(Yellow, $"{scroll.ScrollName} - {scroll.TotalPoints} points, {Gil(scroll.KnownCost)}");
+        ImGui.TextColored(Yellow, $"{scroll.ScrollName} - {scroll.TotalPoints} 点，{Gil(scroll.KnownCost)}");
 
         // Column sizing, and why the last column ("Line") could come up EMPTY: the table used
         // SizingStretchProp with seven hard-coded pixel widths and no ScrollX. Those widths are raw
@@ -361,7 +357,7 @@ public sealed class NovusWindow : Window
         // instead of a silently dropped column, and Resizable lets the user retune it. The two gil
         // columns are sized from real text metrics so they fit their widest value at any font scale;
         // everything else auto-fits its own contents.
-        var gilWidth = ImGui.CalcTextSize("8,888,888 gil").X + ImGui.GetStyle().CellPadding.X * 2f;
+        var gilWidth = ImGui.CalcTextSize("8,888,888 金币").X + ImGui.GetStyle().CellPadding.X * 2f;
         var tableSize = new Vector2(0f, (scroll.Lines.Count + 2.5f) * ImGui.GetTextLineHeightWithSpacing());
         if (!ImGui.BeginTable($"route_{scroll.ScrollName}", 8,
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingFixedFit |
@@ -369,13 +365,13 @@ public sealed class NovusWindow : Window
             return;
 
         ImGui.TableSetupColumn("#");
-        ImGui.TableSetupColumn("Materia");
-        ImGui.TableSetupColumn("Lv");
-        ImGui.TableSetupColumn("Melds");
-        ImGui.TableSetupColumn("Buy");
-        ImGui.TableSetupColumn("Have");
-        ImGui.TableSetupColumn("Unit", ImGuiTableColumnFlags.WidthFixed, gilWidth);
-        ImGui.TableSetupColumn("Line", ImGuiTableColumnFlags.WidthFixed, gilWidth);
+        ImGui.TableSetupColumn("魔晶石");
+        ImGui.TableSetupColumn("等级");
+        ImGui.TableSetupColumn("镶嵌");
+        ImGui.TableSetupColumn("购买");
+        ImGui.TableSetupColumn("持有");
+        ImGui.TableSetupColumn("单价", ImGuiTableColumnFlags.WidthFixed, gilWidth);
+        ImGui.TableSetupColumn("小计", ImGuiTableColumnFlags.WidthFixed, gilWidth);
         ImGui.TableHeadersRow();
 
         var order = 1;
@@ -413,7 +409,7 @@ public sealed class NovusWindow : Window
             if (line.LineCost.HasValue)
                 ImGui.TextUnformatted(Gil(line.LineCost.Value));
             else
-                ImGui.TextColored(Red, "no listing");
+                ImGui.TextColored(Red, "无上架");
 
             order++;
         }
@@ -434,18 +430,18 @@ public sealed class NovusWindow : Window
             if (!Steps.GameState.TrySearchMarketBoard(fullName))
                 ImGui.SetClipboardText(fullName);
         }
-        Ui.Tooltip($"Raises {MateriaCatalog.Stat(line.Type)}.\n" +
-            $"Click to search an open market board for {fullName}; with none open, the name is copied to your clipboard.");
+        Ui.Tooltip($"提升 {MateriaCatalog.Stat(line.Type)}。\n" +
+            $"点击在已打开的市场交易板搜索 {fullName}；未打开时，名称会复制到剪贴板。");
     }
 
     private void DrawRetainers()
     {
-        ImGui.TextDisabled("Retainer materia (scanned at the bell)");
+        ImGui.TextDisabled("雇员魔晶石（召唤铃处扫描）");
 
         var cache = _config.RetainerMateria;
         if (cache.Retainers.Count == 0)
         {
-            ImGui.TextColored(Grey, "No retainers scanned yet. Open each retainer at a summoning bell (or let AutoRetainer run) to record what they hold.");
+            ImGui.TextColored(Grey, "尚未扫描任何雇员。在召唤铃处依次打开每个雇员一次（或让 AutoRetainer 运行）以记录其持有内容。");
             return;
         }
 
@@ -455,7 +451,7 @@ public sealed class NovusWindow : Window
             foreach (var v in r.Materia.Values)
                 total += v;
             var when = DateTimeOffset.FromUnixTimeSeconds(r.ScannedAtUnix).ToLocalTime();
-            ImGui.BulletText($"{r.RetainerName}: {total} catalog materia ({r.Materia.Count} stacks), scanned {when:MM-dd HH:mm}");
+            ImGui.BulletText($"{r.RetainerName}：{total} 个目录内魔晶石（{r.Materia.Count} 叠），扫描于 {when:MM-dd HH:mm}");
         }
     }
 
@@ -540,5 +536,5 @@ public sealed class NovusWindow : Window
     // Invariant culture: "N0" under some client cultures inserts U+00A0/U+202F group
     // separators, which are not ASCII and can render as tofu in the ImGui font.
     private static string Gil(long value)
-        => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " gil";
+        => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " 金币";
 }

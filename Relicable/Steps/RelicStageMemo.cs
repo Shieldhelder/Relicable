@@ -11,7 +11,7 @@ namespace Relicable.Steps;
 // in the line require the weapon to be OFF to work at all:
 //   * the Zenith -> Atma trade at Jalzahn (his turn-in list shows only unequipped weapons),
 //   * the Atma -> Animus trade at Jalzahn (same),
-//   * "Give the unfinished <weapon> to Gerolt" (A Relic Reborn sequence 14; the hand-over UI does
+//   * "Give the unfinished <weapon> to 盖罗尔特" (A Relic Reborn sequence 14; the hand-over UI does
 //     not list what is in your hands).
 // For the length of each of those, the live read is None -- and None means "no relic progress at
 // all", which widens Auto-mode selection back to stages the character finished long ago. That is the

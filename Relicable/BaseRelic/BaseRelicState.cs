@@ -7,9 +7,9 @@ namespace Relicable.BaseRelic;
 
 // Live "where is the player in the relic line" checks that gate the controller and UI.
 //
-// The base-relic quest is PER JOB: its journal title is "A Relic Reborn (<weapon>)"
-// (e.g. "A Relic Reborn (Curtana)", "A Relic Reborn (Gae Bolg)"), not a generic
-// "A Relic Reborn". Detection therefore resolves the quest for a specific job's weapon,
+// The base-relic quest is PER JOB: its journal title is "复苏的上古武器 (<weapon>)"
+// (e.g. "复苏的上古武器 (Curtana)", "复苏的上古武器 (Gae Bolg)"), not a generic
+// "复苏的上古武器". Detection therefore resolves the quest for a specific job's weapon,
 // and the controller uses the currently equipped job.
 public static class BaseRelicState
 {
@@ -23,7 +23,7 @@ public static class BaseRelicState
     // while naming the job "Unknown". Reported live on Summoner at sequence 4 (the Chimera).
     //
     // But the ambiguity is only ambiguous in isolation. When one of the candidates has its
-    // "A Relic Reborn (<weapon>)" quest LIVE, that quest names the job outright -- and the state
+    // "复苏的上古武器 (<weapon>)" quest LIVE, that quest names the job outright -- and the state
     // machine is already reading those quest rows anyway (RelicQuestSequenceFor's fallback scans
     // all ten). So consult it rather than giving up.
     //
@@ -64,7 +64,7 @@ public static class BaseRelicState
     // game actually reported instead of only "Unknown".
     public static uint ActiveClassJobId() => GameState.ActiveClassJobId();
 
-    // The per-job relic quest title, e.g. "A Relic Reborn (Curtana)".
+    // The per-job relic quest title, e.g. "复苏的上古武器 (Curtana)".
     public static string RelicQuestNameFor(RelicJob job)
         => BaseRelicData.RelicQuestNameFor(job);
 
@@ -82,7 +82,7 @@ public static class BaseRelicState
         if (qid != 0)
             return GameState.QuestSequence(qid);
         // Fallback (sheet names that omit the weapon suffix): the highest sequence among
-        // all "A Relic Reborn" quest rows currently active.
+        // all "复苏的上古武器" quest rows currently active.
         var best = 0;
         foreach (var id in BaseRelicCatalog.RelicQuestRowIdList())
         {
@@ -122,7 +122,7 @@ public static class BaseRelicState
     }
 
     // True when the Zodiac relic line has been unlocked -- Nedrick Ironheart's one-time
-    // "The Weaponsmith of Legend" (BaseRelicData.UnlockQuestName) is complete -- so "A Relic Reborn"
+    // "The Weaponsmith of Legend" (BaseRelicData.UnlockQuestName) is complete -- so "复苏的上古武器"
     // can actually be ACCEPTED from Gerolt. When false, running the seq-0 accept step (InteractNpc
     // Gerolt) just talks to Gerolt with no quest to accept: the step completes on the dialogue closing,
     // the quest sequence never leaves 0, and the run would idle at Gerolt with no feedback -- so the
@@ -140,7 +140,7 @@ public static class BaseRelicState
     // Returns false when not on a relic job (let normal selection run).
     public static bool ShouldWorkBaseRelic()
     {
-        // Robust primary signal: any "A Relic Reborn" quest is currently active.
+        // Robust primary signal: any "复苏的上古武器" quest is currently active.
         if (IsAnyRelicQuestActive())
             return true;
         var job = ActiveRelicJob();
@@ -151,7 +151,7 @@ public static class BaseRelicState
 
     // The relic stage to treat as "current" for display / reporting. The equipped weapon is
     // authoritative when a recognized relic weapon is on (EquippedRelicStage); otherwise the
-    // stage resolves to the FIRST stage (Relic) from the active "A Relic Reborn" quest id
+    // stage resolves to the FIRST stage (Relic) from the active "复苏的上古武器" quest id
     // (ShouldWorkBaseRelic) OR from a finished base relic parked in the armoury chest / bags
     // awaiting its Zenith trade (NeedsZenith), so a player with nothing equipped to identify it
     // is still shown as being on the Relic stage rather than "none detected". None only when
@@ -173,7 +173,7 @@ public static class BaseRelicState
     // Gerolt, Hyrstmill / North Shroud), so it is detected from the weapons themselves: any
     // bare base relic held in the hands, the armoury chest, or a bag counts -- the weapon does
     // not need to be equipped, and it retains this step until it is traded at the Furnace.
-    // The "Unfinished <weapon>" (still mid A Relic Reborn) and "<weapon> Zenith" (already
+    // The "Unfinished <weapon>" (still mid A Relic Reborn) and "<weapon> 天极" (already
     // upgraded) forms are different item ids and never match (RelicWeaponStages.IsBareBaseRelic).
     public static bool NeedsZenith() => GameState.ZenithPendingWeapons().Count > 0;
 
@@ -218,7 +218,7 @@ public static class BaseRelicState
         {
             var name = GameState.ItemName(kv.Key);
             if (string.IsNullOrEmpty(name))
-                name = $"item {kv.Key}";
+                name = $"物品 {kv.Key}";
             parts.Add(kv.Value > 1 ? $"{name} x{kv.Value}" : name);
         }
         return string.Join(", ", parts);
@@ -237,7 +237,7 @@ public static class BaseRelicState
 
     // Is this objective's own quest actually AT the step it is authored for?
     //
-    // Base-relic objectives are gated to a sequence of "A Relic Reborn", but that gate was only
+    // Base-relic objectives are gated to a sequence of "复苏的上古武器", but that gate was only
     // applied inside the controller's base-relic branch -- the branch that runs when the equipped
     // job is mid-relic. Outside it, a Relic-stage objective belonging to a DIFFERENT job (whose
     // quest is at sequence 0, never accepted) was eligible purely because it was incomplete. That is

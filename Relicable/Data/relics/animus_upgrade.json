@@ -11,7 +11,7 @@
   "stage": "Animus",
   "book": 0,
   "id": "animus-upgrade",
-  "displayName": "Relic Weapon Atma Enhancement (Jalzahn) -- click to fly there",
+  "displayName": "魂灵强化（加尔赞）—— 点击飞往该处",
   "steps": [
     { "type": "AnimusUpgrade" }
   ],

@@ -7,7 +7,7 @@
   "stage": "Novus",
   "book": 0,
   "id": "novus-meld-route",
-  "displayName": "Meld Novus materia (cheapest route, in order)",
+  "displayName": "镶嵌新星魔晶石（最省路线，按顺序）",
   "steps": [
     { "type": "MeldNovusRoute" }
   ],

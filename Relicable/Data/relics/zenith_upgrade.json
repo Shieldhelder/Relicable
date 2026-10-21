@@ -24,7 +24,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "zenith-upgrade",
-  "displayName": "Zenith upgrade: Thavnairian Mist, then the Furnace (Hyrstmill)",
+  "displayName": "天极强化：萨维奈灵药，然后是冶炼炉（林场水车）",
   "steps": [
     { "type": "AcquireZenithMist" },
     { "type": "ZenithTrade" }

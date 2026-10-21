@@ -10,7 +10,7 @@ namespace Relicable.BaseRelic;
 
 // Loads qstxiv quest-path JSON files from Data/questpaths and converts each into
 // Relic-stage, sequence-driven RelicObjectives. The filename carries the quest id and
-// the relic weapon (e.g. "1125_A Relic Reborn (Artemis Bow).json"), from which the job
+// the relic weapon (e.g. "1125_复苏的上古武器 (Artemis Bow).json"), from which the job
 // is resolved. Each quest SEQUENCE becomes one objective tagged with ActiveAtSequence,
 // so the controller runs the step matching the game's live quest sequence and advances
 // when the game does. Unknown JSON keys / interaction types are skipped, not fatal.
@@ -66,7 +66,7 @@ public static class QuestPathLoader
         return (objectives, covered);
     }
 
-    // "1125_A Relic Reborn (Artemis Bow)" -> (1125, Bard). Id is the leading number; the
+    // "1125_复苏的上古武器 (Artemis Bow)" -> (1125, Bard). Id is the leading number; the
     // job is resolved from the weapon name in parentheses.
     private static (uint QuestId, RelicJob Job) ParseFileName(string name)
     {
@@ -109,7 +109,7 @@ public static class QuestPathLoader
                 Stage = RelicStage.Relic,
                 Job = job,
                 Id = $"questpath-{questId}-seq{seq.Sequence:000}",
-                DisplayName = $"{RelicJobs.DisplayName(job)} relic: quest sequence {seq.Sequence}",
+                DisplayName = $"{RelicJobs.DisplayName(job)}古武：任务序列 {seq.Sequence}",
                 ActiveAtSequence = seq.Sequence,
                 CompleteAtSequence = seq.Sequence,
                 Steps = steps,

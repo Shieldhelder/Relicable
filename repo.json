@@ -1,16 +1,16 @@
 [
   {
-    "Author": "OmegaJackie",
+    "Author": "OmegaJackie / Shieldhelder",
     "Name": "Relicable",
     "InternalName": "Relicable",
     "AssemblyVersion": "1.5.9.7",
     "TestingAssemblyVersion": "1.5.9.7",
-    "Changelog": "1.5.9.7 - everything since 1.5.5.8. No access code any more, and the base relic finishes its own work:\n\nAccess: the Early Alpha access code is gone. Relicable runs for anyone who installs it.\n\nBraves: the material quests are handled end to end. Every quest that can be taken is accepted in one sweep (\"Wherefore Art Thou, Zodiac\" first, then nearest first), their materials are pulled off your retainers, and the hand-over window is actually pressed and checked rather than assumed. A finished quest stays finished instead of being re-accepted, a finished stage stops walking back to Papana, and a second relic no longer skips Atma through Nexus to run Braves dungeons. New Skip Step on the main window for a Braves quest step you have already handled yourself.\n\nTurn-ins: a conversation ending no longer counts as a turn-in. One that cannot succeed is tried once rather than three times, the stop message names what is missing, and the final delivery is driven and verified like the rest.\n\nWeapons: the beastman hunt equips the unfinished relic rather than whichever one it found first, a finished relic in the armoury no longer shuts down the stage for the one you are building, an Arcanist counts as a Summoner while that relic quest is open, and the broken-weapon coffers are found as game objects rather than wiki coordinates.\n\nNovus: filling the Sphere Scroll takes it to Jalzahn and finishes the stage, and the Alexandrite farm stops when there is nothing left to spend it on.\n\nAvoidance: BossMod Reborn AoE avoidance only ever survived the first pull of each step - it now stays on, its checkbox works, and the preset boxes are dropdowns of the presets you actually have.\n\nAlso: \"Relics to build\" and \"Repeat completed stages\" settings, auto-discard only ever touches enemy drops (it had been taking crafting materials), a stopped run always says why, and the Limsa market board trip stops in front of the board instead of inside it.",
-    "Punchline": "Automate the ARR Zodiac relic line",
-    "Description": "Data-driven automation engine for the ARR Zodiac relic line (A Relic Reborn through Zodiac Zeta). It plans and drives the stage objectives - Atma FATE farming, Animus book leves and dungeons, Novus materia/scroll planning, Nexus light farming, and the Jalzahn/Gerolt upgrade turn-ins - by orchestrating other plugins over IPC rather than replacing them.\n\nRequires these companion plugins, installed and working: vnavmesh (movement), BossMod Reborn, Rotation Solver Reborn or Wrath Combo (combat), Lifestream (aetheryte travel), TextAdvance (dialogue), and AutoDuty (dungeons). The Dependencies tab in /relic config shows live status for each.\n\nUSE AT YOUR OWN RISK: automating movement and combat is botting under the FINAL FANTASY XIV User Agreement, and Square Enix suspends and terminates accounts for it. The risk is highest for the open-world stages (Atma, Animus, Nexus, Zeta), which run in shared content where other players can observe and report you. Neither this plugin nor its authors can reduce that risk or protect you from it.\n\nThis software takes control of your character for long unattended sessions. It is incomplete, it has rough edges, and stages will occasionally stall and need manual help. Do not run it unattended if that is not acceptable to you. Bug reports should include /xllog output with 'Enable debug log' turned on in /relic config.",
+    "Changelog": "1.5.9.7 国服中文本地化：界面、提示、命令帮助与目标文案改为中文；物品/任务/副本/怪物/理符名改用国服 Lumina 表名，修复名称解析；新增国服 /marking 标记指令适配；修复魂晶 FATE 在达到本区目标后仍继续刷取；新增国服构建脚本与开发文档。",
+    "Punchline": "自动推进 ARR 黄道古武任务线",
+    "Description": "面向 ARR 黄道古武任务线（复苏的上古武器 → 究极）的数据驱动自动化引擎。它规划并执行各阶段目标——魂晶 FATE 刷取、魂灵文书理符与副本、新星魔晶石/书卷规划、镇魂刷光，以及加尔赞/盖罗尔特的强化交付——通过 IPC 调度其他插件，而不是取代它们。\n\n需要安装并启用：vnavmesh（移动）、BossMod Reborn / Rotation Solver Reborn / Wrath Combo（战斗，三选一）、Lifestream（以太之光传送）、TextAdvance（对话）与 AutoDuty（副本）。/relic config 的“依赖”页会显示实时状态。\n\n风险自负：自动移动与战斗属于《最终幻想14》用户协议禁止的挂机行为，可能导致封号。开放世界阶段（魂晶、魂灵、镇魂、究极）风险最高。\n\n本软件会在长时间无人值守时接管角色，可能卡住并需要手动处理。反馈问题时请在 /relic config 中开启调试日志，并附上 /xllog 输出。",
     "ApplicableVersion": "any",
-    "RepoUrl": "https://github.com/OmegaJackie/Relicable",
-    "IconUrl": "https://raw.githubusercontent.com/OmegaJackie/Relicable/main/icon.png",
+    "RepoUrl": "https://github.com/Shieldhelder/Relicable",
+    "IconUrl": "https://raw.githubusercontent.com/Shieldhelder/Relicable/main/icon.png",
     "Tags": [
       "relic",
       "zodiac",
@@ -30,11 +30,11 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "IsHide": false,
-    "IsTestingExclusive": true,
+    "IsTestingExclusive": false,
     "AcceptsFeedback": false,
-    "FeedbackMessage": "Please report issues on GitHub: https://github.com/OmegaJackie/Relicable/issues.",
-    "DownloadLinkInstall": "https://github.com/OmegaJackie/Relicable/releases/latest/download/Relicable.zip",
-    "DownloadLinkUpdate": "https://github.com/OmegaJackie/Relicable/releases/latest/download/Relicable.zip",
-    "DownloadLinkTesting": "https://github.com/OmegaJackie/Relicable/releases/latest/download/Relicable.zip"
+    "FeedbackMessage": "请在 GitHub 反馈问题：https://github.com/Shieldhelder/Relicable/issues",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/main/plugins/Relicable.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/main/plugins/Relicable.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/main/plugins/Relicable.zip"
   }
 ]

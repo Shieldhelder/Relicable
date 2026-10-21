@@ -82,6 +82,21 @@ public static unsafe class GameActions
         catch (Exception ex) { Diagnostics.DebugLog.Warn($"TeleportToAetheryte failed: {ex.Message}"); }
     }
 
+    // Mark the current target with Attack1. The command itself is localized: the CN client
+    // registers /marking (aliases /标记, /mk), while the global client uses /enemysign.
+    // Sending the wrong one only produces "该命令不存在" in chat and marks nothing.
+    public static void MarkAttack1()
+    {
+        try
+        {
+            var command = Plugin.ClientState.ClientLanguage == Dalamud.Game.ClientLanguage.ChineseSimplified
+                ? "/marking attack1 <t>"
+                : "/enemysign attack1 <t>";
+            ECommons.Automation.Chat.ExecuteCommand(command);
+        }
+        catch (Exception ex) { Diagnostics.DebugLog.Warn($"MarkAttack1 failed: {ex.Message}"); }
+    }
+
     // Open the Duty Finder selected to a duty. Does NOT queue it.
     public static void OpenDutyFinder(uint contentFinderConditionId)
     {

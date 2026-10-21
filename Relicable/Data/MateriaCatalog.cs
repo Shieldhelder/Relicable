@@ -96,13 +96,13 @@ public static class MateriaCatalog
 
     private static string StatName(MateriaType t) => t switch
     {
-        MateriaType.HeavensEye => "Direct Hit Rate",
-        MateriaType.Quickarm => "Skill Speed",
-        MateriaType.SavageAim => "Critical Hit",
-        MateriaType.Piety => "Piety",
-        MateriaType.SavageMight => "Determination",
-        MateriaType.Quicktongue => "Spell Speed",
-        MateriaType.Battledance => "Tenacity",
+        MateriaType.HeavensEye => "直击",
+        MateriaType.Quickarm => "技速",
+        MateriaType.SavageAim => "暴击",
+        MateriaType.Piety => "信仰",
+        MateriaType.SavageMight => "信念",
+        MateriaType.Quicktongue => "咏速",
+        MateriaType.Battledance => "坚韧",
         _ => t.ToString(),
     };
 
@@ -110,25 +110,29 @@ public static class MateriaCatalog
 
     private static string BaseName(MateriaType t) => t switch
     {
-        MateriaType.HeavensEye => "Heavens' Eye",
-        MateriaType.Quickarm => "Quickarm",
-        MateriaType.SavageAim => "Savage Aim",
-        MateriaType.Piety => "Piety",
-        MateriaType.SavageMight => "Savage Might",
-        MateriaType.Quicktongue => "Quicktongue",
-        MateriaType.Battledance => "Battledance",
+        MateriaType.HeavensEye => "神眼",
+        MateriaType.Quickarm => "战技",
+        MateriaType.SavageAim => "武略",
+        MateriaType.Piety => "信力",
+        MateriaType.SavageMight => "雄略",
+        MateriaType.Quicktongue => "咏唱",
+        MateriaType.Battledance => "刚柔",
         _ => t.ToString(),
     };
 
-    private static readonly string[] Roman = { "I", "II", "III", "IV", "V" };
+    // 国服魔晶石名用「壹型/贰型/叁型/肆型/伍型」，不是罗马数字。
+    private static readonly string[] GradeWords = { "壹", "贰", "叁", "肆", "伍" };
 
-    // The item name as it appears in the Item sheet, e.g. "Savage Aim Materia III".
+    private static string GradeWord(int grade)
+        => GradeWords[Math.Clamp(grade, 1, GradeWords.Length) - 1];
+
+    // The item name as it appears in the Item sheet, e.g. "武略魔晶石叁型".
     public static string MateriaName(MateriaType t, int grade)
-        => $"{BaseName(t)} Materia {Roman[Math.Clamp(grade, 1, Roman.Length) - 1]}";
+        => $"{BaseName(t)}魔晶石{GradeWord(grade)}型";
 
-    // The gradeless materia name, e.g. "Savage Aim Materia" (the grade is shown in a
+    // The gradeless materia name, e.g. "武略魔晶石" (the grade is shown in a
     // separate column in the route view).
-    public static string MateriaBaseName(MateriaType t) => $"{BaseName(t)} Materia";
+    public static string MateriaBaseName(MateriaType t) => $"{BaseName(t)}魔晶石";
 
     // ---- Item id resolution (Lumina, by name, cached) ----
 
@@ -185,8 +189,8 @@ public static class MateriaCatalog
         try
         {
             // Build a name -> rowId map once, then resolve each type/grade by its
-            // expected English name. Falls back to the gradeless name for Grade I in
-            // case the sheet omits the "I" suffix.
+            // expected localized name. Falls back to the gradeless name for Grade I in
+            // case the sheet omits the grade suffix.
             var byName = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in Plugin.DataManager.GetExcelSheet<Item>())
             {
@@ -203,7 +207,7 @@ public static class MateriaCatalog
                     uint id = 0;
                     if (byName.TryGetValue(name, out var hit))
                         id = hit;
-                    else if (grade == 1 && byName.TryGetValue($"{BaseName(type)} Materia", out var bare))
+                    else if (grade == 1 && byName.TryGetValue(MateriaBaseName(type), out var bare))
                         id = bare;
 
                     if (id != 0)

@@ -88,8 +88,8 @@ internal static class CombatAssist
             ctx.Rotation.ResyncNextDispatch();
             // Attack1 marks it as the backend's priority target. Through the game chat box
             // (ECommons.Chat), never ctx.Commands, which silently drops native game commands.
-            try { ECommons.Automation.Chat.ExecuteCommand("/enemysign attack1 <t>"); }
-            catch (Exception ex) { DebugLog.Warn($"DefendSelf: /enemysign failed: {ex.Message}"); }
+            // GameActions picks the client's own command (/marking on CN, /enemysign global).
+            GameActions.MarkAttack1();
         }
 
         ctx.Navmesh.Stop();

@@ -166,8 +166,8 @@ public sealed class MeldNovusRouteExecutor : ITaskExecutor
             // only be recorded while the scroll's window is open -- so a scroll melded before this was
             // ever read lands here. Say which it is rather than blaming the prices.
             DebugLog.Warn(Novus.NovusScrollState.IsScrollFull(ctx.Config)
-                ? "Novus route is empty because the Sphere Scroll is already full. Nothing to meld; the run should be at the Jalzahn enhancement instead."
-                : "Novus route is empty. If the scroll is already melded, open its window once so the infused count can be read (then the run moves on to Jalzahn); otherwise the materia ids or prices are unavailable -- open the Novus window to inspect.");
+                ? "Novus route is empty because the Sphere Scroll is already full. Nothing to meld; the run should be at the 加尔赞 enhancement instead."
+                : "Novus route is empty. If the scroll is already melded, open its window once so the infused count can be read (then the run moves on to 加尔赞); otherwise the materia ids or prices are unavailable -- open the Novus window to inspect.");
             return ExecutorStatus.Failed;
         }
         if (_lineIndex >= _work.Count)

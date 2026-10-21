@@ -4,7 +4,7 @@ using Relicable.Model;
 
 namespace Relicable.BaseRelic;
 
-// Data and report types for the "A Relic Reborn" (base 2-star) stage. The static
+// Data and report types for the "复苏的上古武器" (base 2-star) stage. The static
 // content lives in BaseRelicData; item/quest ids are resolved by name in
 // BaseRelicCatalog; the live evaluation is done by PrerequisiteChecker.
 //
@@ -216,7 +216,7 @@ public sealed class PrereqQuest
     }
 }
 
-// One of the ten ordered parts of the "A Relic Reborn" quest. The completion check is
+// One of the ten ordered parts of the "复苏的上古武器" quest. The completion check is
 // driven primarily by the live quest sequence; CompletedAtSequence is the sequence
 // value at which the part is finished. See BaseRelicData for the seam note: those
 // thresholds are confirmed in-game (the checker also surfaces the raw live sequence
@@ -254,7 +254,7 @@ public sealed class QuestPart
     // Optional duty (ContentFinderCondition name) the part requires, for the trial
     // parts. Used to read whether the duty is already unlocked (so the report can show
     // "queue from Duty Finder" instead of "examine the entrance to unlock"). Note the
-    // Chimera trial's duty is itself named "A Relic Reborn" -- the same text as the
+    // Chimera trial's duty is itself named "复苏的上古武器" -- the same text as the
     // quest -- which is why it is resolved through the duty sheet, not the quest sheet.
     public string? DutyName { get; init; }
 
@@ -311,7 +311,7 @@ public sealed class PrerequisiteReport
     public IReadOnlyList<CheckedRequirement> GlobalPrerequisites { get; init; } = new List<CheckedRequirement>();
     public IReadOnlyList<CheckedMaterial> Materials { get; init; } = new List<CheckedMaterial>();
 
-    // The per-job relic quest title ("A Relic Reborn (<weapon>)") and its resolved row
+    // The per-job relic quest title ("复苏的上古武器 (<weapon>)") and its resolved row
     // id (0 if the title did not resolve in the Quest sheet) -- surfaced for diagnostics.
     public string RelicQuestName { get; init; } = string.Empty;
     public uint RelicQuestId { get; init; }

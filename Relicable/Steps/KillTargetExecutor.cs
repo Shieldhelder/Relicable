@@ -1231,12 +1231,10 @@ public sealed class KillTargetExecutor : ITaskExecutor
         // Place the Attack 1 head-sign on the current hard target so RSR prioritises attacking it.
         // Sent through the GAME chat box (ECommons.Chat), NOT ctx.Commands.Run: the latter routes to
         // Dalamud's ICommandManager.ProcessCommand, which only dispatches Dalamud-REGISTERED commands
-        // and silently drops a native game command like /enemysign (returns false, does nothing) --
-        // so no marker was ever placed and RSR never engaged the neutral relic mob. (Same trap fixed
-        // for /beckon in LeveRunner; /marking, tried earlier, is not even a real command.) attack1 =
-        // the Attack 1 sign; <t> is the current hard target, resolved by the game.
-        try { ECommons.Automation.Chat.ExecuteCommand("/enemysign attack1 <t>"); }
-        catch (System.Exception ex) { Diagnostics.DebugLog.Warn($"KillTarget: /enemysign failed: {ex.Message}"); }
+        // and silently drops a native game command (returns false, does nothing) -- so no marker was
+        // ever placed and RSR never engaged the neutral relic mob. GameActions picks the client's
+        // own command: /marking on CN, /enemysign on the global client.
+        GameActions.MarkAttack1();
     }
 
     // Level-sync to the FATE a just-engaged note mob belongs to, so the backend will actually attack it

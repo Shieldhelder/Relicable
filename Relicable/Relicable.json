@@ -2,11 +2,15 @@
   "Author": "OmegaJackie",
   "Name": "Relicable",
   "InternalName": "Relicable",
-  "Punchline": "Automate the ARR Zodiac relic line",
-  "Description": "Data-driven automation engine for the ARR Zodiac relic line. Orchestrates vnavmesh, Rotation Solver Reborn, Lifestream, TextAdvance, and AutoDuty.",
+  "Punchline": "自动推进 ARR 黄道古武任务线",
+  "Description": "面向 ARR 黄道古武任务线的数据驱动自动化引擎，调度 vnavmesh、Rotation Solver Reborn、Lifestream、TextAdvance 与 AutoDuty。",
   "ApplicableVersion": "any",
-  "RepoUrl": "https://github.com/OmegaJackie/Relicable",
-  "Tags": [ "relic", "zodiac", "automation" ],
+  "RepoUrl": "https://github.com/Shieldhelder/Relicable",
+  "Tags": [
+    "relic",
+    "zodiac",
+    "automation"
+  ],
   "LoadRequiredState": 0,
   "CanUnloadAsync": false
 }

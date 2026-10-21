@@ -196,7 +196,7 @@ public sealed class NovusActionRunner
                     NovusScrollState.Record(_config, doneSpec.Name, cur, m);
                 }
                 Plugin.PluginInterface.SavePluginConfig(_config);
-                Stop($"Scroll complete -- {cur}/{m} infused. Press Start to hand it to Jalzahn for the Novus enhancement.");
+                Stop($"Scroll complete -- {cur}/{m} infused. Press Start to hand it to 加尔赞 for the Novus enhancement.");
                 return;
             }
             if (_lastInfuseTotal >= 0 && cur > _lastInfuseTotal)

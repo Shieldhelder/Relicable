@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Types;
 using ECommons.UIHelpers.AddonMasterImplementations;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Relicable.Data;
@@ -49,6 +50,9 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
     private const float FlyMinDistance = 30.0f;
     private const long OverallTimeoutMs = 180_000;
     private const long DiagMs = 5000;
+
+    // 国服对象名优先，英文名兜底（同一客户端只有其中之一会命中）。
+    private static readonly string[] FurnaceObjectNames = { ZenithData.FurnaceObjectName, "冶炼炉", "Furnace" };
 
     public StepType Handles => StepType.ZenithTrade;
 
@@ -115,7 +119,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         {
             DebugLog.Warn($"Zenith trade: only {have}/{need} {ZenithData.MistItemName} held for " +
                           $"{string.Join(" + ", _targets.Select(GameState.ItemName))}. Buy the rest from " +
-                          "Auriana (Revenant's Toll), then /relic start.");
+                          "奥里亚娜 (丧灵钟), then /relic start.");
             _phase = Phase.Failed;
             return;
         }
@@ -136,7 +140,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         }
 
         DebugLog.Info($"Zenith trade: {string.Join(" + ", _targets.Select(GameState.ItemName))} for " +
-                      $"{need}x {ZenithData.MistItemName} at the Furnace (Hyrstmill, North Shroud).");
+                      $"{need}x {ZenithData.MistItemName} at 冶炼炉 (林场水车, 黑衣森林北部林区).");
 
         _phase = BoundByDuty() ? Phase.WaitExit : StartTrip(ctx);
     }
@@ -215,8 +219,8 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
 
         if (now - _startTicks > OverallTimeoutMs)
         {
-            DebugLog.Warn($"Zenith trade: timed out in phase {_phase}. The Furnace stands beside Gerolt " +
-                          "(Hyrstmill, North Shroud); trade the relic + Thavnairian Mist there manually if " +
+            DebugLog.Warn($"Zenith trade: timed out in phase {_phase}. The 冶炼炉 stands beside 盖罗尔特 " +
+                          "(林场水车, 黑衣森林北部林区); trade the relic + 萨维奈灵药 there manually if " +
                           "this persists (see any menu logged above).");
             return ExecutorStatus.Failed;
         }
@@ -265,8 +269,8 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
                 _doneDeadline = now + TradeRegisterGraceMs;
             else if (now > _doneDeadline)
             {
-                DebugLog.Warn("Zenith trade: the Furnace's window closed but no Zenith weapon appeared. " +
-                              "Check that the base relic is UNEQUIPPED and the Thavnairian Mist is in your " +
+                DebugLog.Warn("Zenith trade: 冶炼炉's window closed but no Zenith weapon appeared. " +
+                              "Check that the base relic is UNEQUIPPED and the 萨维奈灵药 is in your " +
                               "bags, then /relic start (the menu wording was logged above).");
                 return ExecutorStatus.Failed;
             }
@@ -279,7 +283,14 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
             return ExecutorStatus.InProgress;
         }
 
-        var furnace = WorldObject.FindNearest(ZenithData.FurnaceObjectName, 0, SearchRadius, out var targetable);
+        IGameObject? furnace = null;
+        var targetable = false;
+        foreach (var furnaceName in FurnaceObjectNames)
+        {
+            furnace = WorldObject.FindNearest(furnaceName, 0, SearchRadius, out targetable);
+            if (furnace != null)
+                break;
+        }
         if (furnace == null)
         {
             TravelToAnchor(ctx, now);
@@ -306,7 +317,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
             if (now - _lastDiag > DiagMs)
             {
                 _lastDiag = now;
-                DebugLog.Info($"Zenith trade: approaching the Furnace ({horiz:0.0}y, targetable {targetable}).");
+                DebugLog.Info($"Zenith trade: approaching 冶炼炉 ({horiz:0.0}y, targetable {targetable}).");
             }
             return ExecutorStatus.InProgress;
         }
@@ -320,7 +331,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         if (now - _lastInteract >= InteractCooldownMs)
         {
             _lastInteract = now;
-            DebugLog.Info($"Zenith trade: interacting with the Furnace (targetable {targetable}).");
+            DebugLog.Info($"Zenith trade: interacting with 冶炼炉 (targetable {targetable}).");
             WorldObject.Interact(furnace);
         }
         return ExecutorStatus.InProgress;
@@ -342,7 +353,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         if (now - _lastDiag > DiagMs)
         {
             _lastDiag = now;
-            DebugLog.Info($"Zenith trade: the Furnace has not streamed in; travelling to Gerolt's spot ({d:0.0}y).");
+            DebugLog.Info($"Zenith trade: 冶炼炉 has not streamed in; travelling to 盖罗尔特的 spot ({d:0.0}y).");
         }
     }
 
@@ -361,13 +372,13 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         var sig = DialogueMenu.OpenSignature();
         if (sig.Length > 0 && sig != _lastMenuSig)
         {
-            DialogueMenu.LogOpenMenus("Zenith trade (Furnace)");
+            DialogueMenu.LogOpenMenus("Zenith trade (冶炼炉)");
             _lastMenuSig = sig;
             _menuSince = now;
         }
         if (_menuSince != 0 && now - _menuSince > MenuStuckMs)
         {
-            DebugLog.Warn($"Zenith trade: stuck on the same Furnace window for {MenuStuckMs / 1000}s without the " +
+            DebugLog.Warn($"Zenith trade: stuck on the same 冶炼炉 window for {MenuStuckMs / 1000}s without the " +
                           "trade registering -- nothing in it matched the weapon by name or the Zenith weapon by " +
                           "item id. The window was logged above; tell me its exact wording to wire it.");
             return ExecutorStatus.Failed;
@@ -418,7 +429,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
                 if (want != 0 && entry != null)
                 {
                     entry.Select(1);
-                    DebugLog.Info($"Zenith trade: selecting {GameState.ItemName(want)} in the Furnace's list.");
+                    DebugLog.Info($"Zenith trade: selecting {GameState.ItemName(want)} in 冶炼炉's list.");
                     return ExecutorStatus.InProgress;
                 }
             }
@@ -436,13 +447,13 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
                 var bareName = GameState.ItemName(bare);
                 if (bareName.Length > 0 && DialogueMenu.SelectByTextSafe(addon, bareName))
                 {
-                    DebugLog.Info($"Zenith trade: selecting '{bareName}' in the Furnace's menu.");
+                    DebugLog.Info($"Zenith trade: selecting '{bareName}' in 冶炼炉's menu.");
                     return ExecutorStatus.InProgress;
                 }
                 var zenName = GameState.ItemName(RelicWeaponStages.ZenithFormFor(bare));
                 if (zenName.Length > 0 && DialogueMenu.SelectByTextSafe(addon, zenName))
                 {
-                    DebugLog.Info($"Zenith trade: selecting '{zenName}' in the Furnace's menu.");
+                    DebugLog.Info($"Zenith trade: selecting '{zenName}' in 冶炼炉's menu.");
                     return ExecutorStatus.InProgress;
                 }
             }

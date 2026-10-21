@@ -71,7 +71,7 @@ public static class AnimusBookData
         {
             foreach (var npc in Plugin.DataManager.GetExcelSheet<ENpcResident>())
             {
-                if (Fold(npc.Singular.ExtractText()).Equals("G'Jusana", StringComparison.OrdinalIgnoreCase))
+                if (Fold(npc.Singular.ExtractText()).Equals("古·茱萨娜", StringComparison.OrdinalIgnoreCase))
                 {
                     _gJusanaNpcId = npc.RowId;
                     break;
@@ -109,7 +109,7 @@ public static class AnimusBookData
             foreach (var t in Plugin.DataManager.GetExcelSheet<TerritoryType>())
             {
                 var pn = t.PlaceName.ValueNullable?.Name.ExtractText() ?? string.Empty;
-                if (pn.Equals("Mor Dhona", StringComparison.OrdinalIgnoreCase))
+                if (pn.Equals("摩杜纳", StringComparison.OrdinalIgnoreCase))
                     return t.RowId;
             }
         }

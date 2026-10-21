@@ -81,7 +81,8 @@ internal static unsafe class LeveBoard
         // 2) The relic book battle leves are Grand Company leves; prefer that explicitly when the
         //    sheet lookup missed (it is a distinct category the generic match below skips over).
         foreach (var e in m.Entries)
-            if ((e.Text ?? string.Empty).Contains("Grand Company", StringComparison.OrdinalIgnoreCase))
+            if ((e.Text ?? string.Empty).Contains("大国防联军", StringComparison.OrdinalIgnoreCase)
+                || (e.Text ?? string.Empty).Contains("Grand Company", StringComparison.OrdinalIgnoreCase))
             {
                 Diagnostics.DebugLog.Info($"Leve category: category '{preferredCategory}' not matched by wording; picked Grand Company entry '{e.Text}'");
                 e.Select();
@@ -93,7 +94,8 @@ internal static unsafe class LeveBoard
         foreach (var e in m.Entries)
         {
             var t = e.Text ?? string.Empty;
-            if (t.Contains("Leves", StringComparison.OrdinalIgnoreCase)
+            if (t.Contains("理符", StringComparison.OrdinalIgnoreCase)
+                || t.Contains("Leves", StringComparison.OrdinalIgnoreCase)
                 || t.Contains("Levequests", StringComparison.OrdinalIgnoreCase))
             {
                 Diagnostics.DebugLog.Warn($"Leve category: no match for '{preferredCategory}' or Grand Company; " +
@@ -117,6 +119,8 @@ internal static unsafe class LeveBoard
         => (s ?? string.Empty)
             .Replace("Levequests", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Replace("Leves", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("理符任务", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("理符", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Trim()
             .ToLowerInvariant();
 

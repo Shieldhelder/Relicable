@@ -1,30 +1,30 @@
-﻿<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Relicable is a Dalamud plugin, so it is built against the Dalamud reference
-    assemblies (Dalamud, ImGui.NET, Lumina, Lumina.Excel, FFXIVClientStructs).
-    The Dalamud.NET.Sdk above resolves all of those automatically and sets the
-    correct target framework, unsafe flag, language version, and packaging.
+    Relicable 是 Dalamud 插件。本分支面向国服（XIVLauncherCN），因此不使用
+    Dalamud.NET.Sdk 的 NuGet 解析，而是直接引用本地 dev hook 里的程序集：
+      %APPDATA%\XIVLauncherCN\addon\Hooks\dev\
+    这样 FFXIVClientStructs / Lumina 与国服运行时同源。
 
-    Requirements to build:
-      1. .NET 10 SDK installed (Dalamud v15 / API 15 targets net10.0-windows;
-         API 14+ moved to .NET 10. Verified against dalamud.dev/versions, 2026-06).
-      2. Windows: net10.0-windows is Windows-only.
-      3. Dalamud installed locally. The SDK locates its assemblies via the
-         DALAMUD_HOME environment variable, defaulting to
-         %AppData%\XIVLauncher\addon\Hooks\dev. Run FFXIV once through
-         XIVLauncher with Dalamud enabled, or set DALAMUD_HOME, so that folder
-         exists.
-      4. NuGet restore access (to fetch Dalamud.NET.Sdk/15.0.0 on first build).
+    构建（在仓库根目录执行）：
+      dotnet build .\Relicable\Relicable.csproj -c Debug -p:Platform=x64 `
+        -p:DalamudLibPath="$env:APPDATA\XIVLauncherCN\addon\Hooks\dev\"
 
-    Match the SDK version to your installed Dalamud API level. If your Dalamud is
-    older/newer, change "15.0.0" to the matching Dalamud.NET.Sdk version, or some
-    FFXIVClientStructs / Lumina members may not line up.
+    只构建本项目。ECommons 以仓库根下的本地 clone 通过 ProjectReference 编译，
+    不要去重建工作区里的其它插件。
   -->
 
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- Bumped by 0.0.0.1 each change so the dev plugin shows the update.
          Release history lives in CHANGELOG.md, not in this file. -->
     <Version>1.5.9.7</Version>
@@ -32,17 +32,53 @@
     <FileVersion>1.5.9.7</FileVersion>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(DalamudLibPath)' == ''">
+    <DalamudLibPath>$(appdata)\XIVLauncherCN\addon\Hooks\dev\</DalamudLibPath>
+  </PropertyGroup>
+
   <ItemGroup>
-    <!-- ECommons provides the AddonMaster wrappers (SelectString / GuildLeve /
-         JournalDetail) used by the leve accept + initiate flow, ported from Battlevest.
-         It must sit beside this project as ..\ECommons, i.e. directly under the
-         repository root. ECommons has no submodules, so a plain clone is enough:
-           cd <repository root>          (the folder that contains Relicable\)
-           git clone https://github.com/NightmareXIV/ECommons
-         (Prefer a pinned commit for reproducible builds: git submodule add <url>.)
-         ECommons targets net10.0-windows and resolves Dalamud from
-         %appdata%\xivlauncher\Addon\Hooks\dev, matching this project. -->
-    <ProjectReference Include="..\ECommons\ECommons\ECommons.csproj" />
+    <Reference Include="Dalamud">
+      <HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Common">
+      <HintPath>$(DalamudLibPath)Dalamud.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FFXIVClientStructs">
+      <HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="InteropGenerator.Runtime">
+      <HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Dalamud.Bindings.ImGui">
+      <HintPath>$(DalamudLibPath)Dalamud.Bindings.ImGui.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina">
+      <HintPath>$(DalamudLibPath)Lumina.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lumina.Excel">
+      <HintPath>$(DalamudLibPath)Lumina.Excel.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ECommons 是仓库根下的本地 clone（.gitignore 已忽略）：
+           cd <repository root>
+           git clone https://github.com/NightmareXIV/ECommons.git
+         以 ProjectReference 直接编译，产物落在本仓库内，不重建工作区其它项目。 -->
+    <ProjectReference Include="..\ECommons\ECommons\ECommons.csproj">
+      <Private>true</Private>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -59,6 +95,17 @@
     <None Include="Data\catalogs\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Relicable.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
+
+  <!-- dev hook 目录里的卫星依赖不应随插件复制；运行时由 Dalamud 提供。 -->
+  <Target Name="StripDevHookCopyLocal" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="$([System.String]::Copy('%(FullPath)').Replace('\','/').Contains('/addon/Hooks/dev/'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

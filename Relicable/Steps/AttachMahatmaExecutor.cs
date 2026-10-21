@@ -136,7 +136,7 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
                     var sig = DialogueMenu.OpenSignature();
                     if (sig.Length > 0 && sig != _lastMenuSig)
                     {
-                        DialogueMenu.LogOpenMenus("Mahatma attach (Remon)");
+                        DialogueMenu.LogOpenMenus("Mahatma attach (雷蒙)");
                         DebugLog.Info($"Mahatma attach: equipped relic name='{GameState.EquippedBravesWeaponName()}'");
                         _lastMenuSig = sig;
                     }
@@ -158,7 +158,7 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
                     else if (Environment.TickCount64 > _doneDeadline)
                     {
                         DebugLog.Warn(
-                            "Mahatma attach: Remon dialogue ended but no Mahatma attached. " +
+                            "Mahatma attach: 雷蒙 dialogue ended but no Mahatma attached. " +
                             "Out of Poetics, or an attach menu option was not matched.");
                         return ExecutorStatus.Failed;
                     }
@@ -178,7 +178,7 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
     // the stage-2 weapon-picker header "Select a Zodiac Weapon to receive mahatma." also contains
     // "mahatma", and selecting that header (a no-op line) is what stalled the menu. "exchange"
     // matches "Mahatma Exchange" without matching the header.
-    private static readonly string[] AttachNeedles = { "exchange", "imbue", "attach", "infuse" };
+    private static readonly string[] AttachNeedles = { "exchange", "imbue", "attach", "infuse", "兑换", "附体", "圣魂", "注入", "附加" };
 
     private static bool TrySelectAttach()
     {
@@ -202,17 +202,18 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
                 var lower = label.ToLowerInvariant();
 
                 // Prompt/header line ("...receive mahatma" / "...wish to obtain"): not selectable, so
-                // do NOT advance the option index.
-                if (lower.Contains("receive mahatma") || lower.Contains("zodiac weapon") || lower.Contains("wish to obtain"))
+                // do NOT advance the option index. 国服提示行含「获得圣魂」「黄道武器」。
+                if (lower.Contains("receive mahatma") || lower.Contains("zodiac weapon") || lower.Contains("wish to obtain")
+                    || lower.Contains("获得圣魂") || lower.Contains("黄道武器") || lower.Contains("想要获得"))
                     continue;
 
                 optionIndex++; // a real, selectable option (weapon / sign / Nothing)
 
-                if (lower.Contains("nothing"))
+                if (lower.Contains("nothing") || lower.Contains("放弃") || lower.Contains("取消"))
                     continue; // counted so later options index correctly, but never chosen
 
                 // Stage 3 (sign picker): the zodiac sign marked "(Available)" -- the next to obtain.
-                if (lower.Contains("(available)"))
+                if (lower.Contains("(available)") || lower.Contains("（可获取）") || lower.Contains("(可获取)"))
                 {
                     DialogueMenu.Select(addon, optionIndex);
                     return true;
@@ -220,7 +221,7 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
 
                 // Stage 2 (weapon picker): the weapon line (relic name or "(N remaining)").
                 if ((!string.IsNullOrEmpty(weapon) && label.Contains(weapon, StringComparison.OrdinalIgnoreCase))
-                    || lower.Contains("remaining"))
+                    || lower.Contains("remaining") || lower.Contains("剩余"))
                 {
                     DialogueMenu.Select(addon, optionIndex);
                     return true;

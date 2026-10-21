@@ -20,7 +20,7 @@ namespace Relicable.Data;
 //   seq 3 DELIVER the class weapon melded with two Grade III materia to Gerolt
 //   seq 4 the Chimera trial
 // The journal has ONE entry for this part, not three: "Deliver a materia-enhanced <weapon> to
-// Gerolt". Buying/crafting the weapon and melding the materia are player preparation the quest
+// 盖罗尔特". Buying/crafting the weapon and melding the materia are player preparation the quest
 // never tracks separately -- it simply sits at 3 until Gerolt has the finished item. (Until
 // 1.5.2.1 this file claimed a separate obtain=3 / meld=4 / deliver=5, which is where the
 // two-sequence shift in the rest of the head of the table came from.)
@@ -33,7 +33,7 @@ public sealed class ClassWeaponStep
     public RelicJob Job { get; init; }
     public string JobName { get; init; } = string.Empty;
 
-    // The class weapon (e.g. "Aeolian Scimitar") and its Item-sheet id (0 = unresolved).
+    // The class weapon (e.g. "神风弯刀") and its Item-sheet id (0 = unresolved).
     public string WeaponName { get; init; } = string.Empty;
     public uint WeaponItemId { get; init; }
 
@@ -73,7 +73,7 @@ public static class ClassWeaponSteps
     // recorded from a spot the player can actually occupy.
     public const uint MarketBoardTerritory = 129; // Limsa Lominsa Lower Decks
     public static readonly Vector3 MarketBoardWorld = new(-122.391f, 18.00f, 14.284f);
-    public const string MarketBoardLabel = "Limsa Lominsa Lower Decks";
+    public const string MarketBoardLabel = "利姆萨·罗敏萨下层甲板";
 
     private static readonly Dictionary<RelicJob, ClassWeaponStep?> Cache = new();
 

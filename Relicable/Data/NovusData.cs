@@ -9,7 +9,7 @@ namespace Relicable.Data;
 // and executors do not hardcode numeric ids. English names; resolved once and cached.
 //
 // The relic treasure maps can appear as a normal Item or as a Key Item (EventItem),
-// under either "Mysterious Map" (undeciphered) or "Alexandrite Map" (deciphered), so
+// under either "神秘地图" (undeciphered) or "Alexandrite Map" (deciphered), so
 // every combination is resolved and the caller checks both containers. Decipher and
 // Dig are General actions that operate on the held map / current location.
 public static class NovusData
@@ -61,30 +61,30 @@ public static class NovusData
             foreach (var item in Plugin.DataManager.GetExcelSheet<Item>())
             {
                 var n = item.Name.ExtractText();
-                if (_alexandrite == 0 && Eq(n, "Alexandrite")) _alexandrite = item.RowId;
-                else if (_mysMapItem == 0 && Eq(n, "Mysterious Map")) _mysMapItem = item.RowId;
-                else if (_alexMapItem == 0 && Eq(n, "Alexandrite Map")) _alexMapItem = item.RowId;
-                else if (_radzOil == 0 && Eq(n, "Radz-at-Han Quenching Oil")) _radzOil = item.RowId;
+                if (_alexandrite == 0 && Eq(n, "星光变石")) _alexandrite = item.RowId;
+                else if (_mysMapItem == 0 && Eq(n, "神秘地图")) _mysMapItem = item.RowId;
+                else if (_alexMapItem == 0 && Eq(n, "星光变石地图")) _alexMapItem = item.RowId;
+                else if (_radzOil == 0 && Eq(n, "拉札罕淬火油")) _radzOil = item.RowId;
             }
 
             foreach (var ev in Plugin.DataManager.GetExcelSheet<EventItem>())
             {
                 var n = ev.Name.ExtractText();
-                if (_mysMapKey == 0 && Eq(n, "Mysterious Map")) _mysMapKey = ev.RowId;
-                else if (_alexMapKey == 0 && Eq(n, "Alexandrite Map")) _alexMapKey = ev.RowId;
+                if (_mysMapKey == 0 && Eq(n, "神秘地图")) _mysMapKey = ev.RowId;
+                else if (_alexMapKey == 0 && Eq(n, "星光变石地图")) _alexMapKey = ev.RowId;
             }
 
             foreach (var ga in Plugin.DataManager.GetExcelSheet<GeneralAction>())
             {
                 var n = ga.Name.ExtractText();
-                if (_dig == 0 && Eq(n, "Dig")) _dig = ga.RowId;
-                else if (_decipher == 0 && Eq(n, "Decipher")) _decipher = ga.RowId;
+                if (_dig == 0 && Eq(n, "挖掘")) _dig = ga.RowId;
+                else if (_decipher == 0 && Eq(n, "解读")) _decipher = ga.RowId;
                 if (_dig != 0 && _decipher != 0) break;
             }
 
             foreach (var npc in Plugin.DataManager.GetExcelSheet<ENpcResident>())
             {
-                if (Eq(npc.Singular.ExtractText(), "Auriana"))
+                if (Eq(npc.Singular.ExtractText(), "奥里亚娜"))
                 {
                     _auriana = npc.RowId;
                     break;

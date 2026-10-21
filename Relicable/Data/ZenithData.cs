@@ -27,7 +27,8 @@ namespace Relicable.Data;
 public static class ZenithData
 {
     // The Furnace's in-game object name. The primary (and only) needle -- see the SEAM note.
-    public const string FurnaceObjectName = "Furnace";
+    // 国服对象名为「冶炼炉」；保留英文作为兜底，见 ZenithTradeExecutor 的候选列表。
+    public const string FurnaceObjectName = "冶炼炉";
 
     // SpecialShop row behind the Furnace ("Relic Enhancement"). Recorded for provenance: the
     // mist-cost table in RelicWeaponStages was verified against it. Nothing opens it by id --
@@ -38,7 +39,7 @@ public static class ZenithData
     // same path the main window's Zenith counter uses). 0 when the Item sheet is not ready yet.
     public static uint MistItemId => BaseRelicCatalog.ItemId(MistItemName);
 
-    public const string MistItemName = "Thavnairian Mist";
+    public const string MistItemName = "萨维奈灵药";
 
     // The Furnace stands beside Gerolt in Hyrstmill, so his verified position doubles as the
     // streaming anchor and his zone as the teleport target.

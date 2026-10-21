@@ -24,6 +24,9 @@ public static class BaseRelicCatalog
 {
     private static readonly Dictionary<string, uint> ItemIdByName = new();
     private static readonly Dictionary<string, uint> KeyItemIdByName = new();
+    // 国服 EventItem 里同一个关键物品名可能对应多行（不同任务实例），保留全部候选，
+    // 让「是否持有」检查不会因为选错行而漏判。
+    private static readonly Dictionary<string, List<uint>> KeyItemIdsByName = new();
     private static readonly Dictionary<string, uint> QuestIdByName = new();
     // Case-insensitive: the ContentFinderCondition Name field stores duty titles with a
     // lowercase leading article ("the Bowl of Embers (Hard)"), but the objective tables use
@@ -42,6 +45,14 @@ public static class BaseRelicCatalog
     {
         Ensure();
         return ItemIdByName.TryGetValue(Key(name), out var id) ? id : 0u;
+    }
+
+    // EventItem-sheet (key item) ids for a referenced name. The first match is the
+    // canonical id; all matches are returned so a multi-row CN key item still counts.
+    public static IReadOnlyList<uint> KeyItemIds(string name)
+    {
+        Ensure();
+        return KeyItemIdsByName.TryGetValue(Key(name), out var ids) ? ids : Array.Empty<uint>();
     }
 
     // EventItem-sheet (key item) id for a referenced name, or 0 if unresolved.
@@ -84,7 +95,7 @@ public static class BaseRelicCatalog
         return DutyContentByName.TryGetValue(Key(dutyName), out var id) ? id : 0u;
     }
 
-    // Every base-relic quest row id (all "A Relic Reborn ..." rows). Used to detect an
+    // Every base-relic quest row id (all "复苏的上古武器 ..." rows). Used to detect an
     // active relic quest without depending on an exact per-job title match.
     public static IReadOnlyList<uint> RelicQuestRowIdList()
     {
@@ -110,7 +121,10 @@ public static class BaseRelicCatalog
     // Canonicalize a name for matching: trim, and fold the two typographic single
     // quotes (U+2019, U+2018) to the ASCII apostrophe so the wiki and the sheet agree.
     private static string Key(string s)
-        => (s ?? string.Empty).Trim().Replace('\u2019', '\'').Replace('\u2018', '\'');
+        => (s ?? string.Empty).Trim()
+            .Replace('\u2019', '\'').Replace('\u2018', '\'')
+            .Replace('（', '(').Replace('）', ')')
+            .Replace('：', ':');
 
     private static void Ensure()
     {
@@ -133,8 +147,13 @@ public static class BaseRelicCatalog
             foreach (var ev in Plugin.DataManager.GetExcelSheet<EventItem>())
             {
                 var n = Key(ev.Name.ExtractText());
-                if (!string.IsNullOrEmpty(n) && !keyItems.ContainsKey(n))
+                if (string.IsNullOrEmpty(n))
+                    continue;
+                if (!keyItems.ContainsKey(n))
                     keyItems[n] = ev.RowId;
+                if (!KeyItemIdsByName.TryGetValue(n, out var list))
+                    KeyItemIdsByName[n] = list = new List<uint>();
+                list.Add(ev.RowId);
             }
 
             var quests = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
@@ -145,10 +164,10 @@ public static class BaseRelicCatalog
                     continue;
                 if (!quests.ContainsKey(n))
                     quests[n] = q.RowId;
-                // Collect every base-relic quest row ("A Relic Reborn ..."). There is one
+                // Collect every base-relic quest row ("复苏的上古武器 ..."). There is one
                 // per job; gathering them by prefix makes active-quest detection robust
                 // whether or not the sheet name carries the per-job weapon suffix.
-                if (q.RowId != 0 && n.StartsWith("A Relic Reborn", StringComparison.OrdinalIgnoreCase))
+                if (q.RowId != 0 && n.StartsWith("复苏的上古武器", StringComparison.OrdinalIgnoreCase))
                     RelicQuestRowIds.Add(q.RowId);
             }
 
@@ -265,7 +284,7 @@ public static class BaseRelicCatalog
             // Resolved for the informational (non-gating) MSQ context line in the report.
             BaseRelicData.MsqGateQuestName,
         };
-        // The relic quest is per job ("A Relic Reborn (<weapon>)"); resolve all ten.
+        // The relic quest is per job ("复苏的上古武器 (<weapon>)"); resolve all ten.
         foreach (var n in BaseRelicData.AllRelicQuestNames())
             names.Add(n);
         foreach (var p in BaseRelicData.GlobalPrerequisites)

@@ -275,7 +275,7 @@ internal sealed class AggroWatchdog
         {
             ctx.Navmesh.Stop();
             Mount.LandAndDismount(ctx, here);
-            _status = "Something aggroed and nothing engaged it — landing to fight back.";
+            _status = "有敌人仇恨了我们却无人处理 — 正在降落反击。";
             return true;
         }
 
@@ -288,8 +288,8 @@ internal sealed class AggroWatchdog
             ctx.Rotation.ResyncNextDispatch();
             // Attack1 marks it as the backend's priority target. Through the game chat box
             // (ECommons.Chat), never ctx.Commands, which silently drops native game commands.
-            try { ECommons.Automation.Chat.ExecuteCommand("/enemysign attack1 <t>"); }
-            catch (Exception ex) { DebugLog.Warn($"Aggro watchdog: /enemysign failed: {ex.Message}"); }
+            // GameActions picks the client's own command (/marking on CN, /enemysign global).
+            GameActions.MarkAttack1();
         }
 
         // Close the gap when it is out of reach. An add that plinks us from range never walks into
@@ -330,7 +330,7 @@ internal sealed class AggroWatchdog
             DebugLog.Info($"Aggro watchdog: fighting '{aggressor.Name.TextValue}' at {dist:0}y " +
                 $"({(now - _engagedAt) / 1000}s so far).");
         }
-        _status = $"Fighting back: {aggressor.Name.TextValue} aggroed and nothing engaged it.";
+        _status = $"正在反击：{aggressor.Name.TextValue} 仇恨了我们而无人处理。";
         return true;
     }
 
@@ -379,7 +379,7 @@ internal sealed class AggroWatchdog
             return;
         }
 
-        _status = $"{chara.Name.TextValue} is attacking and is not losing health — check your combat backend.";
+        _status = $"{chara.Name.TextValue} 正在攻击且血量不减 — 请检查你的战斗后端。";
         if (now - _lastStalledLog < StalledLogMs)
             return;
         _lastStalledLog = now;

@@ -48,7 +48,7 @@ public sealed class AcquireZenithMistExecutor : ITaskExecutor
         if (mist == 0)
         {
             DebugLog.Warn($"Zenith mist: could not resolve '{ZenithData.MistItemName}' in the Item sheet. " +
-                          "Buy it from Auriana (Revenant's Toll, Mor Dhona) yourself, then /relic start.");
+                          "Buy it from 奥里亚娜 (丧灵钟, 摩杜纳) yourself, then /relic start.");
             return ExecutorStatus.Failed;
         }
 
@@ -69,7 +69,7 @@ public sealed class AcquireZenithMistExecutor : ITaskExecutor
             if (_phase != Phase.Done)
             {
                 DebugLog.Info($"Zenith mist: {have}x {ZenithData.MistItemName} held (need {_need}); " +
-                              "heading to the Furnace.");
+                              "heading to 冶炼炉.");
                 _phase = Phase.Done;
             }
             return ExecutorStatus.Complete;
@@ -79,7 +79,7 @@ public sealed class AcquireZenithMistExecutor : ITaskExecutor
         {
             case Phase.Check:
                 DebugLog.Info($"Zenith mist: {have}/{_need} {ZenithData.MistItemName} held; " +
-                              "going to Auriana (Revenant's Toll) for the rest.");
+                              "going to 奥里亚娜 (丧灵钟) for the rest.");
                 if (AnimusBookData.MorDhonaAetheryte != 0)
                 {
                     _teleStep = new StepData

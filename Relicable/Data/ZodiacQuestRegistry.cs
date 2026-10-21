@@ -42,34 +42,34 @@ public static class ZodiacQuestRegistry
 
     public static readonly IReadOnlyList<ZodiacQuest> Quests = new[]
     {
-        new ZodiacQuest(RelicStage.Relic, "The Weaponsmith of Legend", WeaponsmithOfLegendId, ZodiacQuestRole.LineUnlock,
-            "Line unlock (introduces Gerolt); the per-job 'A Relic Reborn (<weapon>)' quest then forges the base weapon."),
+        new ZodiacQuest(RelicStage.Relic, "传说中的武器工匠", WeaponsmithOfLegendId, ZodiacQuestRole.LineUnlock,
+            "Line unlock (introduces 盖罗尔特); the per-job 'A Relic Reborn (<weapon>)' quest then forges the base weapon."),
 
-        new ZodiacQuest(RelicStage.Atma, "Up in Arms", 66971, ZodiacQuestRole.StageMain,
-            "Introduces Jalzahn; then farm 12 Atma from FATEs with the Zenith weapon equipped."),
+        new ZodiacQuest(RelicStage.Atma, "寻找英雄的武器", 66971, ZodiacQuestRole.StageMain,
+            "Introduces 加尔赞; then farm 12 Atma from FATEs with the Zenith weapon equipped."),
 
-        new ZodiacQuest(RelicStage.Animus, "Trials of the Braves", 66972, ZodiacQuestRole.StageMain,
+        new ZodiacQuest(RelicStage.Animus, "黄道文书", 66972, ZodiacQuestRole.StageMain,
             "Introduces G'Jusana; then complete 9 'Trials of the Braves' books."),
 
-        new ZodiacQuest(RelicStage.Novus, "Celestial Radiance", 66998, ZodiacQuestRole.StageMain,
+        new ZodiacQuest(RelicStage.Novus, "天球的光芒", 66998, ZodiacQuestRole.StageMain,
             "Introduces Hubairtin; then infuse 75 materia into a Sphere Scroll."),
-        new ZodiacQuest(RelicStage.Novus, "Star Light, Star Bright", 67000, ZodiacQuestRole.StageSecondary,
+        new ZodiacQuest(RelicStage.Novus, "新星璀璨", 67000, ZodiacQuestRole.StageSecondary,
             "Second Novus intro quest (also Hubairtin)."),
 
-        new ZodiacQuest(RelicStage.Nexus, "Mmmmmm, Soulglazed Relics", 65742, ZodiacQuestRole.StageMain,
-            "Jalzahn soulglazes the Novus weapon; then farm Light until full."),
+        new ZodiacQuest(RelicStage.Nexus, "注入武器的灵魂", 65742, ZodiacQuestRole.StageMain,
+            "加尔赞 soulglazes the Novus weapon; then farm Light until full."),
 
-        new ZodiacQuest(RelicStage.Braves, "Wherefore Art Thou, Zodiac", 65892, ZodiacQuestRole.StageMain,
+        new ZodiacQuest(RelicStage.Braves, "踏上黄道的征途", 65892, ZodiacQuestRole.StageMain,
             "il125 Zodiac Braves umbrella; then 4 sub-quests plus material gathering."),
-        new ZodiacQuest(RelicStage.Braves, "A Ponze of Flesh", 65893, ZodiacQuestRole.Subquest),
-        new ZodiacQuest(RelicStage.Braves, "Labor of Love", 65894, ZodiacQuestRole.Subquest),
-        new ZodiacQuest(RelicStage.Braves, "Method in His Malice", 65895, ZodiacQuestRole.Subquest),
-        new ZodiacQuest(RelicStage.Braves, "A Treasured Mother", 65896, ZodiacQuestRole.Subquest),
-        new ZodiacQuest(RelicStage.Braves, "His Dark Materia", 65897, ZodiacQuestRole.Finisher,
-            "First-weapon-only finisher at Gerolt; later weapons use Jalzahn 'Zodiac Weapon Recreation'."),
+        new ZodiacQuest(RelicStage.Braves, "滴水之恩", 65893, ZodiacQuestRole.Subquest),
+        new ZodiacQuest(RelicStage.Braves, "挑战未知的工匠", 65894, ZodiacQuestRole.Subquest),
+        new ZodiacQuest(RelicStage.Braves, "激情与梦想", 65895, ZodiacQuestRole.Subquest),
+        new ZodiacQuest(RelicStage.Braves, "慈母手中物", 65896, ZodiacQuestRole.Subquest),
+        new ZodiacQuest(RelicStage.Braves, "大器晚成", 65897, ZodiacQuestRole.Finisher,
+            "First-weapon-only finisher at 盖罗尔特; later weapons use 加尔赞 'Zodiac Weapon Recreation'."),
 
-        new ZodiacQuest(RelicStage.Zeta, "Rise and Shine", 66096, ZodiacQuestRole.StageMain,
-            "Introduces Remon in Swiftperch; then awaken 12 Mahatma via duties."),
+        new ZodiacQuest(RelicStage.Zeta, "力量觉醒", 66096, ZodiacQuestRole.StageMain,
+            "Introduces 雷蒙 in 雨燕塔殖民地; then awaken 12 Mahatma via duties."),
     };
 
     // The stage-opening (main) quest for a stage, or null when the stage has none in the

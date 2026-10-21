@@ -31,7 +31,7 @@ public sealed class BuyRadzOilExecutor : ITaskExecutor
         switch (_shop.Tick(NovusData.RadzOilItemId, "Radz-at-Han Quenching Oil", 1, "Buy oil", ctx))
         {
             case AurianaPoeticsShop.Result.Complete:
-                DebugLog.Info("Buy oil: quenching oil obtained; heading to Gerolt to finish the relic.");
+                DebugLog.Info("Buy oil: quenching oil obtained; heading to 盖罗尔特 to finish the relic.");
                 return ExecutorStatus.Complete;
             case AurianaPoeticsShop.Result.Failed:
                 return ExecutorStatus.Failed;

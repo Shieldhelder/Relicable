@@ -92,12 +92,11 @@ public sealed class RsrRotationOverride
         if (target == null)
         {
             return Warn($"missing:{rotationFullName}",
-                "The Ifrit EX burst rotations are not in your Rotation Solver build, so nothing was changed. " +
-                "Rotation Solver loads rotations only from its own assembly -- it does not scan a folder -- so " +
-                "RelicBurstRotations has to be compiled into a custom RotationSolver build, and a Rotation " +
-                "Solver update replaces that with the official one.",
-                "The Ifrit EX burst rotations are not present in this Rotation Solver build, so nothing was " +
-                "changed. They require a custom Rotation Solver build.");
+                "你的 Rotation Solver 版本中没有 Ifrit EX 爆发循环，因此未做任何更改。" +
+                "Rotation Solver 只从自身程序集加载循环——它不会扫描文件夹——所以 RelicBurstRotations 必须" +
+                "编译进自定义的 RotationSolver 构建，而 Rotation Solver 更新会把它替换成官方版本。",
+                "此 Rotation Solver 构建中没有 Ifrit EX 爆发循环，因此未做任何更改。它们需要自定义的 " +
+                "Rotation Solver 构建。");
         }
 
         // A live override for a DIFFERENT job has to be handed back first: the remembered value
@@ -110,7 +109,8 @@ public sealed class RsrRotationOverride
                 // The hand-back did not complete (RSR went away between the two calls). Taking
                 // this job over now would overwrite the breadcrumb and lose the other job's
                 // choice, so do nothing and let the caller retry.
-                return Warn("handback", "Could not hand the previous job's RSR rotation back, so the Ifrit EX burst swap was skipped this time.");
+                return Warn("handback", "Could not hand the previous job's RSR rotation back, so the Ifrit EX burst swap was skipped this time.",
+                    "无法交还上一个职业的 Rotation Solver 循环，因此本次跳过了 Ifrit EX 爆发循环切换。");
             }
         }
 
@@ -226,7 +226,9 @@ public sealed class RsrRotationOverride
             // here would lose the user's choice permanently. The next load retries.
             Warn("restore",
                 "RSR is not resolvable right now, so the burst-rotation override could not be undone yet. " +
-                "Relicable keeps the remembered choice and restores it the next time RSR is available.");
+                "Relicable keeps the remembered choice and restores it the next time RSR is available.",
+                "当前无法解析 Rotation Solver，因此爆发循环覆盖还无法撤销。Relicable 会保留记住的选择，" +
+                "并在下次 Rotation Solver 可用时恢复。");
             return;
         }
 
@@ -236,7 +238,9 @@ public sealed class RsrRotationOverride
             // delete the only record of what the user had selected.
             Warn("restorewrite",
                 "Writing your RSR rotation choice back failed, so Relicable is keeping the remembered value and " +
-                "will retry. Your RSR rotation may be wrong until then.");
+                "will retry. Your RSR rotation may be wrong until then.",
+                "写回你的 Rotation Solver 循环选择失败，因此 Relicable 会保留记住的值并重试。" +
+                "在此之前你的 Rotation Solver 循环可能不正确。");
             return;
         }
 
@@ -255,7 +259,9 @@ public sealed class RsrRotationOverride
                 // there indefinitely. KEEP the breadcrumb so the next tick actually re-applies.
                 Warn("restorelive",
                     "RSR has not finished loading its rotations, so the burst rotation could not be swapped back " +
-                    "live yet. Relicable keeps the remembered choice and retries.");
+                    "live yet. Relicable keeps the remembered choice and retries.",
+                    "Rotation Solver 尚未加载完循环，因此暂时无法把爆发循环切换回来。" +
+                    "Relicable 会保留记住的选择并重试。");
                 return;
             }
 
@@ -269,7 +275,9 @@ public sealed class RsrRotationOverride
         {
             Warn("restoresave",
                 "Your RSR rotation choice was put back in memory but RSR's config file could not be saved, so " +
-                "Relicable is keeping the remembered value and will retry rather than risk losing it.");
+                "Relicable is keeping the remembered value and will retry rather than risk losing it.",
+                "你的 Rotation Solver 循环选择已写回内存，但无法保存 Rotation Solver 配置文件，" +
+                "因此 Relicable 会保留记住的值并重试，以免丢失。");
             return;
         }
 
@@ -306,7 +314,8 @@ public sealed class RsrRotationOverride
             var pluginAsm = FindAssembly(PluginAssemblyName);
             if (basicAsm == null || pluginAsm == null)
             {
-                Warn("asm", "Rotation Solver Reborn is not loaded, so the Ifrit EX burst rotation swap is skipped.");
+                Warn("asm", "Rotation Solver Reborn is not loaded, so the Ifrit EX burst rotation swap is skipped.",
+                    "Rotation Solver Reborn 未加载，因此跳过 Ifrit EX 爆发循环切换。");
                 return null;
             }
 
@@ -316,7 +325,7 @@ public sealed class RsrRotationOverride
             if (config == null)
             {
                 Warn("cfg", "RSR's Service.Config did not resolve; the burst rotation swap is skipped (RSR internals changed?).",
-                    "This Rotation Solver version is not compatible with the burst rotation swap, so it is skipped.");
+                    "此 Rotation Solver 版本与爆发循环切换不兼容，因此跳过该功能。");
                 return null;
             }
 
@@ -324,7 +333,7 @@ public sealed class RsrRotationOverride
             if (dictField?.GetValue(config) is not IDictionary choices)
             {
                 Warn("dict", $"RSR's {ChoiceDictFieldName} did not resolve; the burst rotation swap is skipped (RSR internals changed?).",
-                    "This Rotation Solver version is not compatible with the burst rotation swap, so it is skipped.");
+                    "此 Rotation Solver 版本与爆发循环切换不兼容，因此跳过该功能。");
                 return null;
             }
 
@@ -336,7 +345,7 @@ public sealed class RsrRotationOverride
                 || getRotations.GetParameters().Length != 2)
             {
                 Warn("updater", "RSR's RotationUpdater surface did not resolve; the burst rotation swap is skipped (RSR internals changed?).",
-                    "This Rotation Solver version is not compatible with the burst rotation swap, so it is skipped.");
+                    "此 Rotation Solver 版本与爆发循环切换不兼容，因此跳过该功能。");
                 return null;
             }
 
@@ -357,7 +366,7 @@ public sealed class RsrRotationOverride
         catch (Exception ex)
         {
             Warn("resolve", $"Reading RSR's internals failed, so the burst rotation swap is skipped: {ex.Message}",
-                "Rotation Solver could not be read, so the burst rotation swap is skipped (details in /xllog).");
+                "无法读取 Rotation Solver，因此跳过爆发循环切换（详情见 /xllog）。");
             return null;
         }
     }
@@ -389,7 +398,7 @@ public sealed class RsrRotationOverride
         catch (Exception ex)
         {
             Warn("find", $"Enumerating RSR's rotations failed, so the burst rotation swap is skipped: {ex.Message}",
-                "Rotation Solver's rotation list could not be read, so the burst rotation swap is skipped (details in /xllog).");
+                "无法读取 Rotation Solver 的循环列表，因此跳过爆发循环切换（详情见 /xllog）。");
             return null;
         }
     }
@@ -421,7 +430,7 @@ public sealed class RsrRotationOverride
         catch (Exception ex)
         {
             return Warn("write", $"Writing RSR's rotation choice failed: {ex.Message}",
-                "The rotation choice could not be written to Rotation Solver (details in /xllog).");
+                "无法把循环选择写入 Rotation Solver（详情见 /xllog）。");
         }
     }
 
@@ -430,7 +439,7 @@ public sealed class RsrRotationOverride
     {
         if (rsr.SaveMethod == null)
             return Warn("save", "RSR's Configs.Save() did not resolve, so the restored rotation choice could not be persisted.",
-                "Rotation Solver's settings could not be saved, so the restored rotation choice may not persist.");
+                "无法保存 Rotation Solver 的设置，因此恢复的循环选择可能不会被保留。");
 
         try
         {
@@ -440,7 +449,7 @@ public sealed class RsrRotationOverride
         catch (Exception ex)
         {
             return Warn("save", $"Saving RSR's config failed: {ex.Message}",
-                "Rotation Solver's settings could not be saved (details in /xllog).");
+                "无法保存 Rotation Solver 的设置（详情见 /xllog）。");
         }
     }
 
@@ -455,7 +464,7 @@ public sealed class RsrRotationOverride
             // The config write already landed, so RSR still picks this rotation up on the next
             // job change; only the immediate live apply was lost.
             Warn("change", $"RSR's live rotation apply failed (the choice is still written): {ex.Message}",
-                "The rotation was set but could not be applied live; it takes effect on the next job change.");
+                "循环已设置但无法立即生效；它会在下次切换职业时生效。");
         }
     }
 

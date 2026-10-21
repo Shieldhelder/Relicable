@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-middle-la-noscea",
-  "displayName": "Atma of the Ram (FATEs in Middle La Noscea)",
+  "displayName": "白羊之魂晶（中拉诺西亚的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 52 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

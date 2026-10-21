@@ -43,11 +43,21 @@ public sealed class RetainerFetchRunner
     private const long RetrieveLandTimeoutMs = 5000;
 
     // The retainer action-menu entry that opens the item-transfer window (Addon sheet row 2378).
-    private const string EntrustItemsNeedle = "Entrust or withdraw items";
+    // 国服菜单文本优先，英文原词兜底。
+    private static readonly string[] EntrustItemsNeedles =
+        { "委托或取出物品", "委托/取出物品", "取出物品", "Entrust or withdraw items" };
     // The retainer action-menu entry that dismisses the retainer back to the bell list (Addon row 2383).
     // Hiding the Retainer agent only closes the item window BACK TO this action menu, so leaving a
     // retainer takes two steps -- hide, then Quit -- exactly as AutoRetainer's scheduler does.
-    private const string QuitNeedle = "Quit";
+    private static readonly string[] QuitNeedles = { "退出", "离开", "Quit" };
+
+    private static bool SelectAny(string addonName, string[] needles)
+    {
+        foreach (var needle in needles)
+            if (DialogueMenu.SelectByTextSafe(addonName, needle))
+                return true;
+        return false;
+    }
 
     private enum RetainerListState { NotReady, Selected, Exhausted }
 
@@ -70,9 +80,9 @@ public sealed class RetainerFetchRunner
     private string _currentRetainer = string.Empty;
     private bool _suppressedAr;
 
-    private Func<uint, string> _nameOf = id => $"item {id}";
+    private Func<uint, string> _nameOf = id => $"物品 {id}";
     private Func<IEnumerable<RetainerStock>> _stock = () => Array.Empty<RetainerStock>();
-    private string _what = "items";
+    private string _what = "物品";
 
     private long _startTicks, _lastAction, _lastRetrieveTicks;
     private uint _pendingRetrieveItem;
@@ -87,7 +97,7 @@ public sealed class RetainerFetchRunner
     }
 
     public bool Busy { get; private set; }
-    public string Status { get; private set; } = "Idle";
+    public string Status { get; private set; } = "空闲";
 
     // Begin a fetch. needByItem maps an item id to the TOTAL the caller wants held in the
     // player's bags (not the shortfall) -- what is already held is subtracted live, so the run
@@ -104,17 +114,17 @@ public sealed class RetainerFetchRunner
 
         _nameOf = nameOf;
         _stock = stock;
-        _what = string.IsNullOrWhiteSpace(what) ? "items" : what;
+        _what = string.IsNullOrWhiteSpace(what) ? "物品" : what;
 
         if (_needByItem.Count == 0 || !AnyOutstanding())
         {
-            Status = $"Nothing to fetch ({_what} already in your bags).";
+            Status = $"无需取回（{_what}已在背包中）。";
             return false;
         }
 
         // Another panel's fetch is mid-run: it owns the bell UI, so end it before taking over.
         if (_active != null && !ReferenceEquals(_active, this))
-            _active.Stop("Stopped: another retainer fetch took over.");
+            _active.Stop("已停止：另一项雇员取回已接管。");
         _active = this;
 
         _startTicks = Environment.TickCount64;
@@ -133,8 +143,8 @@ public sealed class RetainerFetchRunner
 
         Busy = true;
         Status = _config.AutoWithdrawFromRetainers
-            ? $"Fetch: open the summoning bell and {_what} will be pulled from every retainer."
-            : "Fetch: open a retainer at the bell to list what to withdraw.";
+            ? $"取回：打开召唤铃，将从每个雇员处取出{_what}。"
+            : "取回：在召唤铃处打开一个雇员，以列出需要取出的物品。";
         DebugLog.Warn($"{_label} Fetch started ({_needByItem.Count} item type(s) needed: {_what}). " +
                       (_config.AutoWithdrawFromRetainers
                           ? "Open the summoning bell; Relicable will cycle through every retainer and pull them."
@@ -142,7 +152,7 @@ public sealed class RetainerFetchRunner
         return true;
     }
 
-    public void Stop(string status = "Idle")
+    public void Stop(string status = "空闲")
     {
         if (_suppressedAr)
         {
@@ -163,7 +173,7 @@ public sealed class RetainerFetchRunner
     {
         if (!Busy)
             return;
-        if (Environment.TickCount64 - _startTicks > FetchTimeoutMs) { Stop("Fetch timed out."); return; }
+        if (Environment.TickCount64 - _startTicks > FetchTimeoutMs) { Stop("取回超时。"); return; }
 
         // Wait for a just-issued retrieve to actually land (its bag count rose) or time
         // out before issuing the next, so back-to-back native commands cannot desync the
@@ -173,7 +183,7 @@ public sealed class RetainerFetchRunner
             var landed = GameState.InventoryCount(_pendingRetrieveItem) > _pendingRetrieveBefore;
             if (!landed && Environment.TickCount64 - _lastRetrieveTicks < RetrieveLandTimeoutMs)
             {
-                Status = $"Retrieving {_nameOf(_pendingRetrieveItem)}...";
+                Status = $"正在取回 {_nameOf(_pendingRetrieveItem)}...";
                 return;
             }
             _pendingRetrieveItem = 0;
@@ -182,7 +192,7 @@ public sealed class RetainerFetchRunner
         // Auto-pull off: guide the player to drag items out of the open retainer (finish when stocked).
         if (!_config.AutoWithdrawFromRetainers)
         {
-            if (!AnyOutstanding()) { Stop($"Fetch complete -- {_what} are in your bags."); return; }
+            if (!AnyOutstanding()) { Stop($"取回完成 —— {_what}已在背包中。"); return; }
             ReportManualDrag();
             return;
         }
@@ -200,18 +210,18 @@ public sealed class RetainerFetchRunner
             if (RetainerWithdraw.IsItemWindowOpen())
             {
                 RetainerWithdraw.CloseRetainerAgent();
-                Status = "Fetched everything; closing the retainer window...";
+                Status = "已取回全部；正在关闭雇员窗口...";
                 return;
             }
             if (DialogueMenu.IsOpen("SelectString"))
             {
-                DialogueMenu.SelectByTextSafe("SelectString", QuitNeedle);
-                Status = "Fetched everything; leaving the retainer...";
+                SelectAny("SelectString", QuitNeedles);
+                Status = "已取回全部；正在退出雇员界面...";
                 return;
             }
             if (DialogueMenu.IsOpen("RetainerList"))
                 DialogueMenu.FireClose("RetainerList");
-            Stop($"Fetch complete -- {_what} are in your bags.");
+            Stop($"取回完成 —— {_what}已在背包中。");
             return;
         }
 
@@ -228,12 +238,12 @@ public sealed class RetainerFetchRunner
                 _pendingRetrieveBefore = GameState.InventoryCount(itemId);
                 _lastRetrieveTicks = Environment.TickCount64;
                 if (RetainerWithdraw.TryRetrieveSlot(page, slot))
-                    Status = $"Retrieving {_nameOf(itemId)} " +
-                             $"({GameState.InventoryCount(itemId)}/{_needByItem.GetValueOrDefault(itemId)})...";
+                    Status = $"正在取回 {_nameOf(itemId)}" +
+                             $"（{GameState.InventoryCount(itemId)}/{_needByItem.GetValueOrDefault(itemId)}）...";
                 else
                 {
                     _pendingRetrieveItem = 0;
-                    Status = "Could not retrieve (retainer window not ready).";
+                    Status = "无法取回（雇员窗口尚未就绪）。";
                 }
                 return;
             }
@@ -241,7 +251,7 @@ public sealed class RetainerFetchRunner
             // (back to the action menu; step B then Quits to the list).
             MarkCurrentRetainerDone();
             RetainerWithdraw.CloseRetainerAgent();
-            Status = "This retainer is done; leaving it...";
+            Status = "该雇员已处理完毕；正在退出...";
             return;
         }
 
@@ -253,12 +263,12 @@ public sealed class RetainerFetchRunner
             var who = ActiveRetainerName();
             if (who.Length > 0 && _pulledFrom.Contains(who))
             {
-                DialogueMenu.SelectByTextSafe("SelectString", QuitNeedle);
-                Status = "This retainer is done; returning to the list...";
+                SelectAny("SelectString", QuitNeedles);
+                Status = "该雇员已处理完毕；正在返回列表...";
                 return;
             }
-            DialogueMenu.SelectByTextSafe("SelectString", EntrustItemsNeedle);
-            Status = "Opening 'Entrust or withdraw items'...";
+            SelectAny("SelectString", EntrustItemsNeedles);
+            Status = "正在打开雇员的存取物品窗口...";
             return;
         }
 
@@ -267,19 +277,19 @@ public sealed class RetainerFetchRunner
         {
             case RetainerListState.Selected:
                 _currentRetainer = opened;
-                Status = $"Opening retainer {opened}...";
+                Status = $"正在打开雇员 {opened}...";
                 return;
             case RetainerListState.Exhausted:
                 Stop(AnyOutstanding()
-                    ? $"Checked every retainer -- still short on some of {_what}; buy or farm the shortfall."
-                    : $"Fetch complete -- {_what} are in your bags.");
+                    ? $"已检查所有雇员 —— {_what}仍不足；请购买或刷取缺少的部分。"
+                    : $"取回完成 —— {_what}已在背包中。");
                 return;
         }
 
         // D) Nothing recognized open. Distinguish "between retainers" from "not at a bell yet".
         Status = _pulledFrom.Count > 0
-            ? "Moving to the next retainer..."
-            : $"Open the summoning bell and {_what} will be pulled from every retainer. " + RetainerLocationsHint();
+            ? "正在前往下一个雇员..."
+            : $"打开召唤铃，将从每个雇员处取出{_what}。" + RetainerLocationsHint();
     }
 
     // The name of the retainer currently being processed: the game's own active-retainer read
@@ -343,7 +353,7 @@ public sealed class RetainerFetchRunner
     {
         if (!GameState.IsRetainerInventoryOpen())
         {
-            Status = "Open a retainer at the summoning bell; this lists what to drag out. " + RetainerLocationsHint();
+            Status = "在召唤铃处打开一个雇员；这里会列出需要拖出的物品。" + RetainerLocationsHint();
             return;
         }
         if (Environment.TickCount64 - _lastAction < 500)
@@ -364,8 +374,8 @@ public sealed class RetainerFetchRunner
         }
 
         Status = parts.Count == 0
-            ? "This retainer has nothing to pull for this list -- open another retainer, or press Stop."
-            : "Drag from this retainer: " + string.Join(", ", parts);
+            ? "该雇员没有本清单所需物品 —— 请打开另一个雇员，或按「停止」。"
+            : "从该雇员取出：" + string.Join(", ", parts);
     }
 
     // From the caller's cached retainer scans, which retainers hold what is still needed, so the
@@ -387,6 +397,6 @@ public sealed class RetainerFetchRunner
             if (items.Count > 0)
                 parts.Add($"{r.Name} ({string.Join(", ", items)})");
         }
-        return parts.Count == 0 ? string.Empty : "In retainers: " + string.Join("; ", parts) + ".";
+        return parts.Count == 0 ? string.Empty : "雇员持有：" + string.Join("; ", parts) + "。";
     }
 }

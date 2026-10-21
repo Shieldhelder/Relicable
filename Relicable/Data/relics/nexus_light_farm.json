@@ -7,7 +7,7 @@
   "stage": "Nexus",
   "book": 0,
   "id": "nexus-light-farm",
-  "displayName": "Farm Light to 2000 (Bowl of Embers (Extreme), unsynced via AutoDuty)",
+  "displayName": "将光之力刷到 2000（伊弗利特歼殛战，经 AutoDuty 解限执行）",
   "steps": [
     { "type": "EnterDuty" }
   ],

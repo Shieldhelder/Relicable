@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-outer-la-noscea",
-  "displayName": "Atma of the Lion (FATEs in Outer La Noscea)",
+  "displayName": "狮子之魂晶（拉诺西亚外地的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 16 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

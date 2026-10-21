@@ -13,7 +13,7 @@ namespace Relicable.Data;
 // (BaseRelicCatalog, NovusData), so no numeric item ids are hardcoded here.
 //
 // The weapon a player holds is the authoritative record of progress: every upgrade
-// hands back a new item, so holding e.g. "Stardust Rod Nexus" proves every stage up
+// hands back a new item, so holding e.g. "星尘杖·镇魂" proves every stage up
 // to and including Nexus is finished. The controller uses this to keep an endless
 // lower-stage farm -- whose inventory-based completion is intentionally re-armable
 // (the Novus Alexandrite farm in particular never reads "complete" once the held
@@ -67,12 +67,13 @@ public static class RelicWeaponStages
     // Upgrade suffix -> the stage that upgrade proves complete. These tiers are all named
     // "<base> <suffix>". The final Zeta tier is NOT (it takes the Braves weapon's unique name),
     // so it is recognized by GameState.ZetaRelicItemIds, not here.
+    // 国服物品名用「·」连接阶段后缀（如「无锋剑柯塔纳·魂晶」），且阶段词与国际服不同。
     private static readonly (string Suffix, RelicStage Stage)[] Tiers =
     {
-        ("Atma", RelicStage.Atma),
-        ("Animus", RelicStage.Animus),
-        ("Novus", RelicStage.Novus),
-        ("Nexus", RelicStage.Nexus),
+        ("·魂晶", RelicStage.Atma),
+        ("·魂灵", RelicStage.Animus),
+        ("·新星", RelicStage.Novus),
+        ("·镇魂", RelicStage.Nexus),
     };
 
     // The stage a relic weapon item id represents (Relic for the base/Unfinished/Zenith
@@ -163,9 +164,8 @@ public static class RelicWeaponStages
                         JobByItemId[jid] = owningJob;
                 }
                 NoteJob(baseName);
-                NoteJob("Unfinished " + baseName);
-                NoteJob("Unfinished " + StripThe(baseName));
-                NoteJob($"{baseName} Zenith");
+                NoteJob(baseName + "半成品");
+                NoteJob($"{baseName}·天极");
                 foreach (var (suffix, _) in Tiers)
                     NoteJob($"{baseName} {suffix}");
 
@@ -173,7 +173,7 @@ public static class RelicWeaponStages
                 // 'A Relic Reborn' for the beastman hunt and the unfinished-relic trials),
                 // and Zenith (il90; the enum has no separate Zenith) all count as the Relic
                 // stage. The Unfinished item drops a leading "The " for the Summoner relic
-                // ("Unfinished Veil of Wiyu", not "Unfinished The Veil of Wiyu"), so both
+                // ("绿瞳列传半成品", not "Unfinished The Veil of Wiyu"), so both
                 // forms are tried; the upgrade names keep "The", so only Unfinished needs it.
                 MapFirst(itemsByName, RelicStage.Relic, unresolved, baseName);
                 // Remember the bare (finished) form's id with its Furnace mist cost: it is the
@@ -183,13 +183,13 @@ public static class RelicWeaponStages
                 // The "Unfinished" form is optional: the Paladin's Holy Shield off-hand has no
                 // unfinished version, so a miss is expected data, not a gap -> do not warn.
                 var unfinishedId = MapOptional(itemsByName, RelicStage.Relic,
-                    "Unfinished " + baseName, "Unfinished " + StripThe(baseName));
+                    baseName + "半成品");
                 if (unfinishedId != 0)
                     UnfinishedFormIds.Add(unfinishedId);
-                MapFirst(itemsByName, RelicStage.Relic, unresolved, $"{baseName} Zenith");
+                MapFirst(itemsByName, RelicStage.Relic, unresolved, $"{baseName}·天极");
                 // Remember the Zenith form's id (the Atma turn-in item, picked by name at Jalzahn),
                 // and which bare relic's Furnace trade produces it (the Zenith trade's row match).
-                if (itemsByName.TryGetValue(Key($"{baseName} Zenith"), out var zenId) && zenId != 0)
+                if (itemsByName.TryGetValue(Key($"{baseName}·天极"), out var zenId) && zenId != 0)
                 {
                     ZenithFormIds.Add(zenId);
                     if (itemsByName.TryGetValue(Key(baseName), out var bare) && bare != 0)
@@ -277,12 +277,12 @@ public static class RelicWeaponStages
     }
 
     // Drop a leading "The " (used to derive the Summoner unfinished name "Unfinished Veil
-    // of Wiyu" from the base "The Veil of Wiyu").
+    // of Wiyu" from the base "绿瞳列传").
     private static string StripThe(string s)
         => s.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? s.Substring(4) : s;
 
     // Canonicalize for matching: trim only. Unlike the base-relic material names
-    // (which include apostrophes, e.g. "Wildling's Cesti"), none of the relic weapon
+    // (which include apostrophes, e.g. "野性钢拳"), none of the relic weapon
     // names contain an apostrophe, so no glyph folding is needed here.
     private static string Key(string s)
         => (s ?? string.Empty).Trim();

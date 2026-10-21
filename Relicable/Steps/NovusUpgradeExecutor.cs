@@ -45,14 +45,14 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // Jalzahn's main menu -> the Animus enhancement branch (CustomTalk 721069). Full phrase so it
     // cannot substring-match the "Zenith/Atma/Novus Enhancement" siblings (none of them contain
     // "animus enhancement").
-    protected override string[] MainMenuNeedles => new[] { "animus enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "魂灵强化", "animus enhancement" };
 
-    protected override string FlowLabel => "Novus upgrade (Jalzahn)";
+    protected override string FlowLabel => "Novus upgrade (加尔赞)";
 
     protected override string RegisterFailGuidance =>
-        "Jalzahn's dialogue ended but no Novus weapon appeared. Make sure the Animus weapon is " +
+        "加尔赞的 dialogue ended but no Novus weapon appeared. Make sure the Animus weapon is " +
         "UNEQUIPPED and the Sphere Scroll is at its cap, then choose 'Relic Weapon Animus " +
-        "Enhancement' at Jalzahn (Hyrstmill, North Shroud -- teleport to Fallgourd Float) and select " +
+        "Enhancement' at 加尔赞 (林场水车, 黑衣森林北部林区 -- teleport to 秋瓜浮村) and select " +
         "the weapon to turn in. Do it manually if this persists (see the logged menu entries above).";
 
     // The held Animus weapon's display name, captured at Start; the turn-in menu lists it (the weapon
@@ -86,8 +86,8 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
     {
         if (!GameState.IsQuestComplete(StarLightStarBrightQuestId) &&
             GameState.QuestSequence(StarLightStarBrightQuestId) == 0)
-            return "the 'Star Light, Star Bright' quest has not been picked up, so Jalzahn does not " +
-                   "offer the Animus enhancement yet. Take it from him (Hyrstmill, North Shroud) -- it " +
+            return "the 'Star Light, Star Bright' quest has not been picked up, so 加尔赞 does not " +
+                   "offer the Animus enhancement yet. Take it from him (林场水车, 黑衣森林北部林区) -- it " +
                    "is what hands out the Sphere Scroll -- then /relic start.";
 
         if (!NovusScrollState.IsScrollFull(ctx.Config))
@@ -102,7 +102,7 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
                 includeEquipped: true, out _, out _, out _))
             return "no Animus weapon found in your hands, armoury chest, or bags. The Animus -> Novus " +
                    "enhancement turns in the Animus weapon, so obtain it first (the Atma enhancement " +
-                   "at Jalzahn with the nine Trials of the Braves books).";
+                   "at 加尔赞 with the nine Trials of the Braves books).";
 
         return null;
     }
@@ -150,7 +150,7 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
             if (ctx.Config.NovusWeapon == NovusWeaponProfile.Paladin && !HoldsHolyShieldNovus())
                 Diagnostics.DebugLog.Warn("Curtana Novus is done, but no Holy Shield Novus is held. " +
                     "Paladin's shield is a second turn-in: fill its Sphere Scroll (22 points) and run " +
-                    "'Relic Weapon Animus Enhancement' at Jalzahn again for it.");
+                    "'Relic Weapon Animus Enhancement' at 加尔赞 again for it.");
         }
 
         // If we unequipped the Animus weapon and the trade did not happen (aborted mid-flow), the

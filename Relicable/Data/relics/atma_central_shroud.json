@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-central-shroud",
-  "displayName": "Atma of the Maiden (FATEs in Central Shroud)",
+  "displayName": "室女之魂晶（黑衣森林中央林区的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 3 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

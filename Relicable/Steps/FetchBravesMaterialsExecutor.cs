@@ -147,7 +147,7 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
                 var t = _teleport.Update(_teleStep!, ctx);
                 if (t == ExecutorStatus.Failed)
                 {
-                    DebugLog.Warn("Braves auto-fetch: could not teleport to Revenant's Toll. Pull the " +
+                    DebugLog.Warn("Braves auto-fetch: could not teleport to 丧灵钟. Pull the " +
                                   "quest materials from your retainers yourself (see /relic braves), then /relic start.");
                     return ExecutorStatus.Failed;
                 }
@@ -166,7 +166,7 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
                 // owns the UI from here.
                 if (DialogueMenu.IsOpen("RetainerList"))
                 {
-                    _fetch!.Start(_want, "the Braves quest materials", BravesData.GameName,
+                    _fetch!.Start(_want, "黄道材料", BravesData.GameName,
                         () => RetainerStocks(ctx));
                     _phase = Begin(Phase.Fetching);
                     return ExecutorStatus.InProgress;
@@ -218,7 +218,7 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
         if (bell == null)
         {
             DebugLog.Warn(_teleported
-                ? "Braves auto-fetch: no summoning bell found at Revenant's Toll (is the zone still loading?)."
+                ? "Braves auto-fetch: no summoning bell found at 丧灵钟 (is the zone still loading?)."
                 : "Braves auto-fetch: no summoning bell in reach.");
             return ExecutorStatus.Failed;
         }
@@ -273,6 +273,6 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
         ctx.Navmesh.Stop();
         // Always release the runner: it holds an AutoRetainer suppression for as long as it is busy,
         // and only its Stop restores it.
-        _fetch?.Stop("Braves auto-fetch stopped.");
+        _fetch?.Stop("黄道材料自动取回已停止。");
     }
 }

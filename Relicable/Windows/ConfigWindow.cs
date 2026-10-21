@@ -40,7 +40,7 @@ public sealed class ConfigWindow : Window
 
     public ConfigWindow(Configuration config, IDalamudPluginInterface pi, DependencyRegistry dependencies,
         External.IfritBurstRotationSwap burstRotationSwap)
-        : base("Relicable Configuration")
+        : base("Relicable 配置")
     {
         Size = new Vector2(460, 420);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -67,13 +67,13 @@ public sealed class ConfigWindow : Window
     {
         if (ImGui.BeginTabBar("relicable_tabs"))
         {
-            if (ImGui.BeginTabItem("Settings"))
+            if (ImGui.BeginTabItem("设置"))
             {
                 DrawSettings();
                 ImGui.EndTabItem();
             }
 
-            if (ImGui.BeginTabItem("Dependencies"))
+            if (ImGui.BeginTabItem("依赖"))
             {
                 DrawDependencies();
                 ImGui.EndTabItem();
@@ -85,77 +85,73 @@ public sealed class ConfigWindow : Window
 
     private void DrawSettings()
     {
-        ImGui.TextDisabled("How many relics");
+        ImGui.TextDisabled("要制作多少把古武");
 
         var relicTarget = _config.RelicTargetCount;
-        if (ImGui.InputInt("Relics to build", ref relicTarget))
+        if (ImGui.InputInt("要制作的古武数量", ref relicTarget))
         {
             _config.RelicTargetCount = relicTarget < 1 ? 1 : relicTarget;
             _dirty = true;
         }
-        Ui.Tooltip("A stage is finished when you HOLD its end item, and a finished stage's quests are " +
-            "never taken again.\n\n" +
-            "This has to be judged on the weapon, not the quests: the four Braves material quests are " +
-            "repeatable, so a completed one reads exactly like one you never took — which is why the " +
-            "run used to re-accept 'A Ponze of Flesh' the moment it finished it.\n\n" +
-            "Leave at 1 for a single relic. Raise it to build another (a second job's line, or a " +
-            "second copy) and the stage re-opens until you hold that many.");
+        Ui.Tooltip("当你「持有」某阶段的最终物品时，该阶段才算完成；已完成阶段的任务不会再次接取。\n\n" +
+            "判断依据必须是武器本身，而不是任务：四个黄道材料任务可重复接取，所以已完成的任务看起来" +
+            "与你从未接过的一模一样 —— 这也是以前刚完成「滴水之恩」就又立刻重新接取它的原因。\n\n" +
+            "只做一把古武就保持为 1。要再做一把（第二个职业的任务线，或第二把复制品）就调大它，" +
+            "该阶段会重新开放，直到你持有相应数量。");
 
-        Checkbox("Repeat completed stages", _config.RepeatCompletedStages,
+        Checkbox("重复已完成阶段", _config.RepeatCompletedStages,
             v => _config.RepeatCompletedStages = v);
-        Ui.Tooltip("Ignore the count above and always offer stage work.\n\n" +
-            "Use this to deliberately re-run a stage on a weapon you already own, or if a finished " +
-            "weapon is somewhere the count cannot see it — a retainer or the glamour dresser rather " +
-            "than your bags or armoury.\n\n" +
-            "With this on, nothing stops a completed stage from repeating.");
+        Ui.Tooltip("忽略上面的数量，始终提供阶段工作。\n\n" +
+            "用于故意重跑已有武器上的某个阶段，或已完成的武器放在数量看不到的地方 —— 比如雇员身上" +
+            "或 幻化柜 里，而不是背包或兵装库。\n\n" +
+            "开启后，已完成的阶段不会被阻止重复。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Atma farm");
+        ImGui.TextDisabled("魂晶刷取");
         var atmaBackend = (int)_config.AtmaBackend;
-        if (ImGui.Combo("Atma backend", ref atmaBackend, "Built-in\0CBT Fate Tool Kit\0"))
+        if (ImGui.Combo("魂晶后端", ref atmaBackend, "内置\0CBT Fate Tool Kit\0"))
         {
             _config.AtmaBackend = (Configuration.AtmaFarmBackend)atmaBackend;
             _dirty = true;
         }
-        Ui.Tooltip("Who runs the Atma FATE farm.\n\n" +
-            "Built-in: Relicable's own zone-by-zone farm.\n\n" +
-            "CBT Fate Tool Kit: hand the grind to Bundle of Tweaks. Select its 'Atma (Zodiac)' mode " +
-            "once in CBT's own window; Relicable starts and stops the grind and resumes once the atmas are collected.");
+        Ui.Tooltip("由谁执行魂晶 FATE 刷取。\n\n" +
+            "内置：Relicable 自带的逐区刷取。\n\n" +
+            "CBT Fate Tool Kit：把刷取交给 Bundle of Tweaks。先在 CBT 自己的窗口里选一次它的 " +
+            "'魂晶 (Zodiac)' 模式；Relicable 负责开始与停止刷取，并在魂晶收齐后继续。");
         if (_config.AtmaBackend == Configuration.AtmaFarmBackend.CbtFateToolKit)
-            Ui.Note("Requires Bundle of Tweaks. Select 'Atma (Zodiac)' in its Fate Tool Kit window once; " +
-                "the Zenith enhancement itself is left to you, with a prompt when it is ready.");
+            Ui.Note("需要 Bundle of Tweaks。先在它的 Fate Tool Kit 窗口里选一次 '魂晶 (Zodiac)'；" +
+                "魂晶强化本身由你自行处理，就绪时会给出提示。");
         else
         {
             var atmaPerZone = _config.AtmaPerZone;
-            if (ImGui.InputInt("Atmas per zone, then move on", ref atmaPerZone))
+            if (ImGui.InputInt("每区魂晶数量，达标后换区", ref atmaPerZone))
             {
                 _config.AtmaPerZone = atmaPerZone < 1 ? 1 : atmaPerZone;
                 _dirty = true;
             }
-            Ui.Tooltip("How many of a zone's atma to collect before the farm moves to the next zone.\n\n" +
-                "A single relic only needs one of each (the default). Raise it to bank spare sets for " +
-                "repeat relics in the same trip; the enhancement waits until every zone reaches this target.");
+            Ui.Tooltip("在刷取换到下一个区域之前，每个区域要收集多少个魂晶。\n\n" +
+                "只做一把古武时每种只需一个（默认值）。调大它可以为同一趟里的重复古武储备多余套数；" +
+                "强化会等每个区域都达到该目标后才进行。");
         }
         ImGui.Separator();
 
-        ImGui.TextDisabled("Combat");
+        ImGui.TextDisabled("战斗");
         var backend = (int)_config.Backend;
-        if (ImGui.Combo("Combat backend", ref backend, "None\0Rotation Solver Reborn\0BossMod Reborn\0Wrath Combo\0"))
+        if (ImGui.Combo("战斗后端", ref backend, "无\0Rotation Solver Reborn\0BossMod Reborn\0Wrath Combo\0"))
         {
             _config.Backend = (Configuration.CombatBackend)backend;
             _dirty = true;
         }
         if (_config.Backend == Configuration.CombatBackend.BossModReborn)
         {
-            Ui.Note("BossMod Reborn drives the rotation; Rotation Solver is not required. Relicable installs and uses " +
-                "its own \"" + BossModRebornRelicPreset.Name + "\" preset by default — leave the field below on Built-in.");
-            PresetCombo("Combat preset", BossModRebornRelicPreset.Name,
+            Ui.Note("BossMod Reborn 负责输出循环，不需要 Rotation Solver。Relicable 默认会安装并使用" +
+                "自带的 \"" + BossModRebornRelicPreset.Name + "\" 预设 —— 把下面的字段保持为内置。");
+            PresetCombo("战斗预设", BossModRebornRelicPreset.Name,
                 _config.BossModRebornCombatPreset, v => _config.BossModRebornCombatPreset = v,
-                "Leave on Built-in (recommended): Relicable's own rotation preset makes BossMod Reborn " +
-                "attack the current hard target, including neutral book enemies — and it is the preset the " +
-                "AoE avoidance setting below is merged into.\n\n" +
-                "Only pick another preset if you built a rotation-only one yourself (Targeting set to Manual). " +
-                "AI presets such as 'VBM Multibox' pick their own targets and skip neutral enemies.");
+                "保持「内置」（推荐）：Relicable 自带的循环预设会让 BossMod Reborn " +
+                "攻击当前的硬目标，包括中立的书籍敌人 —— 下面的 AoE 闪避设置也会合并进这个预设。\n\n" +
+                "只有在你自行制作了只含循环的预设（Targeting 设为 Manual）时才另选。" +
+                "AI 预设如 'VBM Multibox' 会自行选择目标并跳过中立敌人。");
 
             // Guard the exact misconfiguration that stops the BossMod Reborn backend attacking neutral
             // relic mobs during the beastmen hunt: pointing the COMBAT preset at an AI/movement
@@ -166,92 +162,88 @@ public sealed class ConfigWindow : Window
             // checked here rather than inside LooksLikeAiPreset.
             if (LooksLikeAiPreset(_config.BossModRebornCombatPreset))
                 Ui.Wrapped(Red,
-                    "This looks like an AI/movement preset. Use a rotation-only preset here, or BossMod Reborn " +
-                    "will pick its own targets (skipping neutral enemies) and fight the navigation for movement.");
+                    "这看起来像 AI/移动预设。请在此使用只含循环的预设，否则 BossMod Reborn " +
+                    "会自行选择目标（跳过中立敌人）并与导航争夺移动控制。");
             else if (!string.IsNullOrWhiteSpace(_config.BossModRebornCombatPreset)
                      && string.Equals(_config.BossModRebornCombatPreset, _config.BossModRebornAvoidancePreset,
                          System.StringComparison.OrdinalIgnoreCase))
                 Ui.Wrapped(Red,
-                    "This is your avoidance preset, which contains no rotation. Leave the field blank to use " +
-                    "Relicable's built-in combat preset.");
+                    "这是你的闪避预设，其中不含循环。留空该字段即可使用 Relicable 内置的战斗预设。");
         }
         else if (_config.Backend == Configuration.CombatBackend.RotationSolverReborn)
         {
-            Ui.Note("Inside FATEs, Rotation Solver selects and attacks FATE enemies itself; Relicable " +
-                "navigates into the ring and level-syncs. These options tune that targeting.");
+            Ui.Note("在 FATE 中，Rotation Solver 会自行选择并攻击 FATE 敌人；Relicable " +
+                "只负责走进范围并同步等级。以下选项用于调整该目标选择。");
 
             var hostile = (int)_config.RsrFateHostileType;
-            if (ImGui.Combo("FATE targeting", ref hostile,
-                    "All FATE mobs when solo\0All targets in range\0Only already-engaged\0"))
+            if (ImGui.Combo("FATE 目标选择", ref hostile,
+                    "单人时所有 FATE 怪物\0范围内所有目标\0仅已进入战斗的\0"))
             {
                 _config.RsrFateHostileType = (Configuration.FateHostility)hostile;
                 _dirty = true;
             }
-            Ui.Tooltip("How Rotation Solver picks targets inside a FATE.\n\n" +
-                "'All FATE mobs when solo' (recommended) attacks every valid FATE enemy. " +
-                "'Only already-engaged' waits for enemies to aggro first — for grouped play.");
+            Ui.Tooltip("Rotation Solver 在 FATE 内如何选择目标。\n\n" +
+                "'单人时所有 FATE 怪物'（推荐）会攻击所有有效的 FATE 敌人。" +
+                "'仅已进入战斗的' 会先等敌人主动仇恨 —— 适合组队时使用。");
 
-            Checkbox("Ignore non-FATE mobs while in a FATE", _config.RsrFateIgnoreNonFateTargets,
+            Checkbox("在 FATE 中忽略非 FATE 怪物", _config.RsrFateIgnoreNonFateTargets,
                 v => _config.RsrFateIgnoreNonFateTargets = v);
-            Ui.Tooltip("Only target FATE enemies while inside a FATE, so combat never wanders onto an " +
-                "unrelated overworld enemy. Recommended on.");
+            Ui.Tooltip("只在 FATE 内锁定 FATE 敌人，避免战斗跑去打无关的野外敌人。建议开启。");
 
-            Checkbox("Prioritise FATE mobs", _config.RsrFateTargetFatePriority,
+            Checkbox("优先 FATE 怪物", _config.RsrFateTargetFatePriority,
                 v => _config.RsrFateTargetFatePriority = v);
-            Ui.Tooltip("Prefer FATE enemies when choosing a target.");
+            Ui.Tooltip("选择目标时优先 FATE 敌人。");
 
-            Checkbox("Auto-grab the nearest FATE mob", _config.RsrFateTargetFreely,
+            Checkbox("自动拉取最近的 FATE 怪物", _config.RsrFateTargetFreely,
                 v => _config.RsrFateTargetFreely = v);
-            Ui.Tooltip("Automatically pick up the nearest FATE enemy. Applied only inside the FATE and " +
-                "never written to your saved Rotation Solver settings. Requires a recent Rotation Solver; " +
-                "older builds ignore it.");
+            Ui.Tooltip("自动拉取最近的 FATE 敌人。只在 FATE 内生效，且不会写入你已保存的 " +
+                "Rotation Solver 设置。需要较新的 Rotation Solver；旧版本会忽略该设置。");
         }
         else if (_config.Backend == Configuration.CombatBackend.WrathCombo)
         {
-            Ui.Note("Wrath Combo is lease-based: Relicable registers for control while it runs and hands it back " +
-                "when it unloads. Wrath's own window marks the settings Relicable is driving.");
+            Ui.Note("Wrath Combo 采用租约机制：Relicable 运行时申请控制权，卸载时归还。" +
+                "Wrath 自己的窗口会标出 Relicable 正在驱动的设置。");
 
-            Checkbox("Let Relicable configure Wrath's Auto-Rotation", _config.WrathManageAutoRotationConfig,
+            Checkbox("允许 Relicable 配置 Wrath 的自动循环", _config.WrathManageAutoRotationConfig,
                 v => _config.WrathManageAutoRotationConfig = v);
-            Ui.Tooltip("Recommended on. Relicable clears Wrath's in-combat gating so the rotation will open on a " +
-                "NEUTRAL relic-note enemy, and sets FATE targeting while in a FATE.\n\n" +
-                "Turn it off to have Relicable only switch Auto-Rotation on and off, leaving the rest of your Wrath " +
-                "configuration exactly as you set it.");
+            Ui.Tooltip("建议开启。Relicable 会解除 Wrath 的战斗中限制，使循环能在中立的古武书籍敌人" +
+                "身上启动，并在 FATE 内设置 FATE 目标选择。\n\n" +
+                "关闭后，Relicable 只会开关自动循环，其余 Wrath 配置完全保持你设定的样子。");
 
             if (!_config.WrathManageAutoRotationConfig)
                 Ui.Wrapped(Yellow,
-                    "With this off, Wrath will not open on a neutral book enemy unless you have already turned off " +
-                    "'In combat only' and 'Only attack in combat' in Wrath yourself — the relic grind will stall.");
+                    "关闭此项后，除非你已在 Wrath 中自行关闭 'In combat only' 与 " +
+                    "'Only attack in combat'，否则 Wrath 不会在中立的书籍敌人身上启动 —— 古武刷取会卡住。");
 
             var wrathTargeting = (int)_config.WrathFateTargeting;
-            if (ImGui.Combo("FATE targeting", ref wrathTargeting,
-                    "Manual (Relicable picks)\0Highest max HP\0Lowest max HP\0Highest current HP\0Lowest current HP\0Tank's target\0Nearest\0Furthest\0"))
+            if (ImGui.Combo("FATE 目标选择", ref wrathTargeting,
+                    "手动（由 Relicable 选择）\0最大生命上限最高\0最大生命上限最低\0当前生命最高\0当前生命最低\0坦克的目标\0最近\0最远\0"))
             {
                 _config.WrathFateTargeting = (Configuration.WrathDpsTargeting)wrathTargeting;
                 _dirty = true;
             }
-            Ui.Tooltip("How Wrath picks targets inside a FATE.\n\n" +
-                "'Highest max HP' favours the FATE boss; 'Nearest' is steadier for FATEs with many adds. " +
-                "'Manual' hands targeting back to Relicable, which then hard-targets each enemy itself.");
+            Ui.Tooltip("Wrath 在 FATE 内如何选择目标。\n\n" +
+                "'最大生命上限最高' 偏向 FATE 首领；怪物较多时 '最近' 更稳定。" +
+                "'手动' 会把目标选择交回 Relicable，由它逐个硬锁敌人。");
 
-            Ui.Note("The relic-note grind always pins Wrath to Manual targeting regardless of this setting — those " +
-                "enemies are neutral and have to be pulled off a hard target.");
+            Ui.Note("古武书籍刷取始终会把 Wrath 固定为手动目标选择，无论此设置如何 —— 那些" +
+                "敌人是中立的，必须通过硬目标拉取。");
         }
 
-        Checkbox("Target Ifrit's Infernal Nails first in the Bowl of Embers (Extreme)",
+        Checkbox("在「伊弗利特歼殛战」中优先攻击伊弗利特的火狱之楔",
             _config.PrioritiseIfritNailTargeting, v => _config.PrioritiseIfritNailTargeting = v);
-        Ui.Tooltip("Attack the Infernal Nails before Ifrit — he is invulnerable until every nail is destroyed, " +
-            "and the default target order picks him first.\n\n" +
-            "Applies only while nails are up, is released the moment you leave, and never touches your saved " +
-            "Rotation Solver settings. Works with the standard Rotation Solver plugin.");
+        Ui.Tooltip("在伊弗利特本体之前攻击火狱之楔 —— 在所有火狱之楔被破坏前他处于无敌状态，" +
+            "而默认目标顺序会先选他。\n\n" +
+            "仅在火狱之楔存在时生效，离开即解除，且不会改动你已保存的 Rotation Solver 设置。" +
+            "适用于标准 Rotation Solver 插件。");
 
-        Checkbox("Use the Ifrit EX burst rotation in the Bowl of Embers (Extreme)",
+        Checkbox("在「伊弗利特歼殛战」中使用 Ifrit EX 爆发循环",
             _config.AutoSwapIfritBurstRotation, v => _config.AutoSwapIfritBurstRotation = v);
-        Ui.Tooltip("Requires a custom Rotation Solver build that bundles the 'Ifrit EX Burst' rotations; " +
-            "the official plugin ignores this setting.\n\n" +
-            "When active, entering the duty swaps to your job's burst rotation (tuned for solo unsynced " +
-            "kills on a relic weapon) and your own rotation choice is restored on the way out. If you pick " +
-            "a different rotation inside the duty, Relicable leaves it alone for that visit.");
+        Ui.Tooltip("需要捆绑了 'Ifrit EX Burst' 循环的自定义 Rotation Solver 版本；" +
+            "官方插件会忽略此设置。\n\n" +
+            "启用后，进入副本时会切换到你这个职业的爆发循环（针对古武单人解除限制" +
+            "击杀调校），离开时恢复你自己的循环选择。如果你在副本内另选了其他循环，" +
+            "Relicable 本次不会干预。");
 
         // Surface the live state. Without this the only signal that the feature is doing nothing is
         // a single debug-log line per session, while the checkbox still reads as enabled.
@@ -264,88 +256,84 @@ public sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextDisabled("Companions");
-        Checkbox("Navigation (vnavmesh)", _config.EnableNavmesh, v => _config.EnableNavmesh = v);
-        Checkbox("Allow flight", _config.AllowFlight, v => _config.AllowFlight = v);
-        Checkbox("Use mount for travel", _config.UseMount, v => _config.UseMount = v);
-        Checkbox("Interaction (TextAdvance)", _config.EnableTextAdvance, v => _config.EnableTextAdvance = v);
-        Checkbox("Run duties via AutoDuty", _config.EnableAutoDuty, v => _config.EnableAutoDuty = v);
-        Ui.Tooltip("Relic trials and dungeons are queued and cleared by AutoDuty.\n\n" +
-            "With this off, duty steps cannot run and the relic cannot progress past them.");
-        Checkbox("Auto-equip relic before duties", _config.AutoEquipRelicInDuty, v => _config.AutoEquipRelicInDuty = v);
-        Ui.Tooltip("Equip the relic from your armoury or bags before each relic duty or hunt, so the drops " +
-            "count. If it cannot be equipped — or with this off — the run pauses and asks you.");
-        Checkbox("City travel (Lifestream)", _config.EnableLifestream, v => _config.EnableLifestream = v);
-        Checkbox("Kill book monsters that are in FATEs", _config.AllowFateNoteKills, v => _config.AllowFateNoteKills = v);
-        Ui.Tooltip("Also kill book enemies that are part of a FATE, level-syncing so combat engages them. " +
-            "FATE kills credit the book the same as open-world kills.\n\n" +
-            "Turn off to skip FATE spawns entirely.");
+        ImGui.TextDisabled("伴随插件");
+        Checkbox("导航（vnavmesh）", _config.EnableNavmesh, v => _config.EnableNavmesh = v);
+        Checkbox("允许飞行", _config.AllowFlight, v => _config.AllowFlight = v);
+        Checkbox("赶路时使用坐骑", _config.UseMount, v => _config.UseMount = v);
+        Checkbox("交互（TextAdvance）", _config.EnableTextAdvance, v => _config.EnableTextAdvance = v);
+        Checkbox("通过 AutoDuty 运行副本", _config.EnableAutoDuty, v => _config.EnableAutoDuty = v);
+        Ui.Tooltip("古武的试炼与迷宫由 AutoDuty 排队并通关。\n\n" +
+            "关闭后，副本步骤无法执行，古武将无法推进到之后的阶段。");
+        Checkbox("副本前自动装备古武", _config.AutoEquipRelicInDuty, v => _config.AutoEquipRelicInDuty = v);
+        Ui.Tooltip("在每次古武副本或狩猎前，从兵装库或背包装备古武，让掉落计入。若无法装备 —— " +
+            "或关闭此项 —— 运行会暂停并询问你。");
+        Checkbox("城内移动（Lifestream）", _config.EnableLifestream, v => _config.EnableLifestream = v);
+        Checkbox("击杀 FATE 中的书籍怪物", _config.AllowFateNoteKills, v => _config.AllowFateNoteKills = v);
+        Ui.Tooltip("同时击杀属于 FATE 的书籍敌人，并同步等级以便战斗能打到它们。" +
+            "FATE 内的击杀与野外击杀一样计入书籍。\n\n" +
+            "关闭后完全跳过 FATE 刷新。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Manual helpers");
-        Checkbox("Click a Trials of the Braves book entry to flag + teleport", _config.BookClickNavigate, v => _config.BookClickNavigate = v);
-        Ui.Tooltip("With the in-game book open, click an enemy, FATE, or leve entry to flag it on the map " +
-            "and teleport to its zone. Dungeon entries open the Duty Finder. Works even while automation is stopped.");
+        ImGui.TextDisabled("手动辅助");
+        Checkbox("点击黄道文书 书籍条目以标记并传送", _config.BookClickNavigate, v => _config.BookClickNavigate = v);
+        Ui.Tooltip("打开游戏内书籍后，点击敌人、FATE 或理符条目即可在地图上标记并传送到对应区域。" +
+            "副本条目会打开任务搜索器。自动化停止时也可使用。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Death handling");
-        Checkbox("Recover on death (return and resume)", _config.RecoverOnDeath, v => _config.RecoverOnDeath = v);
+        ImGui.TextDisabled("死亡处理");
+        Checkbox("死亡后恢复（返回并继续）", _config.RecoverOnDeath, v => _config.RecoverOnDeath = v);
 
         ImGui.Separator();
-        ImGui.TextDisabled("Combat assist");
-        Checkbox("Fight back when something aggroes and nothing engages it", _config.AggroWatchdog,
+        ImGui.TextDisabled("战斗辅助");
+        Checkbox("被仇恨且无人处理时自动反击", _config.AggroWatchdog,
             v => _config.AggroWatchdog = v);
-        Ui.Tooltip("A safety net that runs for every step, not just the fighting ones. If an enemy is " +
-            "engaged with you and Relicable is pointed at something else — or at nothing — it stops, " +
-            "targets the attacker and fights back.\n\n" +
-            "This is what covers the steps that otherwise just stand there: waiting for a teleport " +
-            "(which the game refuses while you are in combat), walking to a map flag, or holding at a " +
-            "leve anchor.\n\n" +
-            "It never fires while something already has the attacker targeted, and it stands down " +
-            "inside a FATE, where the FATE step owns targeting and level sync.");
+        Ui.Tooltip("这是对每个步骤都生效的安全网，不只战斗步骤。若有敌人正在攻击你，而 " +
+            "Relicable 正对着别的目标 —— 或没有目标 —— 它会停下、锁定攻击者并反击。\n\n" +
+            "它覆盖了那些本来只会干等的步骤：等待传送（战斗中游戏会拒绝传送）、走向地图标记，" +
+            "或在理符锚点待命。\n\n" +
+            "若已有其他目标锁定了攻击者，它不会触发；在 FATE 内它也会让位，因为 FATE " +
+            "步骤自己负责目标选择与等级同步。");
 
         if (_config.AggroWatchdog)
         {
             var aggroSeconds = _config.AggroWatchdogSeconds;
-            if (ImGui.SliderInt("Fight back after (seconds)", ref aggroSeconds, 2, 30))
+            if (ImGui.SliderInt("多久后反击（秒）", ref aggroSeconds, 2, 30))
             {
                 _config.AggroWatchdogSeconds = aggroSeconds;
                 _dirty = true;
             }
-            Ui.Tooltip("How long an unengaged attacker is tolerated before Relicable stops to deal with " +
-                "it. Measured from when the enemy engaged you.\n\n" +
-                "Three times this while you are still moving, because a mob picked up riding past a " +
-                "camp usually gives up on its own and is not worth stopping for. Default 5.");
+            Ui.Tooltip("在 Relicable 停下处理它之前，容许一个未被处理的攻击者存在多久。从敌人" +
+                "开始攻击你时计起。\n\n" +
+                "移动中会是该值的三倍，因为路过营地时拉到的怪通常会自己放弃，不值得为此停下。" +
+                "默认 5。");
         }
 
-        Checkbox("Auto-summon chocobo", _config.AutoSummonChocobo, v => _config.AutoSummonChocobo = v);
-        Checkbox("Set chocobo to healer stance", _config.ChocoboHealerStance, v => _config.ChocoboHealerStance = v);
-        Checkbox("Use BossMod Reborn AoE avoidance", _config.UseBossModRebornAvoidance, v => _config.UseBossModRebornAvoidance = v);
+        Checkbox("自动召唤陆行鸟", _config.AutoSummonChocobo, v => _config.AutoSummonChocobo = v);
+        Checkbox("将陆行鸟设为治疗姿态", _config.ChocoboHealerStance, v => _config.ChocoboHealerStance = v);
+        Checkbox("使用 BossMod Reborn AoE 闪避", _config.UseBossModRebornAvoidance, v => _config.UseBossModRebornAvoidance = v);
         // The preset NAME only exists under the other backends. Under BossMod Reborn there is no
         // second preset to name: SetActive is exclusive, so the same movement module is merged
         // into the combat preset above instead, and the checkbox alone drives it.
         if (_config.Backend == Configuration.CombatBackend.BossModReborn)
-            Ui.Note("Under the BossMod Reborn backend the avoidance movement is merged into the combat " +
-                "preset above, because only one preset can be active at a time. Pick the combat preset there.");
+            Ui.Note("在 BossMod Reborn 后端下，闪避移动会合并进上面的战斗预设，因为同一时间只能" +
+                "有一个预设生效。请在那里选择战斗预设。");
         else
         {
-            PresetCombo("Avoidance preset", BossModRebornAvoidancePreset.Name,
+            PresetCombo("闪避预设", BossModRebornAvoidancePreset.Name,
                 _config.BossModRebornAvoidancePreset, v => _config.BossModRebornAvoidancePreset = v,
-                "Leave on Built-in (recommended): Relicable installs and uses its own \"" +
-                BossModRebornAvoidancePreset.Name + "\" preset, which contains movement only — it dodges " +
-                "AoE without ever touching your target.\n\n" +
-                "Only pick another preset if you built a movement-only one yourself. Do NOT pick an AI " +
-                "preset such as 'VBM Multibox': those include AutoTarget, which overwrites your target " +
-                "every frame and fights whichever plugin is running your rotation.");
+                "保持「内置」（推荐）：Relicable 会安装并使用自带的 \"" +
+                BossModRebornAvoidancePreset.Name + "\" 预设，其中只含移动 —— 它会闪避 " +
+                "AoE，但从不改动你的目标。\n\n" +
+                "只有在你自行制作了只含移动的预设时才另选。切勿选择 'VBM Multibox' 这类 AI " +
+                "预设：它们包含 AutoTarget，会每帧覆盖你的目标，并与正在执行循环的插件冲突。");
 
             // The exact misconfiguration this field shipped as its own default until 1.5.2.0.
             // AutoTarget writes TargetSystem->Target every frame, so under the RSR and Wrath
             // backends it takes the hard target away from the plugin that owns the rotation.
             if (LooksLikeAiPreset(_config.BossModRebornAvoidancePreset))
                 Ui.Wrapped(Red,
-                    "This looks like an AI/movement preset. It will overwrite your target every frame and " +
-                    "fight your combat plugin for control. Choose Built-in to use Relicable's own " +
-                    "avoidance preset instead.");
+                    "这看起来像 AI/移动预设。它会每帧覆盖你的目标，并与战斗插件争夺控制权。" +
+                    "请选择「内置」以改用 Relicable 自带的闪避预设。");
 
             // New hazard the dropdown creates: the rotation preset is now one click away in a field
             // that never validates what it is handed (EnableAvoidance passes the name straight to
@@ -353,148 +341,144 @@ public sealed class ConfigWindow : Window
             if (string.Equals(_config.BossModRebornAvoidancePreset, BossModRebornRelicPreset.Name,
                     StringComparison.OrdinalIgnoreCase))
                 Ui.Wrapped(Red,
-                    "This is Relicable's rotation preset — it contains no movement, so you would get no " +
-                    "avoidance at all. Choose Built-in.");
+                    "这是 Relicable 的循环预设 —— 其中不含移动，等于完全没有闪避。请选择「内置」。");
         }
 
-        Ui.Note("Avoidance only acts while you are standing still, and steps aside for vnavmesh while " +
-            "it is moving you — so it dodges between navigation legs, not during travel.\n\n" +
-            "BossMod Reborn ships no scripted timelines for ARR overworld content, so in FATEs it can " +
-            "only sidestep what it infers from an enemy's live cast. Expect partial coverage, not a " +
-            "clean dodge of everything.");
+        Ui.Note("闪避只在你静止时生效，vnavmesh 移动你时会让位 —— 因此它只在各段导航之间" +
+            "闪避，而不是在赶路途中。\n\n" +
+            "BossMod Reborn 没有为 ARR 野外内容提供脚本化时间轴，所以在 FATE 中它只能" +
+            "根据敌人的实时咏唱来推断并侧移。覆盖范围有限，别指望能完美躲开一切。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Farming");
-        Checkbox("Farm Alexandrite endlessly (do not stop at the target)",
+        ImGui.TextDisabled("刷取");
+        Checkbox("无限制刷取星光变石（不在达标后停止）",
             _config.EndlessTreasureMapFarm, v => _config.EndlessTreasureMapFarm = v);
-        Ui.Tooltip("Keep the Mysterious Map farm running and restocking past the Alexandrite target until you press Stop.");
+        Ui.Tooltip("在达到星光变石目标后仍继续 神秘地图刷取与补货，直到你按下停止。");
 
         DrawInventory();
 
         ImGui.Separator();
-        ImGui.TextDisabled("Animus (Books / Trials of the Braves)");
+        ImGui.TextDisabled("魂灵（书籍 / 黄道文书）");
         var fateRotate = _config.FateRotateSeconds;
-        if (ImGui.InputInt("FATE rotate after (seconds)", ref fateRotate))
+        if (ImGui.InputInt("FATE 轮换等待（秒）", ref fateRotate))
         {
             _config.FateRotateSeconds = fateRotate;
             _dirty = true;
         }
-        Ui.Tooltip("How long to wait at an unspawned book FATE before rotating to the next one.\n\n" +
-            "The first pass just glances at each FATE; later passes wait this many seconds. " +
-            "0 waits indefinitely. Default 120.");
+        Ui.Tooltip("在未刷新的书籍 FATE 处等待多久后轮换到下一个。\n\n" +
+            "第一轮只是快速查看每个 FATE；后续轮次会等待这么多秒。" +
+            "0 表示无限等待。默认 120。");
 
-        Checkbox("Drop level sync to survive a FATE you are losing", _config.FateUnsyncOnLowHp,
+        Checkbox("在即将失败的 FATE 中解除等级同步以求生", _config.FateUnsyncOnLowHp,
             v => _config.FateUnsyncOnLowHp = v);
-        Ui.Tooltip("Level sync is what lets you fight a FATE — and what lets a FATE boss kill you. " +
-            "Below the health threshold, Relicable turns sync off: you go back to full level, full " +
-            "health and full mitigation against enemies now far beneath you.\n\n" +
-            "That FATE will not credit, which is the point — dying costs far more, since recovery " +
-            "returns you to a home aetheryte and restarts the objective from its teleport. It does " +
-            "NOT fire if the enemy is going to die before you do.");
+        Ui.Tooltip("等级同步让你能打 FATE —— 也让 FATE 首领能杀死你。低于生命阈值时，" +
+            "Relicable 会解除同步：你恢复满级、满生命与完整减伤，而敌人远低于你。\n\n" +
+            "该 FATE 将不会计入，这正是目的 —— 死亡的代价大得多，因为恢复会把你送回" +
+            "返回点以太之光，并让目标从传送那一步重新开始。若敌人会先死，则不会触发。");
 
         if (_config.FateUnsyncOnLowHp)
         {
             var bail = _config.FateUnsyncHpPercent;
-            if (ImGui.SliderInt("Drop sync below (% health)", ref bail, 1, 50))
+            if (ImGui.SliderInt("低于此生命值时解除同步（%）", ref bail, 1, 50))
             {
                 _config.FateUnsyncHpPercent = bail;
                 _dirty = true;
             }
             var back = _config.FateResyncHpPercent;
-            if (ImGui.SliderInt("Re-sync above (% health)", ref back, 20, 100))
+            if (ImGui.SliderInt("高于此生命值时重新同步（%）", ref back, 20, 100))
             {
                 _config.FateResyncHpPercent = back;
                 _dirty = true;
             }
-            Ui.Tooltip("Health at which the run syncs back in and resumes FATEs. Keep it well clear " +
-                "of the drop threshold so a couple of ticks of regen cannot bounce you straight back " +
-                "into the fight that just went wrong.");
+            Ui.Tooltip("达到该生命值时，运行会重新同步并继续 FATE。请让它与解除阈值保持足够" +
+                "距离，以免几下回复就把你弹回刚刚出问题的那场战斗。");
             if (_config.FateResyncHpPercent <= _config.FateUnsyncHpPercent)
-                Ui.Wrapped(Red, "The re-sync threshold must be above the drop threshold, or the run will " +
-                    "sync straight back in at the health it just bailed out at.");
+                Ui.Wrapped(Red, "重新同步阈值必须高于解除阈值，否则运行会在刚解除时的" +
+                    "生命值就立刻同步回去。");
         }
 
-        Checkbox("Grab FATEs that are already up nearby",
+        Checkbox("优先接取附近已刷新的 FATE",
             _config.PreferCoLocatedFates, v => _config.PreferCoLocatedFates = v);
-        Ui.Tooltip("Take a book FATE that is live in the zone you are STANDING IN before travelling anywhere " +
-            "else, and take one in a zone where you also have enemy work so a single teleport covers both. " +
-            "Only triggers when the FATE has enough time left to reach and clear.\n\n" +
-            "Turn this off for the strict enemies, leves, dungeons, then FATEs order regardless of what is live.");
+        Ui.Tooltip("在前往别处之前，先接取你「当前所在」区域中已刷新的书籍 FATE；若某区域" +
+            "同时还有敌人工作，也优先接取那里的 FATE，让一次传送兼顾两者。" +
+            "仅当 FATE 剩余时间足够抵达并完成时才会触发。\n\n" +
+            "关闭后，将严格按敌人、理符、副本、FATE 的顺序执行，不考虑当前刷新情况。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Teleporting");
-        Checkbox("Use Aetheryte Tickets for expensive teleports",
+        ImGui.TextDisabled("传送");
+        Checkbox("传送费用较高时使用 传送网使用券",
             _config.UseAetheryteTickets, v => _config.UseAetheryteTickets = v);
-        Ui.Tooltip("Spend an Aetheryte Ticket instead of gil when the destination costs at least the amount " +
-            "below. Falls back to gil automatically when you have no tickets left.");
+        Ui.Tooltip("当目的地费用达到下面的金额时，改用 传送网使用券 而非金币。" +
+            "票用完后会自动回退到金币。");
 
         if (_config.UseAetheryteTickets)
         {
             var ticketMin = _config.AetheryteTicketMinGil;
-            if (ImGui.InputInt("Use a ticket at or above (gil)", ref ticketMin))
+            if (ImGui.InputInt("达到该金额时使用票（金币）", ref ticketMin))
             {
                 _config.AetheryteTicketMinGil = ticketMin < 1 ? 1 : ticketMin;
                 _dirty = true;
             }
-            Ui.Tooltip("Compared against the game's own price for that destination, so favoured and free " +
-                "destinations are priced correctly. Cheap hops stay on gil and the tickets are saved for the " +
-                "long jumps. Default 300.");
-            Ui.Wrapped(Grey, $"Aetheryte Tickets held: {Steps.Teleporter.TicketsHeld()}");
+            Ui.Tooltip("与游戏对该目的地的实际定价比较，因此收藏与免费目的地也会正确" +
+                "计价。便宜的路程仍用金币，把票留给长途。默认 300。");
+            Ui.Wrapped(Grey, $"持有 传送网使用券：{Steps.Teleporter.TicketsHeld()}");
         }
 
         ImGui.Separator();
-        ImGui.TextDisabled("Nexus (Light farm)");
+        ImGui.TextDisabled("镇魂（光刷取）");
         var nexusTt = (int)_config.NexusFarmTerritoryType;
-        if (ImGui.InputInt("Farm duty (territory id)", ref nexusTt))
+        if (ImGui.InputInt("刷取副本（区域 ID）", ref nexusTt))
         {
             _config.NexusFarmTerritoryType = (uint)(nexusTt < 0 ? 0 : nexusTt);
             _dirty = true;
         }
-        Ui.Tooltip("The duty AutoDuty farms for Light. 295 = the Bowl of Embers (Extreme), the standard fast farm.\n\n" +
-            "Use AutoDuty's '/autoduty tt <duty name>' to look up another duty's id.");
+        Ui.Tooltip("AutoDuty 用来刷取光的副本。295 = 伊弗利特歼殛战，" +
+            "标准的快速刷法。\n\n" +
+            "可用 AutoDuty 的 '/autoduty tt <duty name>' 查询其他副本的 id。");
         var nexusLoops = _config.NexusFarmLoops;
-        if (ImGui.InputInt("Loop cap", ref nexusLoops))
+        if (ImGui.InputInt("循环上限", ref nexusLoops))
         {
             _config.NexusFarmLoops = nexusLoops < 1 ? 1 : nexusLoops;
             _dirty = true;
         }
-        Ui.Tooltip("Upper bound on AutoDuty loops per hand-off. Farming stops automatically at full Light regardless.");
-        Checkbox("Run unsynced / unrestricted (solo at max level)", _config.NexusFarmUnsynced,
+        Ui.Tooltip("每次交给 AutoDuty 的循环次数上限。光满后无论如何都会自动停止刷取。");
+        Checkbox("解除限制运行（满级单人）", _config.NexusFarmUnsynced,
             v => _config.NexusFarmUnsynced = v);
-        Ui.Tooltip("Run the duty unsynced so a single max-level character can solo it. Turn off for a synced party.");
+        Ui.Tooltip("解除限制运行副本，让单个满级角色也能单刷。组队同步时请关闭。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Zeta (Mahatma farm)");
+        ImGui.TextDisabled("究极（魂晶刷取）");
         var zetaTt = (int)_config.ZetaFarmTerritoryType;
-        if (ImGui.InputInt("Farm duty (territory id)##zeta", ref zetaTt))
+        if (ImGui.InputInt("刷取副本（区域 ID）##zeta", ref zetaTt))
         {
             _config.ZetaFarmTerritoryType = (uint)(zetaTt < 0 ? 0 : zetaTt);
             _dirty = true;
         }
-        Ui.Tooltip("The duty AutoDuty farms to charge each Mahatma. 295 = the Bowl of Embers (Extreme), " +
-            "the fastest farm. 172 = the Aurum Vale, a dungeon alternative. AutoDuty needs a path for the chosen duty.");
+        Ui.Tooltip("AutoDuty 用来充能每个圣魂的副本。295 = 伊弗利特歼殛战，" +
+            "最快的刷法。172 = 毒雾洞窟黄金谷，另一种迷宫选择。AutoDuty 需要所选副本的路径。");
         var zetaLoops = _config.ZetaFarmLoops;
-        if (ImGui.InputInt("Clears per hand-off##zeta", ref zetaLoops))
+        if (ImGui.InputInt("每次交接的通关次数##zeta", ref zetaLoops))
         {
             _config.ZetaFarmLoops = zetaLoops < 1 ? 1 : zetaLoops;
             _dirty = true;
         }
-        Ui.Tooltip("Duties per AutoDuty hand-off. 1 keeps the loop tight; farming stops the moment a Mahatma awakens regardless.");
-        Checkbox("Run unsynced / unrestricted (solo at max level)##zeta", _config.ZetaFarmUnsynced,
+        Ui.Tooltip("每次交给 AutoDuty 的副本次数。1 让循环更紧凑；无论设置如何，" +
+            "只要有圣魂觉醒就会立刻停止刷取。");
+        Checkbox("解除限制运行（满级单人）##zeta", _config.ZetaFarmUnsynced,
             v => _config.ZetaFarmUnsynced = v);
-        Ui.Tooltip("Run the duty unsynced so a single max-level character can solo it. Each Mahatma is attached " +
-            "at Remon automatically; the final step at Jalzahn is left to you (it needs the relic unequipped).");
+        Ui.Tooltip("解除限制运行副本，让单个满级角色也能单刷。每个圣魂会在 雷蒙 处" +
+            "自动附着；最后在 加尔赞 的步骤由你自行完成（需要卸下古武）。");
 
-        Checkbox("Abandon Ifrit EX when the Infernal Nails spawn", _config.AbandonOnIfritNails,
+        Checkbox("火狱之楔出现时放弃伊弗利特歼殛战", _config.AbandonOnIfritNails,
             v => _config.AbandonOnIfritNails = v);
-        Ui.Tooltip("When farming the Bowl of Embers (Extreme), leave and re-enter if the Infernal Nails spawn " +
-            "instead of waiting out Ifrit's invulnerability. AutoDuty re-queues automatically.\n\n" +
-            "Turn off to fight the nails instead — for a job or gear that cannot burst him down first.");
+        Ui.Tooltip("刷取伊弗利特歼殛战时，若火狱之楔出现就离开并" +
+            "重新进入，而不是干等伊弗利特的无敌结束。AutoDuty 会自动重新排队。\n\n" +
+            "关闭后改为攻击火狱之楔 —— 适合无法先爆发秒掉他的职业或装备。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Novus materia");
+        ImGui.TextDisabled("新星魔晶石");
         var weapon = (int)_config.NovusWeapon;
-        if (ImGui.Combo("Novus weapon", ref weapon, "Standard\0Healer\0Paladin (Curtana + Holy Shield)\0"))
+        if (ImGui.Combo("新星武器", ref weapon, "标准\0治疗\0骑士（Curtana + Holy Shield）\0"))
         {
             _config.NovusWeapon = (NovusWeaponProfile)weapon;
             // A different weapon is a different scroll (or two) with different caps; drop all
@@ -503,47 +487,46 @@ public sealed class ConfigWindow : Window
             _dirty = true;
         }
         var scope = (int)_config.MarketScope;
-        if (ImGui.Combo("Universalis scope", ref scope, "World\0Data Center\0Region\0"))
+        if (ImGui.Combo("Universalis 范围", ref scope, "服务器\0大区\0区域\0"))
         {
             _config.MarketScope = (UniversalisScope)scope;
             _dirty = true;
         }
         var maxStats = _config.MaxMateriaStats;
-        if (ImGui.SliderInt("Max materia stats", ref maxStats, 2, 7))
+        if (ImGui.SliderInt("魔晶石属性上限", ref maxStats, 2, 7))
         {
             _config.MaxMateriaStats = maxStats;
             _dirty = true;
         }
-        Checkbox("Keep gear sets on the current relic", _config.SyncGearsetToLatestRelic,
+        Checkbox("让套装保持在当前古武上", _config.SyncGearsetToLatestRelic,
             v => _config.SyncGearsetToLatestRelic = v);
-        Ui.Tooltip("Each upgrade replaces the relic with a new item, so a gear set that named the old one " +
-            "comes up with an empty main hand afterwards.\n\n" +
-            "When on, the gear set you are wearing is updated to the new weapon after an upgrade -- only " +
-            "when it is for the job you are on and nothing but the weapon would change.");
+        Ui.Tooltip("每次升级都会用新物品替换古武，因此指定了旧武器的那套套装之后会出现" +
+            "主手空缺。\n\n" +
+            "开启后，升级后会把你正在使用的套装更新为新武器 —— 仅当该套装属于当前职业，" +
+            "且除了武器不会有其他变化时。");
 
-        Checkbox("Pull items from retainers", _config.AutoWithdrawFromRetainers,
+        Checkbox("从雇员处取出物品", _config.AutoWithdrawFromRetainers,
             v => _config.AutoWithdrawFromRetainers = v);
-        Ui.Tooltip("The 'Fetch from retainers' actions (Novus route materia, Braves shopping list) drive the " +
-            "summoning bell themselves, cycling through every retainer and pulling what is needed into your " +
-            "bags.\n\n" +
-            "Turn off to only list what to withdraw.");
+        Ui.Tooltip("「从雇员处取出物品」操作（新星路线的魔晶石、黄道购物清单）会" +
+            "自行使用召唤铃，依次遍历每个雇员并把所需物品取进背包。\n\n" +
+            "关闭后只列出需要取出的物品。");
 
         ImGui.Separator();
-        ImGui.TextDisabled("Diagnostics");
-        Checkbox("Enable debug log", _config.EnableDebugLog, v =>
+        ImGui.TextDisabled("诊断");
+        Checkbox("启用调试日志", _config.EnableDebugLog, v =>
         {
             _config.EnableDebugLog = v;
             Diagnostics.DebugLog.Enabled = v; // apply live
         });
 
         ImGui.Separator();
-        if (ImGui.Button("Save"))
+        if (ImGui.Button("保存"))
         {
             _pi.SavePluginConfig(_config);
             _dirty = false;
         }
         ImGui.SameLine();
-        ImGui.TextDisabled(_dirty ? "changes pending..." : "settings save automatically");
+        ImGui.TextDisabled(_dirty ? "有改动待保存…" : "设置会自动保存");
 
         // Debounced auto-save: flush once the user is done interacting (no widget
         // active), so drags/typing do not write the JSON every frame.
@@ -570,23 +553,23 @@ public sealed class ConfigWindow : Window
     private void DrawInventory()
     {
         ImGui.Separator();
-        ImGui.TextDisabled("Inventory");
+        ImGui.TextDisabled("背包");
 
-        Checkbox("Auto-discard mob drops", _config.AutoDiscardDrops, v =>
+        Checkbox("自动丢弃怪物掉落", _config.AutoDiscardDrops, v =>
         {
             _config.AutoDiscardDrops = v;
             Steps.AutoDiscard.ClearRefused();
         });
-        Ui.Tooltip("Delete drop clutter from your bags as it accumulates, so a long unattended run " +
-            "does not stop looting on a full inventory.\n\n" +
-            "Only items known to drop from an enemy are ever eligible. Anything crafted, gathered, " +
-            "fished, bought, desynthed or unrecognised is left alone no matter how it is configured.\n\n" +
-            "There is no confirmation window and nothing to answer — items go immediately and " +
-            "permanently. The table below shows exactly what would go right now.");
+        Ui.Tooltip("自动清理背包中不断累积的掉落杂物，避免长时间无人值守时因背包满而" +
+            "停止拾取。\n\n" +
+            "只有已知会从敌人身上掉落的物品才符合条件。制作、采集、钓鱼、购买、分解或" +
+            "无法识别的物品，无论怎么配置都不会被处理。\n\n" +
+            "没有确认窗口，也不需要应答 —— 物品会立即且永久消失。下表显示的就是此刻" +
+            "会被丢弃的内容。");
 
         if (!_config.AutoDiscardDrops)
         {
-            Ui.Note("Off. Nothing is ever deleted while this is unticked.");
+            Ui.Note("已关闭。未勾选此项时不会删除任何物品。");
             return;
         }
 
@@ -595,56 +578,55 @@ public sealed class ConfigWindow : Window
         var known = Data.MobDropCatalog.Count;
         if (known == 0)
         {
-            Ui.Wrapped(Red, "The enemy-drop catalogue (Data/catalogs/mob_drop_items.json) could not be " +
-                "loaded, so nothing will be discarded. Reinstall the plugin, or regenerate it with " +
-                "tools/gen_mob_drops.py.");
+            Ui.Wrapped(Red, "无法加载敌人掉落目录（Data/catalogs/mob_drop_items.json），因此不会" +
+                "丢弃任何物品。请重装插件，或用 tools/gen_mob_drops.py 重新生成。");
             return;
         }
 
-        Ui.Wrapped(Red, "Discarded items are gone permanently — there is no confirmation and no way to get them back. " +
-            "Check the table below before leaving a long run unattended.");
-        Ui.Wrapped(Grey, $"Eligible items are limited to the {known} known enemy drops; everything else in " +
-            "your bags is protected regardless of the settings below.");
+        Ui.Wrapped(Red, "被丢弃的物品将永久消失 —— 没有确认，也无法找回。" +
+            "长时间无人值守前请先查看下表。");
+        Ui.Wrapped(Grey, $"符合条件的物品仅限于 {known} 种已知敌人掉落；背包中的其他物品" +
+            "无论下面的设置如何都会受到保护。");
 
         var mode = (int)_config.AutoDiscardMode;
-        if (ImGui.Combo("What to discard", ref mode, "Only my discard list\0All low-value materials\0"))
+        if (ImGui.Combo("丢弃范围", ref mode, "仅我的丢弃清单\0所有低价值材料\0"))
         {
             _config.AutoDiscardMode = (Configuration.DiscardMode)mode;
             Steps.AutoDiscard.ClearRefused();
             _bagPreviewAt = 0;
             _dirty = true;
         }
-        Ui.Tooltip("Both settings only ever act on items known to drop from an enemy.\n\n" +
-            "'Only my discard list' deletes nothing except the items you tick below — predictable, " +
-            "but you have to seed it once.\n\n" +
-            "'All low-value materials' is the hands-off setting: enemy drops that are also ordinary " +
-            "white, stackable, non-usable materials worth at most the vendor price below. Gear, " +
-            "anything usable, HQ, collectables, materia and every relic material are excluded no " +
-            "matter what.");
+        Ui.Tooltip("两种设置都只作用于已知的敌人掉落物品。\n\n" +
+            "'仅我的丢弃清单' 除你在下面勾选的物品外不删除任何东西 —— 可预测，" +
+            "但需要先手动添加一次。\n\n" +
+            "'所有低价值材料' 是完全放手的选择：既是敌人掉落，又是普通" +
+            "白色、可堆叠、不可使用的材料，且价值不超过下面的收购价。" +
+            "装备、任何可使用物品、HQ、收藏品、魔晶石以及所有古武材料，" +
+            "无论如何都不会被处理。");
 
-        Checkbox("Only while automation is running", _config.AutoDiscardOnlyWhileRunning,
+        Checkbox("仅在自动化运行时", _config.AutoDiscardOnlyWhileRunning,
             v => _config.AutoDiscardOnlyWhileRunning = v);
-        Ui.Tooltip("Recommended on: nothing is deleted while you are playing normally, only during a run. " +
-            "Turn off to keep the bags clear all the time.");
+        Ui.Tooltip("建议开启：正常游玩时不会删除任何东西，只在运行期间生效。" +
+            "关闭后会始终清理背包。");
 
         if (_config.AutoDiscardMode == Configuration.DiscardMode.LowValueMaterials)
         {
             var cap = _config.AutoDiscardMaxVendorPrice;
-            if (ImGui.InputInt("Discard at or under (gil to a vendor)", ref cap))
+            if (ImGui.InputInt("丢弃此价格及以下（商人收购价）", ref cap))
             {
                 _config.AutoDiscardMaxVendorPrice = cap < 0 ? 0 : cap;
                 Steps.AutoDiscard.ClearRefused();
                 _bagPreviewAt = 0;
                 _dirty = true;
             }
-            Ui.Tooltip("Compared against what a vendor pays for the item. ARR mob drops sit in the single " +
-                "and double digits, so the default of 100 keeps anything actually worth carrying.\n\n" +
-                "This is a vendor price, not a market price — raise it carefully.");
+            Ui.Tooltip("与商人收购该物品的价格比较。ARR 怪物掉落多在个位数到两位数，" +
+                "因此默认的 100 会保留任何真正值得携带的东西。\n\n" +
+                "这是商人收购价，不是市场价格 —— 调高时请谨慎。");
         }
 
         var status = Steps.AutoDiscard.LastAction;
-        Ui.Wrapped(Grey, $"Discarded this session: {Steps.AutoDiscard.DiscardedThisSession}"
-            + (string.IsNullOrEmpty(status) ? string.Empty : $"  —  last: {status}"));
+        Ui.Wrapped(Grey, $"本次会话已丢弃：{Steps.AutoDiscard.DiscardedThisSession}"
+            + (string.IsNullOrEmpty(status) ? string.Empty : $"  —  最近：{status}"));
 
         DrawBagPreview();
     }
@@ -663,23 +645,23 @@ public sealed class ConfigWindow : Window
             if (e.WouldDiscard)
                 going++;
 
-        if (!ImGui.CollapsingHeader($"Your bags — {going} stack(s) would be discarded now###relicable_discard_preview"))
+        if (!ImGui.CollapsingHeader($"你的背包 —— 现在会丢弃 {going} 组###relicable_discard_preview"))
             return;
 
-        Ui.Note("'Keep' never deletes that item again. 'Discard' always deletes it, even in list-only mode. " +
-            "Protected rows are ones the rules refuse to touch — most often because the item is not a " +
-            "known enemy drop (crafted, gathered, bought, desynthed), and also gear, usable items, HQ, " +
-            "materia and relic materials. Protected items cannot be forced onto the discard list.");
+        Ui.Note("'保留' 会让该物品永不再被删除。'丢弃' 则始终删除它，即使在仅清单模式下" +
+            "也一样。受保护的行是规则拒绝处理的对象 —— 最常见的原因是该物品不是已知" +
+            "敌人掉落（制作、采集、购买、分解），此外还有装备、可使用物品、HQ、" +
+            "魔晶石与古武材料。受保护的物品无法被强制加入丢弃清单。");
 
         if (!ImGui.BeginTable("relicable_discard_tbl", 5,
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.ScrollY,
                 new Vector2(0, 220)))
             return;
 
-        ImGui.TableSetupColumn("Item", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Qty", ImGuiTableColumnFlags.WidthFixed, 40);
-        ImGui.TableSetupColumn("Vendor", ImGuiTableColumnFlags.WidthFixed, 55);
-        ImGui.TableSetupColumn("Verdict", ImGuiTableColumnFlags.WidthFixed, 75);
+        ImGui.TableSetupColumn("物品", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("数量", ImGuiTableColumnFlags.WidthFixed, 40);
+        ImGui.TableSetupColumn("收购价", ImGuiTableColumnFlags.WidthFixed, 55);
+        ImGui.TableSetupColumn("判定", ImGuiTableColumnFlags.WidthFixed, 75);
         ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 110);
         ImGui.TableHeadersRow();
 
@@ -699,20 +681,20 @@ public sealed class ConfigWindow : Window
 
             ImGui.TableNextColumn();
             if (e.WouldDiscard)
-                ImGui.TextColored(Red, "discard");
+                ImGui.TextColored(Red, "丢弃");
             else if (_config.NeverDiscardItemIds.Contains(e.ItemId))
-                ImGui.TextColored(Green, "kept");
+                ImGui.TextColored(Green, "保留");
             else if (e.Safe)
-                ImGui.TextColored(Grey, "eligible");
+                ImGui.TextColored(Grey, "可丢弃");
             else
-                ImGui.TextColored(Grey, "protected");
+                ImGui.TextColored(Grey, "受保护");
 
             ImGui.TableNextColumn();
             // Only offer the buttons where they mean something: an item the rules protect outright
             // cannot be forced onto the discard list, so showing the button would be a lie.
             if (e.Safe)
             {
-                if (ImGui.SmallButton($"Keep##k{e.ItemId}"))
+                if (ImGui.SmallButton($"保留##k{e.ItemId}"))
                 {
                     _config.DiscardItemIds.Remove(e.ItemId);
                     if (!_config.NeverDiscardItemIds.Contains(e.ItemId))
@@ -722,7 +704,7 @@ public sealed class ConfigWindow : Window
                     _dirty = true;
                 }
                 ImGui.SameLine();
-                if (ImGui.SmallButton($"Discard##d{e.ItemId}"))
+                if (ImGui.SmallButton($"丢弃##d{e.ItemId}"))
                 {
                     _config.NeverDiscardItemIds.Remove(e.ItemId);
                     if (!_config.DiscardItemIds.Contains(e.ItemId))
@@ -740,8 +722,8 @@ public sealed class ConfigWindow : Window
 
         ImGui.EndTable();
 
-        DrawIdList("Always discard", _config.DiscardItemIds, "ad");
-        DrawIdList("Never discard", _config.NeverDiscardItemIds, "nd");
+        DrawIdList("始终丢弃", _config.DiscardItemIds, "ad");
+        DrawIdList("从不丢弃", _config.NeverDiscardItemIds, "nd");
     }
 
     // The saved lists, so an entry for an item that is not in your bags right now (and so has no
@@ -786,15 +768,15 @@ public sealed class ConfigWindow : Window
 
     private void DrawDependencies()
     {
-        ImGui.TextWrapped("Status of the plugins Relicable drives. Required items must be installed AND expose their IPC before automation will start.");
+        ImGui.TextWrapped("Relicable 所驱动插件的状态。必需项必须已安装「且」暴露其 IPC，自动化才会启动。");
         ImGui.Spacing();
 
         if (ImGui.BeginTable("relicable_deps", 3,
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH))
         {
-            ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch);
-            ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, 150);
-            ImGui.TableSetupColumn("Install", ImGuiTableColumnFlags.WidthFixed, 150);
+            ImGui.TableSetupColumn("插件", ImGuiTableColumnFlags.WidthStretch);
+            ImGui.TableSetupColumn("状态", ImGuiTableColumnFlags.WidthFixed, 150);
+            ImGui.TableSetupColumn("安装", ImGuiTableColumnFlags.WidthFixed, 150);
             ImGui.TableHeadersRow();
 
             foreach (var dep in _dependencies.Evaluate())
@@ -805,7 +787,7 @@ public sealed class ConfigWindow : Window
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(dep.Name);
                 ImGui.SameLine();
-                ImGui.TextColored(dep.Required ? Yellow : Grey, dep.Required ? "(required)" : "(optional)");
+                ImGui.TextColored(dep.Required ? Yellow : Grey, dep.Required ? "(必需)" : "(可选)");
 
                 ImGui.TableNextColumn();
                 DrawStatusCell(dep);
@@ -818,7 +800,7 @@ public sealed class ConfigWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextDisabled("Repo links open the project page. Copy adds the Dalamud custom-repository URL to your clipboard; paste it in /xlsettings > Experimental > Custom Plugin Repositories.");
+        ImGui.TextDisabled("仓库链接会打开项目主页。复制会把 Dalamud 自定义仓库地址放入剪贴板；在 /xlsettings > Experimental > Custom Plugin Repositories 中粘贴。");
     }
 
     private static void DrawStatusCell(DependencyStatus dep)
@@ -826,13 +808,13 @@ public sealed class ConfigWindow : Window
         // The live IPC gate is the source of truth (internal names vary between
         // forks), so a live gate means Ready regardless of the installed-name match.
         if (dep.GateLive)
-            ImGui.TextColored(Green, dep.Loaded ? $"Ready ({dep.Version})" : "Ready (IPC)");
+            ImGui.TextColored(Green, dep.Loaded ? $"就绪 ({dep.Version})" : "就绪 (IPC)");
         else if (dep.Loaded)
-            ImGui.TextColored(Green, $"Loaded ({dep.Version})");
+            ImGui.TextColored(Green, $"已加载 ({dep.Version})");
         else if (dep.Installed)
-            ImGui.TextColored(Yellow, "Installed, off");
+            ImGui.TextColored(Yellow, "已安装，未启用");
         else
-            ImGui.TextColored(dep.Required ? Red : Grey, "Not found");
+            ImGui.TextColored(dep.Required ? Red : Grey, "未找到");
     }
 
     private void DrawInstallCell(DependencyStatus dep)
@@ -847,7 +829,7 @@ public sealed class ConfigWindow : Window
         if (ImGui.SmallButton($"GitHub##{dep.Name}"))
             Util.OpenLink(dep.GitHubUrl);
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Copy repo##{dep.Name}"))
+        if (ImGui.SmallButton($"复制仓库##{dep.Name}"))
             ImGui.SetClipboardText(dep.RepoUrl);
     }
 
@@ -876,12 +858,12 @@ public sealed class ConfigWindow : Window
     {
         _presets.EnsureFresh();
         current ??= string.Empty;
-        var builtInLabel = $"Built-in ({builtInName})";
+        var builtInLabel = $"内置 ({builtInName})";
 
         if (!_presets.Available)
         {
             var typed = current;
-            if (ImGui.InputText($"{label} (blank = built-in)", ref typed, 64))
+            if (ImGui.InputText($"{label}（留空 = 内置）", ref typed, 64))
             {
                 set(typed);
                 _dirty = true;
@@ -903,7 +885,7 @@ public sealed class ConfigWindow : Window
             // combo must not silently discard a setting (the preset may be in a profile the user
             // has not loaded yet, or BMR may simply be mid-save).
             if (current.Length > 0 && !_presets.Names.Contains(current, StringComparer.OrdinalIgnoreCase))
-                ImGui.Selectable($"{current}  (not found)", true);
+                ImGui.Selectable($"{current}  （未找到）", true);
 
             foreach (var name in _presets.Names)
             {
@@ -921,10 +903,10 @@ public sealed class ConfigWindow : Window
         Ui.Tooltip(tooltip);
 
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Refresh##{label}"))
+        if (ImGui.SmallButton($"刷新##{label}"))
             _presets.Refresh();
-        Ui.Tooltip("Re-read BossMod Reborn's preset list. Use this if you created a preset in BossMod " +
-            "Reborn while this window was open.");
+        Ui.Tooltip("重新读取 BossMod Reborn 的预设列表。如果你在本窗口打开期间于 BossMod " +
+            "Reborn 中新建了预设，可用此按钮。");
     }
 
     // Auto-properties cannot be passed to ImGui.Checkbox by ref, so use a local

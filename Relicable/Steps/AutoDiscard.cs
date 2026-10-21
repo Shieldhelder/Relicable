@@ -181,7 +181,7 @@ internal static unsafe class AutoDiscard
             if (++_lastAttemptCount >= MaxAttemptsPerItem)
             {
                 Refused.Add(itemId);
-                LastAction = $"Could not discard {GameState.ItemName(itemId)}; skipping it for this session.";
+                LastAction = $"无法丢弃 {GameState.ItemName(itemId)}；本次会话将跳过它。";
                 DebugLog.Warn("Auto-discard: " + LastAction);
                 _lastAttemptItemId = 0;
                 _lastAttemptCount = 0;
@@ -206,7 +206,7 @@ internal static unsafe class AutoDiscard
 
         var rc = im->DiscardItem(bag, slot);
         DiscardedThisSession++;
-        LastAction = $"Discarded {quantity}x {name}";
+        LastAction = $"已丢弃 {quantity}x {name}";
         DebugLog.Info($"Auto-discard: {quantity}x {name} (item {itemId}) from {bag} slot {slot} [result {rc}]");
     }
 

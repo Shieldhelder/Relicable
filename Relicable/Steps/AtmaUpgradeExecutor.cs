@@ -38,14 +38,14 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
 
     // Jalzahn's main menu -> the Zenith enhancement branch (CustomTalk 721061). Full phrase so it
     // cannot match the "Atma/Novus/Animus Enhancement" siblings or "Zodiac Weapon Awakening".
-    protected override string[] MainMenuNeedles => new[] { "zenith enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "天极强化", "zenith enhancement" };
 
-    protected override string FlowLabel => "Atma upgrade (Jalzahn)";
+    protected override string FlowLabel => "Atma upgrade (加尔赞)";
 
     protected override string RegisterFailGuidance =>
-        "Jalzahn's dialogue ended but no Atma weapon appeared. Make sure the Zenith weapon is " +
+        "加尔赞的 dialogue ended but no Atma weapon appeared. Make sure the Zenith weapon is " +
         "UNEQUIPPED, all 12 atmas are held, and 'Up in Arms' is complete, then choose 'Relic Weapon " +
-        "Zenith Enhancement' at Jalzahn (Fallgourd Float, North Shroud) and select the weapon to turn " +
+        "Zenith Enhancement' at 加尔赞 (秋瓜浮村, 黑衣森林北部林区) and select the weapon to turn " +
         "in. Do it manually if this persists (see the logged menu entries above).";
 
     // The held Zenith weapon's display name, captured at Start; the turn-in menu lists it (the
@@ -78,15 +78,15 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
     protected override string? BlockedReason(ExecutionContext ctx)
     {
         if (!GameState.IsQuestComplete(UpInArmsQuestId))
-            return "the 'Up in Arms' quest is not complete, so Jalzahn does not offer the Zenith " +
-                   "enhancement. Accept it from Gerolt (Hyrstmill, North Shroud) and finish it -- it " +
-                   "sends you to Jalzahn -- then /relic start.";
+            return "the 'Up in Arms' quest is not complete, so 加尔赞 does not offer the Zenith " +
+                   "enhancement. Accept it from 盖罗尔特 (林场水车, 黑衣森林北部林区) and finish it -- it " +
+                   "sends you to 加尔赞 -- then /relic start.";
         var held = GameState.AtmaCollectedCount();
         if (held < 12)
             return $"only {held}/12 atmas held -- the Zenith enhancement needs all 12. Finish the atma FATE farm first.";
         if (!GameState.TryFindHeldRelic(RelicWeaponStages.IsZenithWeapon, includeEquipped: true, out _, out _, out _))
             return "no Zenith weapon found in your hands, armoury chest, or bags. Trade your base relic + " +
-                   "Thavnairian Mist at the Furnace (Gerolt, Hyrstmill) for its Zenith form first.";
+                   "萨维奈灵药 at 冶炼炉 (盖罗尔特, 林场水车) for its Zenith form first.";
         return null;
     }
 

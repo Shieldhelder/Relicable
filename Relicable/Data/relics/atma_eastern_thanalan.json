@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-eastern-thanalan",
-  "displayName": "Atma of the Bull (FATEs in Eastern Thanalan)",
+  "displayName": "金牛之魂晶（东萨纳兰的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 18 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

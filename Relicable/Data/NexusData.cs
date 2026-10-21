@@ -11,7 +11,7 @@ namespace Relicable.Data;
 // hand-authored here.
 public static class NexusData
 {
-    // Jalzahn, ENpcResident (verified against ENpcResident.csv: 1008948 "Jalzahn").
+    // Jalzahn, ENpcResident (verified against ENpcResident.csv: 1008948 "加尔赞").
     public const uint JalzahnNpcId = 1008948;
     public const uint JalzahnTerritory = 154; // North Shroud (Hyrstmill)
 

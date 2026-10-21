@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-western-la-noscea",
-  "displayName": "Atma of the Crab (FATEs in Western La Noscea)",
+  "displayName": "巨蟹之魂晶（西拉诺西亚的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 14 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

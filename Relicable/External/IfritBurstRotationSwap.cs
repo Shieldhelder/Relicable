@@ -173,8 +173,7 @@ public sealed class IfritBurstRotationSwap
                 _userTookOver = true;
                 _appliedForJob = 0;
                 _override.AbandonOwnership($"you selected '{live}' in Rotation Solver while inside the duty");
-                SetStatus($"You changed the rotation to '{live}' inside the duty, so Relicable stopped managing it " +
-                          "for this visit.", false);
+                SetStatus($"你在副本内把循环改成了 '{live}'，Relicable 本次不再管理它。", false);
                 return;
             }
         }
@@ -194,7 +193,7 @@ public sealed class IfritBurstRotationSwap
             // official plugin -- the burst rotations are not compiled into the RotationSolver
             // assembly at all. Nothing was mutated; try again shortly.
             _nextAttemptTicks = Environment.TickCount64 + RetryDelayMs;
-            SetStatus(_override.LastFailure ?? "The Ifrit EX burst rotation could not be applied.", true);
+            SetStatus(_override.LastFailure ?? "无法应用 Ifrit EX 爆发循环。", true);
         }
     }
 
@@ -227,8 +226,8 @@ public sealed class IfritBurstRotationSwap
         if (_override.Active)
         {
             _nextAttemptTicks = Environment.TickCount64 + RetryDelayMs;
-            SetStatus("Your Rotation Solver rotation choice is still waiting to be put back " +
-                      "(Rotation Solver is not available right now). Relicable keeps retrying.", true);
+            SetStatus("你的 Rotation Solver 循环选择仍待恢复（Rotation Solver 当前不可用）。" +
+                      "Relicable 会继续重试。", true);
         }
         else
         {

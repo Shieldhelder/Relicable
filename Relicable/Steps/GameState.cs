@@ -84,22 +84,22 @@ public static unsafe class GameState
             var common = note.MonsterNoteTargetCommon;
             for (var i = 0; i < common.Count; i++)
                 if (common[i].IsValid && common[i].RowId != 0 && MonsterProgress(i) < 3)
-                    result.Add($"monster slot {i}");
+                    result.Add($"怪物槽位 {i}");
 
             var nm = note.MonsterNoteTargetNM;
             for (var i = 0; i < nm.Count; i++)
                 if (nm[i].IsValid && nm[i].RowId != 0 && !IsDungeonComplete(i))
-                    result.Add($"dungeon slot {i}");
+                    result.Add($"副本槽位 {i}");
 
             var fates = note.Fate;
             for (var i = 0; i < fates.Count; i++)
                 if (fates[i].IsValid && fates[i].RowId != 0 && !IsFateComplete(i))
-                    result.Add($"FATE slot {i}");
+                    result.Add($"临危受命槽位 {i}");
 
             var leves = note.Leve;
             for (var i = 0; i < leves.Count; i++)
                 if (leves[i].IsValid && leves[i].RowId != 0 && !IsLeveComplete(i))
-                    result.Add($"leve slot {i}");
+                    result.Add($"理符槽位 {i}");
         }
         catch
         {
@@ -1224,6 +1224,7 @@ public static unsafe class GameState
             if (o is not IBattleNpc npc || npc.CurrentHp == 0)
                 continue;
             if (IfritNailNameIds.Contains(npc.NameId)
+                || string.Equals(npc.Name.TextValue, "火狱之楔", System.StringComparison.OrdinalIgnoreCase)
                 || string.Equals(npc.Name.TextValue, "Infernal Nail", System.StringComparison.OrdinalIgnoreCase))
                 return true;
         }

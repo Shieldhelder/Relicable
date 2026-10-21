@@ -47,12 +47,13 @@ public sealed class AurianaPoeticsShop
     // Ranking hints for her category list, best first. "Special arms" is the category that
     // actually stocks the Zodiac materials; the rest are fallbacks in case the wording differs by
     // patch or client language, and anything unmatched is still tried afterwards in menu order.
-    private static readonly string[] PreferredCategories = { "special arms", "special", "arms" };
+    private static readonly string[] PreferredCategories = { "特殊武器", "武器", "special arms", "special", "arms" };
 
     // Entries that are certainly NOT the exchange we want, so they are never tried: her OTHER
     // relic exchange (the Novus treasure maps), and the leave/cancel lines.
     private static readonly string[] SkipCategories =
     {
+        "神秘地图", "放弃", "取消", "离开", "退出", "处理",
         "mysterious map", "nothing", "cancel", "quit", "leave", "disposal",
     };
 
@@ -91,7 +92,7 @@ public sealed class AurianaPoeticsShop
         if (itemId == 0)
         {
             DebugLog.Warn($"{label}: could not resolve '{itemName}' in the Item sheet; buy it from " +
-                          "Auriana (Revenant's Toll) manually, then /relic start.");
+                          "奥里亚娜 (丧灵钟) manually, then /relic start.");
             return Result.Failed;
         }
 
@@ -108,7 +109,7 @@ public sealed class AurianaPoeticsShop
 
         if (NovusData.AurianaDataId == 0)
         {
-            DebugLog.Warn($"{label}: Auriana's NPC id did not resolve; buy {want}x {itemName} manually, then /relic start.");
+            DebugLog.Warn($"{label}: 奥里亚娜的 NPC id did not resolve; buy {want}x {itemName} manually, then /relic start.");
             return Result.Failed;
         }
 
@@ -155,13 +156,13 @@ public sealed class AurianaPoeticsShop
             var sig = DialogueMenu.OpenSignature();
             if (sig.Length > 0 && sig != _lastMenuSig)
             {
-                DialogueMenu.LogOpenMenus($"{label} (Auriana)");
+                DialogueMenu.LogOpenMenus($"{label} (奥里亚娜)");
                 _lastMenuSig = sig;
                 _menuSince = Environment.TickCount64; // menu advanced; restart the stuck timer
             }
             if (_menuSince != 0 && Environment.TickCount64 - _menuSince > MenuStuckMs)
             {
-                DebugLog.Warn($"{label}: stuck on the same Auriana menu for {MenuStuckMs / 1000}s without " +
+                DebugLog.Warn($"{label}: stuck on the same 奥里亚娜 menu for {MenuStuckMs / 1000}s without " +
                               $"{itemName} appearing -- the option that opens the Poetics exchange likely did not " +
                               "match. The open menu was logged above; tell me its exact wording to wire it.");
                 return Result.Failed;
@@ -169,7 +170,7 @@ public sealed class AurianaPoeticsShop
             // Every one of her exchanges has been opened and none stocked the item.
             if (_candidates.Count > 0 && _candidateIdx >= _candidates.Count)
             {
-                DebugLog.Warn($"{label}: tried every exchange Auriana offers and none listed {itemName} " +
+                DebugLog.Warn($"{label}: tried every exchange 奥里亚娜 offers and none listed {itemName} " +
                               $"([{string.Join(" | ", _candidates)}]). Either you are short on Poetics, or she no " +
                               "longer stocks it here -- buy it manually, then /relic start.");
                 return Result.Failed;
@@ -188,7 +189,7 @@ public sealed class AurianaPoeticsShop
         if (_npc.Tick(NovusData.AurianaDataId, NovusData.AurianaApproachPosition, ctx, approachFromPlayerSide: true)
             == InteractionPhase.Failed)
         {
-            DebugLog.Warn($"{label}: could not reach Auriana at Revenant's Toll to buy {itemName}.");
+            DebugLog.Warn($"{label}: could not reach 奥里亚娜 at 丧灵钟 to buy {itemName}.");
             return Result.Failed;
         }
         return Result.InProgress;
@@ -224,7 +225,7 @@ public sealed class AurianaPoeticsShop
                     // already stocked completes before reaching here.
                     var buy = Math.Max(1, amount);
                     entry.Select(buy);
-                    DebugLog.Info($"{label}: selecting {buy}x {itemName} in Auriana's Poetics exchange");
+                    DebugLog.Info($"{label}: selecting {buy}x {itemName} in 奥里亚娜的 Poetics exchange");
                 }
                 else
                 {
@@ -261,7 +262,7 @@ public sealed class AurianaPoeticsShop
             if (DialogueMenu.SelectByTextSafe(addon, choice))
             {
                 _openedWith = choice;
-                DebugLog.Info($"{label}: opening Auriana's '{choice}'.");
+                DebugLog.Info($"{label}: opening 奥里亚娜的 '{choice}'.");
             }
             return;
         }
@@ -290,7 +291,7 @@ public sealed class AurianaPoeticsShop
         }));
 
         _candidateIdx = 0;
-        DebugLog.Info($"{label}: Auriana offers {entries.Count} option(s); trying them in the order " +
+        DebugLog.Info($"{label}: 奥里亚娜 offers {entries.Count} option(s); trying them in the order " +
                       $"[{string.Join(" | ", _candidates)}].");
     }
 

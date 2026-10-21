@@ -166,7 +166,7 @@ internal static unsafe class RelicMeld
                 if (s == null || s->ItemId == 0)
                     continue;
                 if (sheet.GetRowOrDefault(s->ItemId) is { } row &&
-                    row.Name.ExtractText().StartsWith("Sphere Scroll", StringComparison.OrdinalIgnoreCase))
+                    row.Name.ExtractText().Contains("天球书卷", StringComparison.OrdinalIgnoreCase))
                 {
                     _scrollItemId = s->ItemId;
                     return _scrollItemId;

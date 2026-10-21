@@ -29,7 +29,7 @@ public sealed class BaseRelicWindow : Window
 
     public BaseRelicWindow(PrerequisiteChecker checker, Configuration config,
         Relicable.External.ArtisanCraftingList artisanLists)
-        : base("Relicable - A Relic Reborn questmap")
+        : base("Relicable - 复苏的上古武器任务地图")
     {
         Size = new Vector2(580, 660);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -58,36 +58,36 @@ public sealed class BaseRelicWindow : Window
     // view-only selection (it does not change the config job override or the controller).
     private void DrawJobSelector()
     {
-        var current = _viewJob == RelicJob.None ? "Active job (auto)" : RelicJobs.DisplayName(_viewJob);
+        var current = _viewJob == RelicJob.None ? "当前职业（自动）" : RelicJobs.DisplayName(_viewJob);
         ImGui.SetNextItemWidth(220f);
-        if (ImGui.BeginCombo("View job", current))
+        if (ImGui.BeginCombo("查看职业", current))
         {
-            if (ImGui.Selectable("Active job (auto)", _viewJob == RelicJob.None))
+            if (ImGui.Selectable("当前职业（自动）", _viewJob == RelicJob.None))
                 _viewJob = RelicJob.None;
             foreach (var job in RelicJobs.All)
                 if (ImGui.Selectable(RelicJobs.DisplayName(job), _viewJob == job))
                     _viewJob = job;
             ImGui.EndCombo();
         }
-        Ui.Tooltip("Preview any job's Zodiac line, or follow your active job automatically.");
+        Ui.Tooltip("预览任意职业的黄道任务线，或自动跟随当前职业。");
     }
 
     private static void DrawHeader(PrerequisiteReport r)
     {
-        var jobLabel = r.Job == RelicJob.None ? "No relic job selected" : RelicJobs.DisplayName(r.Job);
-        ImGui.TextUnformatted($"Job: {jobLabel}");
+        var jobLabel = r.Job == RelicJob.None ? "未选择古武职业" : RelicJobs.DisplayName(r.Job);
+        ImGui.TextUnformatted($"职业：{jobLabel}");
         ImGui.SameLine();
         if (r.Job == RelicJob.None)
-            ImGui.TextColored(Grey, "(pick a job above, or switch to a relic job)");
+            ImGui.TextColored(Grey, "（在上方选择职业，或切换到古武职业）");
         else if (r.PrerequisitesMet)
-            ImGui.TextColored(Green, "[ready to begin]");
+            ImGui.TextColored(Green, "[可以开始]");
         else
-            ImGui.TextColored(Amber, "[prerequisites not yet met]");
+            ImGui.TextColored(Amber, "[前置条件尚未满足]");
     }
 
     private static void DrawPrerequisites(PrerequisiteReport r)
     {
-        ImGui.TextDisabled("Prerequisites (one-time quests attached to the Zodiac line)");
+        ImGui.TextDisabled("前置条件（黄道任务线的一次性任务）");
         StateLine(r.JobLevelRequirement.State, r.JobLevelRequirement.Label, r.JobLevelRequirement.Detail);
         foreach (var g in r.GlobalPrerequisites)
             StateLine(g.State, g.Label, g.Detail);
@@ -95,23 +95,23 @@ public sealed class BaseRelicWindow : Window
 
     private static void DrawRelicQuest(PrerequisiteReport r)
     {
-        ImGui.TextDisabled("Relic quest");
+        ImGui.TextDisabled("古武任务");
         var status = r.LiveQuestSequence > 0
-            ? "in progress"
-            : r.RelicQuestEverCompleted ? "completed" : "not started";
-        var name = string.IsNullOrEmpty(r.RelicQuestName) ? "(select a job)" : r.RelicQuestName;
+            ? "进行中"
+            : r.RelicQuestEverCompleted ? "已完成" : "未开始";
+        var name = string.IsNullOrEmpty(r.RelicQuestName) ? "（选择职业）" : r.RelicQuestName;
 
         var color = r.RelicQuestEverCompleted ? Green : r.LiveQuestSequence > 0 ? Amber : Grey;
-        ImGui.TextColored(color, $"{name}  ({status})");
+        ImGui.TextColored(color, $"{name}  （{status}）");
         if (r.RelicQuestId != 0)
-            ImGui.TextColored(Grey, "   Accept from Gerolt (Hyrstmill, North Shroud).");
+            ImGui.TextColored(Grey, "   在 盖罗尔特 处接取（林场水车, 黑衣森林北部林区）。");
     }
 
     private void DrawParts(PrerequisiteReport r)
     {
         if (r.Parts.Count == 0)
             return;
-        ImGui.TextDisabled("Quest parts");
+        ImGui.TextDisabled("任务步骤");
         foreach (var p in r.Parts)
         {
             // Part 2 carries the job-specific annotation "<Job>: <Weapon> (<Materia> x2)" on the
@@ -131,16 +131,16 @@ public sealed class BaseRelicWindow : Window
 
     private static void DrawMaterials(PrerequisiteReport r)
     {
-        ImGui.TextDisabled("Materials (have / need)");
+        ImGui.TextDisabled("材料（持有 / 需要）");
         if (r.Materials.Count == 0)
         {
-            ImGui.TextColored(Grey, "Select a job to see its material list.");
+            ImGui.TextColored(Grey, "选择职业以查看其材料清单。");
             return;
         }
         foreach (var m in r.Materials)
         {
             var (glyph, color) = Mark(m.State);
-            ImGui.TextColored(color, $"{glyph}  {m.ItemName}: {m.Total} / {m.Needed}  (inv {m.InInventory} / retainers {m.OnRetainers})");
+            ImGui.TextColored(color, $"{glyph}  {m.ItemName}: {m.Total} / {m.Needed}  （背包 {m.InInventory} / 雇员 {m.OnRetainers}）");
             if (!string.IsNullOrEmpty(m.SourceDetail))
                 SubText(m.SourceDetail);
         }

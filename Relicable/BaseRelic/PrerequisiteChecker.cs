@@ -5,7 +5,7 @@ using Relicable.Steps;
 
 namespace Relicable.BaseRelic;
 
-// Evaluates "A Relic Reborn" readiness against live game state for one job, the
+// Evaluates "复苏的上古武器" readiness against live game state for one job, the
 // Questionable-style "is it done?" engine for the base relic. Everything it reports is
 // read from game memory at call time (quest flags, inventory, the cached retainer
 // scan, the active job and level); nothing is persisted as progress.
@@ -100,22 +100,22 @@ public sealed class PrerequisiteChecker
         if (job == RelicJob.None)
             return new CheckedRequirement
             {
-                Label = "Level 50 on the relic job",
+                Label = "古武职业达到 50 级",
                 State = RequirementState.Unknown,
-                Detail = "No job detected. Switch to the relic job or set a job override.",
+                Detail = "未检测到职业。请切换到古武职业，或设置职业覆盖。",
             };
         if (!isActive)
             return new CheckedRequirement
             {
-                Label = $"Level 50 {RelicJobs.DisplayName(job)}",
+                Label = $"50 级 {RelicJobs.DisplayName(job)}",
                 State = RequirementState.Unknown,
-                Detail = "Switch to this job to verify its level (level is only readable for the active job).",
+                Detail = "切换到此职业以核实等级（只有当前职业的等级可读取）。",
             };
         return new CheckedRequirement
         {
-            Label = $"Level 50 {RelicJobs.DisplayName(job)}",
+            Label = $"50 级 {RelicJobs.DisplayName(job)}",
             State = level >= 50 ? RequirementState.Satisfied : RequirementState.Unsatisfied,
-            Detail = $"Current level {level}.",
+            Detail = $"当前等级 {level}。",
         };
     }
 
@@ -125,7 +125,7 @@ public sealed class PrerequisiteChecker
         // three content-unlocks the parts require. These are checked and they gate readiness.
         var list = new List<CheckedRequirement>
         {
-            QuestRequirement(BaseRelicData.UnlockQuestName, "Unlocks the relic line (one-time, Nedrick Ironheart)"),
+            QuestRequirement(BaseRelicData.UnlockQuestName, "解锁古武任务线（一次性，奈德里克·艾恩哈特）"),
         };
         foreach (var p in BaseRelicData.GlobalPrerequisites)
             list.Add(QuestRequirement(p.QuestName, p.Purpose));
@@ -136,20 +136,20 @@ public sealed class PrerequisiteChecker
         var msqId = BaseRelicCatalog.QuestId(BaseRelicData.MsqGateQuestName);
         list.Add(new CheckedRequirement
         {
-            Label = $"{BaseRelicData.MsqGateQuestName} (ARR MSQ finale)",
+            Label = $"{BaseRelicData.MsqGateQuestName}（ARR 主线终章）",
             State = msqId == 0
                 ? RequirementState.Unknown
                 : GameState.IsQuestComplete(msqId) ? RequirementState.Satisfied : RequirementState.Unsatisfied,
-            Detail = "Informational only -- gates accepting the line in-game, but excluded from Relicable's readiness check.",
+            Detail = "仅供参考 —— 它只影响游戏内能否接取该任务线，不参与 Relicable 的就绪检查。",
         });
 
         // Informational: the full class/job quest chain to 50 is not individually
         // tracked here, so it is surfaced as Unknown with guidance rather than asserted.
         list.Add(new CheckedRequirement
         {
-            Label = "Class and job quests to level 50",
+            Label = "50 级职业任务",
             State = RequirementState.Unknown,
-            Detail = "Not individually tracked; ensure your level-50 job quest is complete.",
+            Detail = "未逐项跟踪；请确认 50 级职业任务已完成。",
         });
         return list;
     }
@@ -162,7 +162,7 @@ public sealed class PrerequisiteChecker
             {
                 Label = questName,
                 State = RequirementState.Unknown,
-                Detail = $"Quest id unresolved. {purpose}",
+                Detail = $"任务 ID 未解析。{purpose}",
             };
         return new CheckedRequirement
         {
@@ -212,12 +212,12 @@ public sealed class PrerequisiteChecker
             if (part.CompletedAtSequence > 0 && liveSeq >= part.CompletedAtSequence)
             {
                 state = RequirementState.Satisfied;
-                detail = $"Quest sequence {liveSeq} reached part threshold {part.CompletedAtSequence}.";
+                detail = $"任务序列 {liveSeq} 已达该部分的完成阈值 {part.CompletedAtSequence}。";
             }
             else if (part.HaveItemName != null && HoldsPartItem(part))
             {
                 state = RequirementState.Satisfied;
-                detail = $"{part.HaveItemName} held (objective done; pending turn-in).";
+                detail = $"已持有 {part.HaveItemName}（目标已完成，待上交）。";
             }
             else if (liveSeq > 0)
             {
@@ -225,21 +225,21 @@ public sealed class PrerequisiteChecker
                 // With a calibrated threshold the part is genuinely still open (the quest has not
                 // reached it yet), which is a different statement from "we cannot tell"; say which.
                 var where = part.CompletedAtSequence > 0
-                    ? $"Relic in progress (live sequence {liveSeq}); this part completes at sequence {part.CompletedAtSequence}."
-                    : $"Relic in progress (live sequence {liveSeq}); per-part sequence not yet calibrated.";
+                    ? $"古武进行中（当前序列 {liveSeq}）；该部分在序列 {part.CompletedAtSequence} 完成。"
+                    : $"古武进行中（当前序列 {liveSeq}）；该部分的序列尚未校准。";
                 detail = part.HaveItemName != null
-                    ? $"Relic in progress (live sequence {liveSeq}); {part.HaveItemName} not held (not yet obtained or already turned in)."
+                    ? $"古武进行中（当前序列 {liveSeq}）；未持有 {part.HaveItemName}（尚未获得或已上交）。"
                     : where;
             }
             else if (everComplete)
             {
                 state = RequirementState.Unknown;
-                detail = "No relic currently in progress (relic quest completed before).";
+                detail = "当前没有进行中的古武（此前已完成古武任务）。";
             }
             else
             {
                 state = RequirementState.Unsatisfied;
-                detail = "Relic quest not started.";
+                detail = "古武任务尚未开始。";
             }
 
             parts.Add(new CheckedPart
@@ -274,11 +274,11 @@ public sealed class PrerequisiteChecker
         {
             var iid = BaseRelicCatalog.DutyInstanceContentId(duty);
             if (iid == 0)
-                bits.Add($"duty '{duty}': unlock state unknown");
+                bits.Add($"副本 '{duty}'：解锁状态未知");
             else if (GameState.IsDutyUnlocked(iid))
-                bits.Add($"duty '{duty}': unlocked -- queue from Duty Finder");
+                bits.Add($"副本 '{duty}'：已解锁 —— 可从任务搜索器排队");
             else
-                bits.Add($"duty '{duty}': not unlocked -- examine the entrance to unlock");
+                bits.Add($"副本 '{duty}'：未解锁 —— 到入口处调查以解锁");
         }
 
         return bits.Count == 0 ? string.Empty : "  |  " + string.Join("; ", bits);
@@ -302,7 +302,7 @@ public sealed class PrerequisiteChecker
         {
             var hunt = data.BeastmenHunt;
             var mobs = string.Join(", ", data.Beastmen.Select(b => $"{b.Name} x{b.Count}"));
-            return $"  |  {hunt.Label} ({Coord(hunt.MapX)}, {Coord(hunt.MapY)}): {mobs}";
+            return $"  |  {hunt.Label} ({Coord(hunt.MapX)}, {Coord(hunt.MapY)})：{mobs}";
         }
         return string.Empty;
     }
@@ -320,8 +320,10 @@ public sealed class PrerequisiteChecker
             return false;
         if (part.ItemIsKeyItem)
         {
-            var kid = BaseRelicCatalog.KeyItemId(part.HaveItemName);
-            return kid != 0 && GameState.KeyItemCount(kid) > 0;
+            foreach (var kid in BaseRelicCatalog.KeyItemIds(part.HaveItemName))
+                if (kid != 0 && GameState.KeyItemCount(kid) > 0)
+                    return true;
+            return false;
         }
         var id = BaseRelicCatalog.ItemId(part.HaveItemName);
         return id != 0 && GameState.InventoryCount(id) > 0;
@@ -337,33 +339,33 @@ public static class PrerequisiteReportFormatter
     {
         var lines = new List<string>();
 
-        var jobLabel = r.Job == RelicJob.None ? "Unknown job" : RelicJobs.DisplayName(r.Job);
+        var jobLabel = r.Job == RelicJob.None ? "未知职业" : RelicJobs.DisplayName(r.Job);
         var src = r.Job == RelicJob.None
-            ? "no job detected"
-            : r.JobWasDetected ? (r.JobIsActive ? "active job" : "override / not the active job") : "detected";
-        lines.Add($"Relicable base-relic readiness -- {jobLabel} ({src})");
-        lines.Add($"Prerequisites to begin: {(r.PrerequisitesMet ? "MET" : "NOT MET")}");
+            ? "未检测到职业"
+            : r.JobWasDetected ? (r.JobIsActive ? "当前职业" : "覆盖指定 / 非当前职业") : "已检测";
+        lines.Add($"Relicable 初始古武就绪检查 —— {jobLabel}（{src}）");
+        lines.Add($"开始前置条件：{(r.PrerequisitesMet ? "已满足" : "未满足")}");
 
-        lines.Add("Prerequisites:");
-        lines.Add($"  {Box(r.JobLevelRequirement.State)} {r.JobLevelRequirement.Label} -- {r.JobLevelRequirement.Detail}");
+        lines.Add("前置条件：");
+        lines.Add($"  {Box(r.JobLevelRequirement.State)} {r.JobLevelRequirement.Label} —— {r.JobLevelRequirement.Detail}");
         foreach (var g in r.GlobalPrerequisites)
-            lines.Add($"  {Box(g.State)} {g.Label} -- {g.Detail}");
+            lines.Add($"  {Box(g.State)} {g.Label} —— {g.Detail}");
 
-        lines.Add("Materials (need / inventory / retainers):");
+        lines.Add("材料（需要 / 背包 / 雇员）：");
         if (r.Materials.Count == 0)
-            lines.Add("  (no job selected)");
+            lines.Add("  （未选择职业）");
         foreach (var m in r.Materials)
-            lines.Add($"  {Box(m.State)} {m.ItemName}  need {m.Needed}, have {m.Total} (inv {m.InInventory} / ret {m.OnRetainers})" +
-                      (string.IsNullOrEmpty(m.SourceDetail) ? string.Empty : $"  -- {m.SourceDetail}"));
+            lines.Add($"  {Box(m.State)} {m.ItemName}  需要 {m.Needed}，持有 {m.Total}（背包 {m.InInventory} / 雇员 {m.OnRetainers}）" +
+                      (string.IsNullOrEmpty(m.SourceDetail) ? string.Empty : $"  —— {m.SourceDetail}"));
 
         var questState = r.LiveQuestSequence > 0
-            ? $"ACTIVE (sequence {r.LiveQuestSequence})"
-            : r.RelicQuestEverCompleted ? "not active (finished before)" : "not started";
-        var questLabel = string.IsNullOrEmpty(r.RelicQuestName) ? "(no job)" : r.RelicQuestName;
-        lines.Add($"Relic quest '{questLabel}' (id {r.RelicQuestId}): {questState}");
-        lines.Add("Quest parts:");
+            ? $"进行中（序列 {r.LiveQuestSequence}）"
+            : r.RelicQuestEverCompleted ? "未进行（此前已完成）" : "未开始";
+        var questLabel = string.IsNullOrEmpty(r.RelicQuestName) ? "（未选择职业）" : r.RelicQuestName;
+        lines.Add($"古武任务 '{questLabel}'（ID {r.RelicQuestId}）：{questState}");
+        lines.Add("任务部分：");
         foreach (var p in r.Parts)
-            lines.Add($"  {Box(p.State)} {p.Part}. {p.Name} -- {p.Detail}");
+            lines.Add($"  {Box(p.State)} {p.Part}. {p.Name} —— {p.Detail}");
 
         return lines;
     }

@@ -78,7 +78,7 @@ public static class BaseRelicHuntGenerator
             // The two ROWENA steps (6 and 8) were missing entirely before 1.5.2.1, which left the run
             // parked with nothing eligible the moment the Alumina Salts were handed over -- and, because
             // the sequence table had been shifted to close the gap, trying to queue the Chimera while
-            // the journal actually read "Speak with Rowena". They are the same teleport + interact as
+            // the journal actually read "Speak with 罗薇娜". They are the same teleport + interact as
             // the Gerolt turn-ins, just at a different NPC.
             //
             // Sequence 3 (the class weapon) is driven here too. Obtaining the weapon and melding the
@@ -86,17 +86,17 @@ public static class BaseRelicHuntGenerator
             // class-weapon step instead (Data/ClassWeaponStep, Windows/ClassWeaponPanel) -- but the
             // hand-over itself is an ordinary turn-in, so the run does not sit at 3 with nothing
             // eligible once the player has the melded weapon in the bag.
-            AddGeroltTurnIn(result, job, 3, "deliver the melded class weapon");
-            AddGeroltTurnIn(result, job, 5, "deliver the Alumina Salts, report the Chimera");
-            AddRowenaTurnIn(result, job, 6, "speak with Rowena about the relic's hero");
-            AddRowenaTurnIn(result, job, 8, "deliver the Amdapor Glyph to Rowena");
+            AddGeroltTurnIn(result, job, 3, "交出镶好魔晶石的职业武器");
+            AddGeroltTurnIn(result, job, 5, "交出矾土晶粒，报告奇美拉");
+            AddRowenaTurnIn(result, job, 6, "与 罗薇娜 谈论古武英雄");
+            AddRowenaTurnIn(result, job, 8, "把无限城的石板交给 罗薇娜");
             // Sequence 9 is where Gerolt forges the UNFINISHED relic and hands it over, and sequence
             // 10 -- the very next step -- is "arm yourself with the unfinished <weapon> and slay...".
             // So the turn-in equips it on the spot (equipRelicAfter) instead of leaving it in the bag
             // for the hunt objective to notice: the hunt is a long trip to a stronghold, and arriving
             // there to discover the weapon was never equipped costs the whole trip. The hunt keeps its
             // own equip step as a backstop for a player who starts mid-hunt.
-            AddGeroltTurnIn(result, job, 9, "deliver the hero's tome copy, equip the unfinished relic",
+            AddGeroltTurnIn(result, job, 9, "交出英雄之书的抄本，装备半成品古武",
                 equipRelicAfter: true);
             // Sequence 11 reports the beastman hunt -- and Gerolt WANTS THE WEAPON BACK to look at
             // it, so this is a hand-over, not the pure conversation the sequence map reads like. A
@@ -109,14 +109,14 @@ public static class BaseRelicHuntGenerator
             // anything the conversation did not consume (InteractNpcExecutor.RestoreRelicWeapons),
             // and the Hydra at sequence 12 -- the only trial fought with the relic equipped -- adds
             // its own EnsureRelicEquipped step regardless.
-            AddGeroltTurnIn(result, job, 11, "report the beastman hunt", unequipRelicFirst: true);
-            AddGeroltTurnIn(result, job, 13, "report the Hydra");
+            AddGeroltTurnIn(result, job, 11, "报告蛮族讨伐结果", unequipRelicFirst: true);
+            AddGeroltTurnIn(result, job, 13, "报告海德拉讨伐结果");
             // Sequence 14 hands the unfinished relic BACK to Gerolt, and the hand-over UI does not
             // list equipped items -- so it has to come off first (StepData.UnequipRelicFirst, which
             // also restores it if the turn-in does not happen and keeps the stage read from reading
             // "no relic" meanwhile).
-            AddGeroltTurnIn(result, job, 14, "hand over the unfinished relic", unequipRelicFirst: true);
-            AddGeroltTurnIn(result, job, 18, "deliver the primal drops (ember, gale, ore)");
+            AddGeroltTurnIn(result, job, 14, "交出半成品古武", unequipRelicFirst: true);
+            AddGeroltTurnIn(result, job, 18, "交出三件蛮神掉落");
 
             // The FINAL step (seq 19): buy the quenching oil from Auriana, then turn it in to Gerolt.
             AddOilTurnIn(result, job);
@@ -125,7 +125,7 @@ public static class BaseRelicHuntGenerator
         return result;
     }
 
-    // Parts 0-2 of "A Relic Reborn (<weapon>)", as sequence-driven objectives that follow the game's
+    // Parts 0-2 of "复苏的上古武器 (<weapon>)", as sequence-driven objectives that follow the game's
     // live quest sequence (the qstxiv model the controller runs by ActiveAtSequence == live sequence):
     //   seq 0  accept the quest from Gerolt (Hyrstmill, North Shroud)
     //   seq 1  recover the broken weapon from the job's beastman stronghold (BaseRelicData.BrokenWeapon)
@@ -151,7 +151,7 @@ public static class BaseRelicHuntGenerator
 
         // seq 0: accept the relic quest from Gerolt. TextAdvance carries the accept dialogue.
         result.Add(BuildStartObjective(job, 0, "accept",
-            $"{RelicJobs.DisplayName(job)}: accept A Relic Reborn ({data.RelicWeaponName}) (Gerolt, Hyrstmill)",
+            $"{RelicJobs.DisplayName(job)}：接取 复苏的上古武器（{data.RelicWeaponName}）（盖罗尔特，林场水车）",
             GeroltSteps(geroltAetheryte)));
 
         // seq 1: recover the broken weapon from the beastman stronghold. Teleport to the zone, then
@@ -196,14 +196,14 @@ public static class BaseRelicHuntGenerator
             Position = bwAnchor,
         });
         result.Add(BuildStartObjective(job, 1, "broken-weapon",
-            $"{RelicJobs.DisplayName(job)}: recover the broken {data.RelicWeaponName} ({bw.Label})",
+            $"{RelicJobs.DisplayName(job)}：取回破损的 {data.RelicWeaponName}（{bw.Label}）",
             brokenSteps));
 
         // seq 2: report the broken weapon back to Gerolt (advances the quest to Part 2). This one is
         // a hand-over, so it verifies the quest actually moved -- the accept at seq 0 does not need
         // to, because the controller runs its own accept watchdog for that sequence.
         result.Add(BuildStartObjective(job, 2, "report-broken-weapon",
-            $"{RelicJobs.DisplayName(job)}: report the broken {data.RelicWeaponName} (Gerolt, Hyrstmill)",
+            $"{RelicJobs.DisplayName(job)}：上交破损的 {data.RelicWeaponName}（盖罗尔特，林场水车）",
             GeroltSteps(geroltAetheryte, advancesQuestFromSequence: 2)));
     }
 
@@ -288,7 +288,7 @@ public static class BaseRelicHuntGenerator
             Stage = RelicStage.Relic,
             Job = job,
             Id = $"relic-{job}-oil-turnin",
-            DisplayName = $"{RelicJobs.DisplayName(job)}: buy the quenching oil (Auriana), finish at Gerolt",
+            DisplayName = $"{RelicJobs.DisplayName(job)}：购买淬火油（奥里亚娜），在 盖罗尔特 处完成",
             Steps = steps,
             ActiveFromSequence = BaseRelicData.ActiveFromSequenceFor(10),
             CompleteAtSequence = 0, // completes only when the quest itself completes (the final turn-in)
@@ -305,7 +305,7 @@ public static class BaseRelicHuntGenerator
     // handover UI (which offers the equipped item); verify in-game.
     private static void AddGeroltTurnIn(List<RelicObjective> result, RelicJob job, int activeSeq, string label,
         bool unequipRelicFirst = false, bool equipRelicAfter = false)
-        => AddNpcTurnIn(result, job, activeSeq, label, "Gerolt, Hyrstmill",
+        => AddNpcTurnIn(result, job, activeSeq, label, "盖罗尔特，林场水车",
             BaseRelicData.GeroltDataId, BaseRelicData.GeroltTerritory, BaseRelicData.GeroltPosition,
             unequipRelicFirst, equipRelicAfter);
 
@@ -314,7 +314,7 @@ public static class BaseRelicHuntGenerator
     // the Gerolt turn-ins, just a different zone and NPC; both are plain conversations that TextAdvance
     // carries, and the glyph hand-over is a quest delivery in dialogue, not a shop exchange.
     private static void AddRowenaTurnIn(List<RelicObjective> result, RelicJob job, int activeSeq, string label)
-        => AddNpcTurnIn(result, job, activeSeq, label, "Rowena, Revenant's Toll",
+        => AddNpcTurnIn(result, job, activeSeq, label, "罗薇娜，丧灵钟",
             BaseRelicData.RowenaDataId, BaseRelicData.RowenaTerritory,
             MapCoords.MapToWorld(BaseRelicData.RowenaTerritory, BaseRelicData.RowenaMapX, BaseRelicData.RowenaMapY));
 
@@ -347,7 +347,7 @@ public static class BaseRelicHuntGenerator
             Stage = RelicStage.Relic,
             Job = job,
             Id = $"relic-{job}-turnin-seq{activeSeq}",
-            DisplayName = $"{RelicJobs.DisplayName(job)}: {label} ({where})",
+            DisplayName = $"{RelicJobs.DisplayName(job)}：{label}（{where}）",
             Steps = steps,
             ActiveFromSequence = activeSeq,
             CompleteAtSequence = activeSeq + 1,
@@ -419,7 +419,7 @@ public static class BaseRelicHuntGenerator
             Stage = RelicStage.Relic,
             Job = job,
             Id = $"relic-{job}-p05-beastmen",
-            DisplayName = $"{RelicJobs.DisplayName(job)}: beastmen hunt ({data.BeastmenHunt.Label})",
+            DisplayName = $"{RelicJobs.DisplayName(job)}：蛮族讨伐（{data.BeastmenHunt.Label}）",
             TargetName = data.Beastmen[0].Name,
             // The hunt's zone, so the main window's objective click can flag + travel to the
             // authored spawn. RelicObjective.Territory is otherwise only set by the book generator.
@@ -444,10 +444,10 @@ public static class BaseRelicHuntGenerator
 
         var steps = new List<StepData>();
         // ONLY the Hydra (part 6) is cleared with the unfinished relic equipped (its quest step reads
-        // "with the unfinished <weapon> equipped ... complete the trial A Relic Reborn: The Hydra").
+        // "with the unfinished <weapon> equipped ... complete the trial 复苏的上古武器: The Hydra").
         // The Chimera (3) and Amdapor Keep (4) happen BEFORE the relic is forged; the Hard primals --
         // Ifrit (7), Garuda (8), Titan (9) -- happen AFTER you HAND the unfinished relic to Gerolt
-        // (seq 14, "Give the unfinished <weapon> to Gerolt"), so you no longer hold it and their quest
+        // (seq 14, "Give the unfinished <weapon> to 盖罗尔特"), so you no longer hold it and their quest
         // steps read "as a <job>", not "with the relic equipped". Requiring the relic on the primals
         // therefore fails forever ("Relic weapon is not equipped and none was found ... to equip").
         // Verified across all 10 jobs' quest text. (The beastman hunt, part 5, adds its own equip step
@@ -463,7 +463,7 @@ public static class BaseRelicHuntGenerator
             Stage = RelicStage.Relic,
             Job = job,
             Id = $"relic-{job}-p{duty.Part:00}-{duty.IdSuffix}",
-            DisplayName = $"{RelicJobs.DisplayName(job)}: {duty.Label}",
+            DisplayName = $"{RelicJobs.DisplayName(job)}：{duty.Label}",
             Steps = steps,
             ActiveFromSequence = BaseRelicData.ActiveFromSequenceFor(duty.Part),
             CompleteAtSequence = BaseRelicData.CompletedAtSequenceFor(duty.Part),
@@ -486,11 +486,11 @@ public static class BaseRelicHuntGenerator
     // collection turn-in to Gerolt plus the oil purchase from Auriana (part 10) are not yet automated.
     private static readonly (int Part, string IdSuffix, string Label, string Cfc, bool OneTime)[] Duties =
     {
-        (3, "chimera", "Chimera (A Relic Reborn: The Chimera)", "A Relic Reborn: The Chimera", true),
-        (4, "amdaporkeep", "Amdapor Keep", "Amdapor Keep", false),
-        (6, "hydra", "Hydra (A Relic Reborn: The Hydra)", "A Relic Reborn: The Hydra", true),
-        (7, "ifrit", "Ifrit (The Bowl of Embers (Hard))", "The Bowl of Embers (Hard)", false),
-        (8, "garuda", "Garuda (The Howling Eye (Hard))", "The Howling Eye (Hard)", false),
-        (9, "titan", "Titan (The Navel (Hard))", "The Navel (Hard)", false),
+        (3, "chimera", "死化奇美拉（讨伐战）", "死化奇美拉讨伐战", true),
+        (4, "amdaporkeep", "邪教驻地无限城古堡", "邪教驻地无限城古堡", false),
+        (6, "hydra", "海德拉（讨伐战）", "海德拉讨伐战", true),
+        (7, "ifrit", "伊弗利特（歼灭战）", "伊弗利特歼灭战", false),
+        (8, "garuda", "迦楼罗（歼灭战）", "迦楼罗歼灭战", false),
+        (9, "titan", "泰坦（歼灭战）", "泰坦歼灭战", false),
     };
 }

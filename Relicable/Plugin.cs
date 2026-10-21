@@ -253,7 +253,7 @@ public sealed class Plugin : IDalamudPlugin
 
         Commands.AddHandler("/relic", new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the Relicable window. Subcommands: config, novus, braves, questmap, start, stop, reload, booksdone.",
+            HelpMessage = "打开 Relicable 窗口。子命令：config、novus、braves、questmap、start、stop、reload、booksdone。",
         });
 
         // Resolve the one native signature this plugin sig-scans (the retainer item command)
@@ -417,8 +417,8 @@ public sealed class Plugin : IDalamudPlugin
         {
             if (!_config.EnableDebugLog)
             {
-                Log.Warning("Relicable: diagnostic commands require \"Enable debug log\" " +
-                            "(/relic config > Diagnostics).");
+                Log.Warning("Relicable：诊断命令需要勾选 \"Enable debug log\" " +
+                            "（/relic config > Diagnostics）。");
                 return;
             }
             RunDiagnosticCommand(lower, trimmed);
@@ -435,11 +435,11 @@ public sealed class Plugin : IDalamudPlugin
                 if (!_controller.Start())
                 {
                     var missing = _controller.MissingRequiredDependencies();
-                    var msg = "Relicable: cannot start, missing required plugins: " + string.Join(", ", missing);
+                    var msg = "Relicable：无法启动，缺少必需插件：" + string.Join(", ", missing);
                     if (MissingIsCombatBackend(missing))
-                        msg += ". Your combat backend requires that plugin -- switch it in /relic config > Settings " +
-                               "(Combat backend) to a plugin you have installed (BossMod Reborn, Rotation Solver Reborn " +
-                               "or Wrath Combo), or install the one shown.";
+                        msg += "。你的战斗后端需要该插件——请在 /relic config > Settings " +
+                               "(Combat backend) 中切换到你已安装的插件（BossMod Reborn、Rotation Solver Reborn " +
+                               "或 Wrath Combo），或安装提示中列出的那个。";
                     Log.Warning(msg);
                 }
                 break;
@@ -481,7 +481,7 @@ public sealed class Plugin : IDalamudPlugin
             var sp = rest.IndexOf(' ');
             if (sp <= 0)
             {
-                Log.Warning("Relicable: usage /relic adset <key> <value>");
+                Log.Warning("Relicable：用法 /relic adset <key> <value>");
                 return;
             }
             _autoDuty.SetConfigDebug(rest.Substring(0, sp).Trim(), rest.Substring(sp + 1).Trim());

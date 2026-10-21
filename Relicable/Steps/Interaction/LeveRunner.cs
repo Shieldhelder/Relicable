@@ -888,8 +888,7 @@ internal sealed unsafe class LeveRunner
         {
             _engagedLeveId = target.GameObjectId;
             ctx.Rotation.ResyncNextDispatch();
-            try { Chat.ExecuteCommand("/enemysign attack1 <t>"); }
-            catch (Exception ex) { DebugLog.Warn($"Leve: /enemysign failed: {ex.Message}"); }
+            GameActions.MarkAttack1();
         }
         ctx.Rotation.EnableManual();
         CombatAssist.Engage(ctx);

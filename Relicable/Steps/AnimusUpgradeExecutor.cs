@@ -44,14 +44,14 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // Jalzahn's main menu -> the Atma enhancement branch (CustomTalk 721062). Full phrase so it
     // cannot substring-match the "Zenith/Animus/Novus Enhancement" siblings (none of them contain
     // "atma enhancement").
-    protected override string[] MainMenuNeedles => new[] { "atma enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "魂晶强化", "atma enhancement" };
 
-    protected override string FlowLabel => "Animus upgrade (Jalzahn)";
+    protected override string FlowLabel => "Animus upgrade (加尔赞)";
 
     protected override string RegisterFailGuidance =>
-        "Jalzahn's dialogue ended but no Animus weapon appeared. Make sure the Atma weapon is " +
+        "加尔赞的 dialogue ended but no Animus weapon appeared. Make sure the Atma weapon is " +
         "UNEQUIPPED, all 9 Trials of the Braves books are complete, then choose 'Relic Weapon Atma " +
-        "Enhancement' at Jalzahn (Fallgourd Float, North Shroud) and select the weapon to turn in. " +
+        "Enhancement' at 加尔赞 (秋瓜浮村, 黑衣森林北部林区) and select the weapon to turn in. " +
         "Do it manually if this persists (see the logged menu entries above).";
 
     // The held Atma weapon's display name, captured at Start; the turn-in menu lists it (the weapon
@@ -84,13 +84,13 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
     {
         if (!GameState.IsQuestComplete(TrialsOfTheBravesQuestId))
             return "the 'Trials of the Braves' quest is not complete, so the Animus stage is not " +
-                   "unlocked and Jalzahn does not offer the Atma enhancement. Finish it (it introduces " +
-                   "G'Jusana in Mor Dhona), then /relic start.";
+                   "unlocked and 加尔赞 does not offer the Atma enhancement. Finish it (it introduces " +
+                   "G'Jusana in 摩杜纳), then /relic start.";
         if (!GameState.TryFindHeldRelic(id => RelicWeaponStages.StageOf(id) == RelicStage.Atma,
                 includeEquipped: true, out _, out _, out _))
             return "no Atma weapon found in your hands, armoury chest, or bags. The Atma -> Animus " +
                    "enhancement turns in the Atma weapon, so obtain it first (the Zenith enhancement " +
-                   "at Jalzahn with 12 atmas).";
+                   "at 加尔赞 with 12 atmas).";
         return null;
     }
 

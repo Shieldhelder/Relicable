@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-western-thanalan",
-  "displayName": "Atma of the Twins (FATEs in Western Thanalan)",
+  "displayName": "双子之魂晶（西萨纳兰的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 17 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

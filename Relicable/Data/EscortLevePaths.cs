@@ -27,10 +27,10 @@ public static class EscortLevePaths
     public static readonly IReadOnlyDictionary<string, EscortRoute> Routes =
         new Dictionary<string, EscortRoute>(StringComparer.OrdinalIgnoreCase)
         {
-            // Guide the "Mine Hound" to the mine entrance while killing enemies along
+            // Guide the "艾玛吉娜看门犬" to the mine entrance while killing enemies along
             // the way. Manually captured, points 1..9 in walk order.
-            ["Someone's in the Doghouse"] = new EscortRoute(
-                EscortNpcName: "Mine Hound",
+            ["引导任务：失踪的警犬"] = new EscortRoute(
+                EscortNpcName: "艾玛吉娜看门犬",
                 Waypoints: new[]
                 {
                     new Vector3(76.459f, 15.185f, 245.274f),
@@ -44,12 +44,12 @@ public static class EscortLevePaths
                     new Vector3(22.879f,  3.985f, 391.557f),
                 }),
 
-            // Guide the lost "Snowshoe Mouse" across the wintry plains of Whitebrim (Coerthas). Leve
-            // 654 "Pets Are Family Too" is a retrieve/escort leve: target the mouse and /beckon it to
+            // Guide the lost "雪足山鼠" across the wintry plains of Whitebrim (Coerthas). Leve
+            // 654 "引导任务：贵族的宠物" is a retrieve/escort leve: target the mouse and /beckon it to
             // follow along the route while clearing anything that aggros. Points 1..12 captured in walk
             // order off vnavmesh's player-position field during a manual run (target + /beckon each).
-            ["Pets Are Family Too"] = new EscortRoute(
-                EscortNpcName: "Snowshoe Mouse",
+            ["引导任务：贵族的宠物"] = new EscortRoute(
+                EscortNpcName: "雪足山鼠",
                 Waypoints: new[]
                 {
                     new Vector3(-295.747f, 261.244f, -122.411f),

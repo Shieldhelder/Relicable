@@ -59,10 +59,10 @@ public sealed class MainWindow : Window
     // SelectObjective) are internal, not something to show a user.
     private static string StatusLabel(RelicController.State state) => state switch
     {
-        RelicController.State.Idle => "Idle",
-        RelicController.State.SelectStage or RelicController.State.SelectObjective => "Planning",
-        RelicController.State.RunStep => "Running",
-        RelicController.State.Stopped => "Stopped",
+        RelicController.State.Idle => "空闲",
+        RelicController.State.SelectStage or RelicController.State.SelectObjective => "规划中",
+        RelicController.State.RunStep => "运行中",
+        RelicController.State.Stopped => "已停止",
         _ => state.ToString(),
     };
 
@@ -79,7 +79,7 @@ public sealed class MainWindow : Window
 
     public override void Draw()
     {
-        ImGui.Text($"Status: {StatusLabel(_controller.Current)}");
+        ImGui.Text($"状态：{StatusLabel(_controller.Current)}");
 
         // Settings cog, right-aligned on the header line: opens the config window (same as
         // /relic config). Right-align by pushing the cursor to the far edge of the content region.
@@ -90,7 +90,7 @@ public sealed class MainWindow : Window
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
         if (ImGuiEx.IconButton(FontAwesomeIcon.Cog, "relicSettings", new Vector2(cog, cog)))
             _openConfig();
-        Ui.Tooltip("Open Relicable settings.");
+        Ui.Tooltip("打开 Relicable 设置。");
 
         // The relic stage: the equipped weapon's tier (base/Unfinished/Zenith -> Relic, then
         // Atma..Zeta and Braves) when a relic weapon is on, otherwise resolved to the first
@@ -98,18 +98,18 @@ public sealed class MainWindow : Window
         // nothing equipped to identify it is not shown as "none detected". Shown even when idle.
         var stage = BaseRelicState.EffectiveStage();
         if (stage == RelicStage.None)
-            ImGui.Text("Relic Stage: none detected");
+            ImGui.Text("古武阶段：未检测到");
         else if (BaseRelicState.StageResolvedFromQuest())
-            ImGui.Text("Relic Stage: Relic (from A Relic Reborn quest)");
+            ImGui.Text("古武阶段：上古武器（来自复苏的上古武器任务）");
         else
-            ImGui.Text($"Relic Stage: {stage}");
+            ImGui.Text($"古武阶段：{RelicStageNames.Display(stage)}");
 
         // Quest-aware "where are you on the whole line" line: reads the accepted Zodiac
         // quest across every stage (Up in Arms, Trials of the Braves, ... Rise and Shine),
         // so a player past the base relic sees their real position -- the weapon-tier line
         // above cannot distinguish a Zenith held mid-Atma from the base Relic stage. Full
         // per-stage breakdown is /relic quests. See ZodiacQuestState.
-        ImGui.Text($"Position: {ZodiacQuestState.CurrentPositionLine()}");
+        ImGui.Text($"进度：{ZodiacQuestState.CurrentPositionLine()}");
 
         // Atma stage delegated to CBT's Fate Tool Kit (Configuration.AtmaBackend): show the
         // driver's live status/guidance (farming progress; at 12/12 the delegation ends and the
@@ -119,7 +119,7 @@ public sealed class MainWindow : Window
             ImGui.TextWrapped(atmaStatus);
 
         // Built-in Atma farm: how many of the CURRENT zone's atma are held against the per-zone
-        // target (config "Atmas per zone, then move on"), so the zone change is not a surprise.
+        // target (config "魂晶s per zone, then move on"), so the zone change is not a surprise.
         var atmaZone = _controller.AtmaZoneProgress;
         if (!string.IsNullOrEmpty(atmaZone))
             ImGui.TextWrapped(atmaZone);
@@ -136,8 +136,8 @@ public sealed class MainWindow : Window
         // reclaim control or coordinate the two.
         if (_controller.CbtFateToolKitConflict)
         {
-            Ui.Wrapped(Red, "CBT's Fate Tool Kit is running, so Relicable has stepped aside to avoid fighting it for movement.");
-            Ui.Wrapped(Grey, "Disable the Fate Tool Kit, or set the Atma backend to it in Settings so the two coordinate.");
+            Ui.Wrapped(Red, "CBT 的 Fate Tool Kit 正在运行，Relicable 已暂停，避免与其争抢移动。");
+            Ui.Wrapped(Grey, "禁用 Fate Tool Kit，或在设置中把魂晶后端设为它，让两者协调工作。");
         }
 
         // When any finished base relic is held -- equipped, in the armoury chest, or in a
@@ -166,7 +166,7 @@ public sealed class MainWindow : Window
         if (_controller.StopReason.Length > 0)
         {
             ImGui.Spacing();
-            ImGui.TextColored(Yellow, "Next step (Relicable is stopped):");
+            ImGui.TextColored(Yellow, "下一步（Relicable 已停止）：");
             Ui.Wrapped(Yellow, _controller.StopReason);
             ImGui.Spacing();
         }
@@ -174,7 +174,7 @@ public sealed class MainWindow : Window
         var obj = _controller.ActiveObjective;
         if (obj != null)
         {
-            ImGui.Text($"Stage: {obj.Stage}");
+            ImGui.Text($"阶段：{RelicStageNames.Display(obj.Stage)}");
 
             // Objective name is clickable. A book-stage (Trials of the Braves / Animus) objective
             // lives in the in-game relic note book, so clicking it OPENS that book -- where each
@@ -194,7 +194,7 @@ public sealed class MainWindow : Window
             var travelSpot = !isBookObjective && !isJalzahnUpgrade && obj.Territory != 0
                 ? FirstAuthoredSpot(obj)
                 : null;
-            ImGui.TextUnformatted("Objective:");
+            ImGui.TextUnformatted("目标：");
             ImGui.SameLine();
             if (ImGui.Selectable(obj.DisplayName, false))
             {
@@ -206,15 +206,15 @@ public sealed class MainWindow : Window
                     LocationNavigator.GoWorld(obj.Territory, spot);
             }
             if (isBookObjective)
-                Ui.Tooltip("Opens the Trials of the Braves book.\nClick any entry inside it to flag the target on the map and travel there.");
+                Ui.Tooltip("打开黄道文书 秘典。\n点击其中任意条目可在地图上标记目标并前往。");
             else if (isJalzahnUpgrade)
-                Ui.Tooltip("Flags Jalzahn (Hyrstmill, North Shroud) and teleports you to him.\nPick the enhancement from his menu, or press Start to automate it.");
+                Ui.Tooltip("在地图上标记 加尔赞（林场水车，黑衣森林北部林区）并传送过去。\n在他的菜单中选择强化，或按「开始」自动执行。");
             else if (travelSpot != null)
                 Ui.Tooltip(string.IsNullOrEmpty(obj.TargetName)
-                    ? "Flags this objective's location on the map and teleports you there."
-                    : $"Flags {obj.TargetName} on the map and teleports you there.");
+                    ? "在地图上标记此目标的位置并传送过去。"
+                    : $"在地图上标记 {obj.TargetName} 并传送过去。");
 
-            ImGui.Text($"Step: {_controller.ActiveStepIndex + 1} / {obj.Steps.Count}");
+            ImGui.Text($"步骤：{_controller.ActiveStepIndex + 1} / {obj.Steps.Count}");
 
             // "Skip Step" (Questionable's escape hatch), offered for the two steps that can disagree
             // with what you can see in your own journal: accepting a Braves quest and reporting one.
@@ -222,7 +222,7 @@ public sealed class MainWindow : Window
             if (_controller.CanSkipCurrentStep)
             {
                 ImGui.SameLine();
-                if (ImGui.Button("Skip Step"))
+                if (ImGui.Button("跳过步骤"))
                     _skipNotice = _controller.SkipCurrentStep();
                 Ui.Tooltip(SkipStepTooltip(obj, obj.Steps[_controller.ActiveStepIndex]));
             }
@@ -230,7 +230,7 @@ public sealed class MainWindow : Window
         }
         else
         {
-            ImGui.TextDisabled("No active objective.");
+            ImGui.TextDisabled("当前没有进行中的目标。");
         }
 
         if (_skipNotice.Length > 0)
@@ -238,7 +238,7 @@ public sealed class MainWindow : Window
 
         ImGui.Separator();
 
-        if (ImGui.Button("Start"))
+        if (ImGui.Button("开始"))
         {
             _skipNotice = string.Empty;
             if (_controller.Start())
@@ -248,19 +248,19 @@ public sealed class MainWindow : Window
             else
             {
                 var missing = _controller.MissingRequiredDependencies();
-                _startError = "Missing required plugins: " + string.Join(", ", missing);
+                _startError = "缺少必需插件：" + string.Join(", ", missing);
                 // The usual "it still wants RSR" cause: the combat backend is set to a plugin
                 // you do not have. Point at the setting rather than just naming the plugin.
                 foreach (var m in missing)
                     if (m.Contains("Rotation Solver") || m.Contains("BossMod") || m.Contains("Wrath"))
                     {
-                        _startError += "\nCombat backend needs it: switch it in Config (Combat backend) to BossMod Reborn, Rotation Solver Reborn or Wrath Combo to match what you have installed.";
+                        _startError += "\n战斗后端需要它：请在设置（战斗后端）中改为 BossMod Reborn、Rotation Solver Reborn 或 Wrath Combo，以匹配你已安装的插件。";
                         break;
                     }
             }
         }
         ImGui.SameLine();
-        if (ImGui.Button("Stop"))
+        if (ImGui.Button("停止"))
         {
             _controller.Stop();
             _startError = string.Empty;
@@ -299,7 +299,7 @@ public sealed class MainWindow : Window
     private void DrawAtmaTracker()
     {
         var atmas = GameState.AtmaItemIds;
-        // Per-zone target (config "Atmas per zone, then move on"): a zone is done once you hold this
+        // Per-zone target (config "魂晶s per zone, then move on"): a zone is done once you hold this
         // many of its atma. At the default 1 this is exactly the old "do you have it" tracker.
         var target = Math.Max(1, _config.AtmaPerZone);
         var have = 0;
@@ -308,15 +308,15 @@ public sealed class MainWindow : Window
                 have++;
 
         // Fixed ### id so the live count in the label cannot reset the open/closed state.
-        var targetLabel = target > 1 ? $" at {target}x" : string.Empty;
-        if (!ImGui.CollapsingHeader($"Atma Tracker ({have}/{atmas.Count}{targetLabel})###atmaTracker"))
+        var targetLabel = target > 1 ? $" 每种 {target} 个" : string.Empty;
+        if (!ImGui.CollapsingHeader($"魂晶追踪器（{have}/{atmas.Count}{targetLabel}）###atmaTracker"))
             return;
 
         ImGui.TextColored(Grey, target > 1
-            ? $"Green = zone done ({target} held), yellow = partial or on a retainer, grey = none."
-            : "Green = in your bags, yellow = on a retainer, grey = missing.");
-        ImGui.TextColored(Grey, "Click an atma to teleport to its farm zone.");
-        Ui.Tooltip("Retainer counts come from the summoning bell and reflect the last time each retainer was opened.");
+            ? $"绿色 = 该区域已完成（持有 {target} 个），黄色 = 部分持有或在雇员处，灰色 = 没有。"
+            : "绿色 = 在背包中，黄色 = 在雇员处，灰色 = 缺失。");
+        ImGui.TextColored(Grey, "点击魂晶可传送至其刷取区域。");
+        Ui.Tooltip("雇员数量来自召唤铃，反映各雇员最后一次打开时的状态。");
 
         ImGui.Columns(4, "atmaTrackerGrid", false);
         for (var i = 0; i < atmas.Count; i++)
@@ -328,14 +328,14 @@ public sealed class MainWindow : Window
             var full = GameState.ItemName(id);
             var sign = StripAtmaPrefix(full);
             if (string.IsNullOrEmpty(sign))
-                sign = $"Atma {i + 1}";
+                sign = $"魂晶 {i + 1}";
 
             // Green once the per-zone target is met (identical to the old "held" rule at target 1),
             // yellow while partially held or sitting on a retainer, grey when none.
             var color = local >= target ? Green : local > 0 || retainer > 0 ? Yellow : Grey;
             ImGui.BeginGroup();
             ImGui.TextColored(color, sign);
-            ImGui.TextColored(Grey, target > 1 ? $"bags {local}/{target} | ret {retainer}" : $"bags {local} | ret {retainer}");
+            ImGui.TextColored(Grey, target > 1 ? $"背包 {local}/{target} | 雇员 {retainer}" : $"背包 {local} | 雇员 {retainer}");
             ImGui.EndGroup();
 
             // Click-to-teleport to this atma's farm zone. The destination is that zone's own farm
@@ -346,18 +346,18 @@ public sealed class MainWindow : Window
             var where = Data.Locations.AetheryteLabel(aetheryte);
             if (ImGui.IsItemHovered())
             {
-                var status = local >= target ? "This zone is done."
-                    : local > 0 ? $"{local} of {target} in your bags."
-                    : retainer > 0 ? "Held on a retainer." : "Not obtained yet.";
+                var status = local >= target ? "该区域已完成。"
+                    : local > 0 ? $"背包中有 {local}/{target}。"
+                    : retainer > 0 ? "在雇员处。" : "尚未获得。";
                 var travel = aetheryte == 0
-                    ? "No farm zone is loaded for this atma."
-                    : $"Click to teleport to {(string.IsNullOrEmpty(where) ? "its farm zone" : where)}.";
-                Ui.Tooltip($"{(string.IsNullOrEmpty(full) ? sign : full)}\nBags: {local}   Retainers: {retainer}\n{status}\n{travel}");
+                    ? "未为此魂晶加载刷取区域。"
+                    : $"点击传送至 {(string.IsNullOrEmpty(where) ? "其刷取区域" : where)}。";
+                Ui.Tooltip($"{(string.IsNullOrEmpty(full) ? sign : full)}\n背包：{local}   雇员：{retainer}\n{status}\n{travel}");
             }
             if (aetheryte != 0 && ImGui.IsItemClicked())
             {
                 GameActions.TeleportToAetheryte(aetheryte);
-                Diagnostics.DebugLog.Info($"Atma tracker: teleporting to {(string.IsNullOrEmpty(where) ? $"aetheryte {aetheryte}" : where)} " +
+                Diagnostics.DebugLog.Info($"魂晶 tracker: teleporting to {(string.IsNullOrEmpty(where) ? $"aetheryte {aetheryte}" : where)} " +
                               $"for {(string.IsNullOrEmpty(full) ? sign : full)}.");
             }
             ImGui.NextColumn();
@@ -385,42 +385,42 @@ public sealed class MainWindow : Window
             return;
 
         ImGui.Separator();
-        ImGui.TextDisabled("Book work");
+        ImGui.TextDisabled("秘典作业");
 
         var mode = (int)_config.BookWorkMode;
-        if (ImGui.RadioButton("Auto##bookwork", ref mode, (int)BookWorkSelectionMode.Auto))
+        if (ImGui.RadioButton("自动##bookwork", ref mode, (int)BookWorkSelectionMode.Auto))
         {
             _config.BookWorkMode = BookWorkSelectionMode.Auto;
             _saveConfig();
             _controller.Replan();
         }
-        Ui.Tooltip("Work every kind of book entry, in the usual order: enemies, then leves, then dungeons, then FATEs.");
+        Ui.Tooltip("按常规顺序处理所有类型的秘典条目：先敌人，再理符任务，然后副本，最后 FATE。");
         ImGui.SameLine();
-        if (ImGui.RadioButton("Manual##bookwork", ref mode, (int)BookWorkSelectionMode.Manual))
+        if (ImGui.RadioButton("手动##bookwork", ref mode, (int)BookWorkSelectionMode.Manual))
         {
             _config.BookWorkMode = BookWorkSelectionMode.Manual;
             _saveConfig();
             _controller.Replan();
         }
-        Ui.Tooltip("Only work the kinds you tick below. Everything else in the book is left alone.");
+        Ui.Tooltip("只处理你在下面勾选的类型，秘典中的其余内容保持不变。");
 
         if (_config.BookWorkMode == BookWorkSelectionMode.Manual)
         {
-            DrawKindToggle("Enemies", BookWorkKinds.Enemies, "Hunt the book's enemy entries.");
+            DrawKindToggle("敌人", BookWorkKinds.Enemies, "讨伐秘典中的敌人条目。");
             ImGui.SameLine();
-            DrawKindToggle("Leves", BookWorkKinds.Leves, "Run the book's levequests. These spend leve allowances.");
-            DrawKindToggle("Dungeons", BookWorkKinds.Dungeons, "Queue and clear the book's dungeons (needs AutoDuty).");
+            DrawKindToggle("理符", BookWorkKinds.Leves, "执行秘典中的理符任务，会消耗理符额度。");
+            DrawKindToggle("副本", BookWorkKinds.Dungeons, "排队并通关秘典中的副本（需要 AutoDuty）。");
             ImGui.SameLine();
-            DrawKindToggle("FATEs", BookWorkKinds.Fates, "Wait for and clear the book's FATEs.");
+            DrawKindToggle("FATE", BookWorkKinds.Fates, "等待并完成秘典中的 FATE。");
 
             if (_config.BookWorkKinds == BookWorkKinds.None)
-                Ui.Wrapped(Yellow, "Nothing is ticked, so there is no book work to do. The engine will ignore this " +
-                                   "filter rather than stop, until you tick something or switch back to Auto.");
+                Ui.Wrapped(Yellow, "没有勾选任何类型，因此没有可执行的秘典作业。引擎会忽略此筛选而不会停止，" +
+                                   "直到你勾选某项或切回自动。");
         }
 
         // The remaining slots of the book in hand. Clicking one runs it next, ahead of the normal
         // order -- including a kind that is currently unticked, which is the point of the list.
-        if (ImGui.TreeNode($"Remaining in this book ({slots.Count})###bookslots"))
+        if (ImGui.TreeNode($"本秘典剩余（{slots.Count}）###bookslots"))
         {
             foreach (var slot in slots)
             {
@@ -428,24 +428,24 @@ public sealed class MainWindow : Window
                 var enabled = _config.BookWorkMode != BookWorkSelectionMode.Manual
                               || KindAllowed(slot.Completion.Kind);
 
-                if (ImGui.SmallButton($"Run next##{slot.Id}"))
+                if (ImGui.SmallButton($"下次运行##{slot.Id}"))
                     _controller.RunObjectiveNow(slot.Id);
                 ImGui.SameLine();
                 ImGui.TextColored(enabled ? Grey : Yellow, $"[{kind}]");
                 ImGui.SameLine();
                 Ui.Wrapped(enabled ? Grey : Yellow, slot.DisplayName);
                 if (!enabled)
-                    Ui.Tooltip($"{kind} is unticked, so the engine will not pick this on its own. " +
-                               "\"Run next\" still runs it once.");
+                    Ui.Tooltip($"{kind} 未勾选，引擎不会自行选择它。" +
+                               "「下次运行」仍会执行一次。");
             }
 
             // Replan() is a no-op while stopped, so a pick made before pressing Start is queued
             // rather than lost. Say so, otherwise the click looks like it did nothing.
             if (_controller.HasForcedObjective && _controller.Current is RelicController.State.Idle or RelicController.State.Stopped)
             {
-                Ui.Wrapped(Yellow, "Picked - it will run when you press Start.");
+                Ui.Wrapped(Yellow, "已选定，按下「开始」后执行。");
                 ImGui.SameLine();
-                if (ImGui.SmallButton("Cancel##forced"))
+                if (ImGui.SmallButton("取消##forced"))
                     _controller.ClearForcedObjective();
             }
             ImGui.TreePop();
@@ -477,9 +477,9 @@ public sealed class MainWindow : Window
 
     private static string KindLabel(CompletionKind kind) => kind switch
     {
-        CompletionKind.MonsterSlot => "Enemy",
-        CompletionKind.LeveSlot => "Leve",
-        CompletionKind.DungeonSlot => "Dungeon",
+        CompletionKind.MonsterSlot => "敌人",
+        CompletionKind.LeveSlot => "理符",
+        CompletionKind.DungeonSlot => "副本",
         CompletionKind.FateSlot => "FATE",
         _ => kind.ToString(),
     };
@@ -489,17 +489,17 @@ public sealed class MainWindow : Window
     // Novus, Nexus, Zeta) can be revisited. Changes apply immediately via Replan.
     private void DrawStageSelection()
     {
-        ImGui.TextDisabled("Stage selection");
+        ImGui.TextDisabled("阶段选择");
 
         var mode = (int)_config.StageMode;
-        if (ImGui.RadioButton("Auto", ref mode, (int)StageSelectionMode.Auto))
+        if (ImGui.RadioButton("自动", ref mode, (int)StageSelectionMode.Auto))
         {
             _config.StageMode = StageSelectionMode.Auto;
             _saveConfig();
             _controller.Replan();
         }
         ImGui.SameLine();
-        if (ImGui.RadioButton("Manual", ref mode, (int)StageSelectionMode.Manual))
+        if (ImGui.RadioButton("手动", ref mode, (int)StageSelectionMode.Manual))
         {
             _config.StageMode = StageSelectionMode.Manual;
             _saveConfig();
@@ -510,20 +510,20 @@ public sealed class MainWindow : Window
         {
             // Index maps directly to the RelicStage enum (None=0, Relic=1 .. Complete=8).
             var stage = (int)_config.ManualStage;
-            if (ImGui.Combo("Stage", ref stage, "None\0Relic\0Atma\0Animus\0Novus\0Nexus\0Braves\0Zeta\0Complete\0"))
+            if (ImGui.Combo("阶段", ref stage, RelicStageNames.ComboItems))
             {
                 _config.ManualStage = (RelicStage)stage;
                 _saveConfig();
                 _controller.Replan();
             }
-            ImGui.TextColored(Grey, "Pins work to this stage; lets you go back to a farmable stage.");
+            ImGui.TextColored(Grey, "将作业固定到此阶段，可回到可重复刷取的阶段。");
         }
 
         DrawBookWorkSelection();
 
         // Heads-up when Auto has nothing to do because the base weapon is not done yet.
         if (_config.StageMode == StageSelectionMode.Auto && BaseRelicState.ShouldWorkBaseRelic())
-            Ui.Wrapped(Grey, "Currently on the base relic: work 'A Relic Reborn'. The questmap below shows the prerequisites, parts, and materials.");
+            Ui.Wrapped(Grey, "当前处于初始古武阶段：进行 复苏的上古武器。下方的任务地图会显示前置条件、任务环节与材料。");
 
         // The base-relic questmap (A Relic Reborn): prerequisites, the ten parts, and materials,
         // all live-verified. Relevant before/while doing the base relic (equipped stage None or
@@ -531,9 +531,9 @@ public sealed class MainWindow : Window
         var relicStage = GameState.EquippedRelicStage();
         if (relicStage is RelicStage.None or RelicStage.Relic || BaseRelicState.ShouldWorkBaseRelic())
         {
-            if (ImGui.Button("Open A Relic Reborn questmap"))
+            if (ImGui.Button("打开 复苏的上古武器任务地图"))
                 _openQuestmap();
-            Ui.Tooltip("Prerequisites, the ten quest parts, and materials for A Relic Reborn, all checked live against your character.");
+            Ui.Tooltip("复苏的上古武器的前置条件、十个任务环节与材料，均根据你的角色实时校验。");
         }
 
         // The Novus planner (materia melding route) is relevant from the moment you hold the ANIMUS
@@ -547,9 +547,9 @@ public sealed class MainWindow : Window
         var onNovusStage = planStage is RelicStage.Animus or RelicStage.Novus;
         if (onNovusStage)
         {
-            if (ImGui.Button("Open Novus planner"))
+            if (ImGui.Button("打开新星规划器"))
                 _openNovus();
-            Ui.Tooltip("Your materia across bags and retainers, plus the cheapest melding route in order.");
+            Ui.Tooltip("你的背包与雇员中的魔晶石，以及按顺序列出的最省镶嵌路线。");
         }
 
         // The Braves planner (il125 shopping list) is relevant to a player working the
@@ -566,9 +566,9 @@ public sealed class MainWindow : Window
         var onBravesStage = bravesPlanStage is RelicStage.Nexus or RelicStage.Braves;
         if (onBravesStage)
         {
-            if (ImGui.Button("Open Braves planner"))
+            if (ImGui.Button("打开黄道规划器"))
                 _openBraves();
-            Ui.Tooltip("The full Zodiac Braves shopping list with market prices, a buy-it-all total, and Artisan crafting.");
+            Ui.Tooltip("完整的黄道采购清单，含市场价格、一键购买总价与 Artisan 制作。");
         }
     }
 
@@ -578,23 +578,23 @@ public sealed class MainWindow : Window
     private void DrawNavmeshControls()
     {
         var progress = _navmesh.BuildProgress();
-        ImGui.TextUnformatted("Navmesh:");
+        ImGui.TextUnformatted("导航网格：");
         ImGui.SameLine();
         if (progress >= 0f)
-            ImGui.ProgressBar(System.Math.Clamp(progress, 0f, 1f), new Vector2(-1, 0), $"building {progress * 100:0}%");
+            ImGui.ProgressBar(System.Math.Clamp(progress, 0f, 1f), new Vector2(-1, 0), $"构建中 {progress * 100:0}%");
         else if (_navmesh.IsReady())
-            ImGui.TextColored(Green, "ready");
+            ImGui.TextColored(Green, "就绪");
         else
-            ImGui.TextColored(Red, "not loaded");
+            ImGui.TextColored(Red, "未加载");
 
-        if (ImGui.Button("Stop pathfinding"))
+        if (ImGui.Button("停止寻路"))
             _navmesh.Stop();
-        Ui.Tooltip("Halt movement immediately. Use if the character is stuck mid-path.");
+        Ui.Tooltip("立即停止移动。角色卡在半路时使用。");
 
         ImGui.SameLine();
-        if (ImGui.Button("Reload navmesh"))
+        if (ImGui.Button("重新加载导航网格"))
             _navmesh.Reload();
-        Ui.Tooltip("Cancel pathfinding and reload this zone's navmesh. Fixes most stuck states.");
+        Ui.Tooltip("取消寻路并重新加载本区域的导航网格，可解决大多数卡住的情况。");
     }
 
     // Persistent Nexus Light readout: shown whenever a Novus relic is equipped, so the
@@ -605,7 +605,7 @@ public sealed class MainWindow : Window
         if (!GameState.TryGetNexusLight(out var light))
             return;
         var max = GameState.NexusLightMax;
-        ImGui.TextUnformatted("Nexus Light:");
+        ImGui.TextUnformatted("镇魂光之力：");
         ImGui.SameLine();
         ImGui.ProgressBar(System.Math.Clamp((float)light / max, 0f, 1f), new Vector2(-1, 0), $"{light} / {max}");
     }
@@ -619,7 +619,7 @@ public sealed class MainWindow : Window
         if (!GameState.TryGetMahatma(out var completed, out var points, out _))
             return;
         var max = GameState.MahatmaCount;
-        ImGui.TextUnformatted("Mahatma:");
+        ImGui.TextUnformatted("圣魂：");
         ImGui.SameLine();
         // "completed" tops out at 11 (the 12th has no next to bank into), so the done state is the
         // last Mahatma sitting full -- use IsZetaFarmComplete and show 12/12 for it.
@@ -628,11 +628,11 @@ public sealed class MainWindow : Window
         ImGui.ProgressBar(System.Math.Clamp((float)shown / max, 0f, 1f), new Vector2(-1, 0), $"{shown} / {max}");
         if (charged)
         {
-            Ui.Wrapped(Green, "All 12 charged: unequip the relic and pick 'Zodiac Weapon Awakening' at Jalzahn (Hyrstmill, North Shroud).");
+            Ui.Wrapped(Green, "12 个已全部充能：卸下古武，在 加尔赞（林场水车，黑衣森林北部林区）处选择「黄道武器 Awakening」。");
         }
         else
         {
-            ImGui.TextUnformatted("Current:");
+            ImGui.TextUnformatted("当前：");
             ImGui.SameLine();
             ImGui.ProgressBar(System.Math.Clamp((float)points / GameState.MahatmaPointsMax, 0f, 1f),
                 new Vector2(-1, 0), $"{points} / {GameState.MahatmaPointsMax}");
@@ -651,19 +651,19 @@ public sealed class MainWindow : Window
         var pending = BaseRelicState.ZenithPendingWeapons();
         var weapons = BaseRelicState.CountZenithPending(pending);
         var need = BaseRelicState.ZenithMistNeeded(pending);
-        var mistId = BaseRelicCatalog.ItemId("Thavnairian Mist");
+        var mistId = BaseRelicCatalog.ItemId("萨维奈灵药");
         var have = mistId != 0 ? GameState.InventoryCount(mistId) : 0;
         ImGui.TextColored(Yellow, weapons > 1
-            ? $"Next step (Zenith): {weapons} weapons ready to trade ({have} / {need} Thavnairian Mist)"
-            : $"Next step (Zenith): trade {(need > 0 ? need : 3)}x Thavnairian Mist ({have} held)");
+            ? $"下一步（天极）：{weapons} 把武器可交付（{have} / {need} 个萨维奈灵药）"
+            : $"下一步（天极）：交付 {(need > 0 ? need : 3)} 个萨维奈灵药（持有 {have}）");
         if (pending.Count > 0)
-            Ui.Tooltip($"Waiting on the Furnace: {BaseRelicState.DescribeZenithPending(pending)}.\nEquipped or in the armoury chest both count.");
+            Ui.Tooltip($"待交付至 冶炼炉：{BaseRelicState.DescribeZenithPending(pending)}。\n装备中或放在军械库都算。");
         ImGui.TextColored(Grey, have >= need && need > 0
-            ? "Start goes straight to the Furnace beside Gerolt (Hyrstmill, North Shroud) and trades it."
-            : "Start buys the mist from Auriana (Revenant's Toll, 20 poetics each), then trades at the Furnace beside Gerolt (Hyrstmill).");
+            ? "「开始」会直接前往 盖罗尔特（林场水车，黑衣森林北部林区）旁的 冶炼炉 并交付。"
+            : "「开始」会从 奥里亚娜（丧灵钟，每个 20 诗学）购买萨维奈灵药，然后在 盖罗尔特（林场水车）旁的 冶炼炉 交付。");
     }
 
-    // "A Relic Reborn" part 2: the class weapon plus its two Grade III materia. Shown while the
+    // "复苏的上古武器" part 2: the class weapon plus its two Grade III materia. Shown while the
     // live relic-quest sequence is still short of the hand-over (see ClassWeaponSteps.IsWindow),
     // so it appears as soon as the line is underway and disappears once Gerolt has the melded
     // weapon and the Chimera becomes the active step.
@@ -676,8 +676,8 @@ public sealed class MainWindow : Window
             return;
 
         ClassWeaponPanel.Draw(job, _artisanLists,
-            "Next step (A Relic Reborn): the class weapon, melded", "main");
-        ImGui.TextColored(Grey, "Hand it to Gerolt (Hyrstmill) when melded; Start drives that turn-in and the Chimera after it.");
+            "下一步（复苏的上古武器）：镶嵌好的职业武器", "main");
+        ImGui.TextColored(Grey, "镶嵌好后交给 盖罗尔特（林场水车）；「开始」会执行交付及随后的奇美拉。");
     }
 
     // The Animus next-step prompt shown when the Atma weapon is equipped with no book yet: buy the
@@ -685,8 +685,8 @@ public sealed class MainWindow : Window
     // guidance shown while idle).
     private static void DrawFirstBookNextStep()
     {
-        ImGui.TextColored(Yellow, "Next step (Animus): buy your first Trials of the Braves book");
-        ImGui.TextColored(Grey, "From G'Jusana (Rowena's House of Splendors, Mor Dhona; 100 poetics). Start does this automatically.");
+        ImGui.TextColored(Yellow, "下一步（魂灵）：购买你的第一本黄道文书 秘典");
+        ImGui.TextColored(Grey, "在 G'Jusana（罗薇娜的商会，摩杜纳；100 诗学）处购买。「开始」会自动完成。");
     }
 
     // Hover text for "Skip Step": what it does, how long it lasts, and -- the part that matters when
@@ -702,22 +702,22 @@ public sealed class MainWindow : Window
 
         var accept = step.Type == StepType.AcceptBravesQuest;
         var what = accept
-            ? $"Stop trying to accept '{quest}' and carry on with the rest of the trip.\n" +
-              "That one quest stays skipped for the whole session; the other stops on this trip still run."
-            : $"Stop reporting '{quest}' to its NPC and move on to the rest of the run.\n" +
-              $"Only THIS report is skipped (the quest's step {seq}); once the quest advances, the next " +
-              "one runs normally.";
+            ? $"不再尝试接受「{quest}」，继续行程的其余部分。\n" +
+              "该任务在本次会话中会一直被跳过；本次行程的其他停靠点仍会执行。"
+            : $"不再向 NPC 报告「{quest}」，继续执行剩余流程。\n" +
+              $"只跳过本次报告（该任务位于步骤 {seq}）；任务推进后，下一次" +
+              "会正常执行。";
 
         var why = accept
-            ? "Sequence 0 is what reads as \"not in hand\" -- these quests are repeatable, so a finished " +
-              "one looks exactly like one you never took."
-            : "A report only advances the quest when you hold everything that step asks for, including " +
-              "the vendor/crafted/seals items the engine does not farm -- see /relic braves.";
+            ? "序号 0 会被判定为「未持有」——这些任务可重复完成，所以已完成的任务" +
+              "看起来和从未接取过完全一样。"
+            : "只有当你持有该步骤要求的全部物品时，报告才会推进任务，包括" +
+              "引擎不会去刷的商店购买/制作/军票物品——详见 /relic braves。";
 
-        return what + "\nStop/Start keeps it skipped; reload the plugin to un-skip it.\n\n" +
-               $"Relicable reads: quest id {id}, live sequence {seq}, " +
-               $"completed {(GameState.IsQuestComplete(id) ? "yes" : "no")}, " +
-               $"reward banked {(Data.BravesData.QuestDelivered(quest) ? "yes" : "no")}.\n" + why;
+        return what + "\n停止/开始后仍保持跳过；重载插件可取消跳过。\n\n" +
+               $"Relicable 读取到：任务 ID {id}，实时序号 {seq}，" +
+               $"已完成 {(GameState.IsQuestComplete(id) ? "是" : "否")}，" +
+               $"奖励已入账 {(Data.BravesData.QuestDelivered(quest) ? "是" : "否")}。\n" + why;
     }
 
     private void DrawObjectiveProgress(RelicObjective obj)
@@ -726,17 +726,17 @@ public sealed class MainWindow : Window
         switch (c.Kind)
         {
             case CompletionKind.MonsterSlot:
-                Bar(GameState.MonsterProgress(c.Slot), c.Threshold, "kills");
+                Bar(GameState.MonsterProgress(c.Slot), c.Threshold, "击杀");
                 break;
             case CompletionKind.ItemCount:
-                Bar(GameState.InventoryCount(c.ItemId), c.Threshold, "items");
+                Bar(GameState.InventoryCount(c.ItemId), c.Threshold, "个");
                 break;
             case CompletionKind.KeyItemCount:
-                Bar(GameState.KeyItemCount(c.ItemId), c.Threshold, "items");
+                Bar(GameState.KeyItemCount(c.ItemId), c.Threshold, "个");
                 break;
             case CompletionKind.AlexandriteCount:
                 Bar(GameState.InventoryCount(Data.NovusData.AlexandriteItemId),
-                    _config.AlexandriteTarget, "Alexandrite");
+                    _config.AlexandriteTarget, "星光变石");
                 break;
             case CompletionKind.DungeonSlot:
                 Done(GameState.IsDungeonComplete(c.Slot));
@@ -752,13 +752,13 @@ public sealed class MainWindow : Window
                 break;
             case CompletionKind.LightGauge:
                 if (GameState.TryGetNexusLight(out _))
-                    ImGui.TextColored(Grey, $"Farming Light to {GameState.NexusLightMax} (auto-stops when full).");
+                    ImGui.TextColored(Grey, $"正在刷光之力至 {GameState.NexusLightMax}（满后自动停止）。");
                 else
-                    ImGui.TextColored(Grey, "Equip your Novus relic to track and farm Light.");
+                    ImGui.TextColored(Grey, "装备你的新星古武以追踪并刷取光之力。");
                 break;
             case CompletionKind.AtmaUpgraded:
                 ImGui.TextColored(Grey,
-                    $"Zenith enhancement at Jalzahn (Hyrstmill): {GameState.AtmaCollectedCount()}/12 atmas + the equipped Zenith weapon.");
+                    $"在 加尔赞（林场水车）进行魂晶强化：{GameState.AtmaCollectedCount()}/12 个魂晶 + 已装备的天极武器。");
                 Done(GameState.EquippedRelicStage() >= RelicStage.Atma);
                 break;
             case CompletionKind.SphereScrollFull:
@@ -767,15 +767,15 @@ public sealed class MainWindow : Window
                 // also what decides when the run moves on to the enhancement at Jalzahn.
                 var (infused, cap) = Novus.NovusScrollState.Progress(_config);
                 if (cap > 0 && infused > 0)
-                    Bar(infused, cap, "infused");
+                    Bar(infused, cap, "已注入");
                 else
-                    ImGui.TextColored(Grey, "Open the Sphere Scroll's window once so its infused count can be read.");
+                    ImGui.TextColored(Grey, "打开一次天球书卷的窗口，以便读取其注入计数。");
                 break;
             }
             case CompletionKind.BravesMaterialsFetched:
                 // Deliberately static text: the live answer means recomputing the whole Braves plan,
                 // and this runs every frame the window is open.
-                ImGui.TextColored(Grey, "Driving a summoning bell to pull the quest materials your retainers hold.");
+                ImGui.TextColored(Grey, "正在前往召唤铃取出雇员持有的任务材料。");
                 break;
             case CompletionKind.BravesQuestAccepted:
             {
@@ -793,7 +793,7 @@ public sealed class MainWindow : Window
                         have++;
                 }
                 if (want > 1)
-                    Bar(have, want, "quests accepted");
+                    Bar(have, want, "已接受任务");
                 else
                     Done(Steps.BravesAcceptExecutor.IsInHand(
                         want == 1 ? obj.Steps[0].BravesQuest : obj.BravesQuest));
@@ -801,7 +801,7 @@ public sealed class MainWindow : Window
             }
             case CompletionKind.NovusUpgraded:
                 ImGui.TextColored(Grey,
-                    "Animus enhancement at Jalzahn (Hyrstmill): the filled Sphere Scroll + the unequipped Animus weapon.");
+                    "在 加尔赞（林场水车）进行魂灵强化：充满的天球书卷 + 已卸下的魂灵武器。");
                 Done(GameState.EquippedRelicStage() >= RelicStage.Novus);
                 break;
             case CompletionKind.NexusUpgraded:
@@ -809,14 +809,14 @@ public sealed class MainWindow : Window
                 break;
             case CompletionKind.MahatmaGauge:
                 if (GameState.IsZetaFarmComplete())
-                    ImGui.TextColored(Grey, "All 12 Mahatma charged; finish at Jalzahn yourself (relic unequipped).");
+                    ImGui.TextColored(Grey, "12 个圣魂已全部充能；请自行在 加尔赞 处完成（需卸下古武）。");
                 else if (GameState.TryGetMahatma(out var doneMahatma, out _, out _))
-                    ImGui.TextColored(Grey, $"Charging Mahatma ({doneMahatma}/{GameState.MahatmaCount}); attaches at Remon, farms via AutoDuty.");
+                    ImGui.TextColored(Grey, $"正在为圣魂充能（{doneMahatma}/{GameState.MahatmaCount}）；在 雷蒙 处附加，通过 AutoDuty 刷取。");
                 else
-                    ImGui.TextColored(Grey, "Equip your Zodiac Braves weapon to charge Mahatma.");
+                    ImGui.TextColored(Grey, "装备你的黄道武器以为圣魂充能。");
                 break;
             case CompletionKind.AllStepsDone:
-                ImGui.TextDisabled("Runs step by step (no single progress gauge).");
+                ImGui.TextDisabled("逐步执行（没有单一的进度条）。");
                 break;
             default:
                 break;
@@ -831,5 +831,5 @@ public sealed class MainWindow : Window
     }
 
     private static void Done(bool done)
-        => ImGui.ProgressBar(done ? 1f : 0f, new Vector2(-1, 0), done ? "complete" : "in progress");
+        => ImGui.ProgressBar(done ? 1f : 0f, new Vector2(-1, 0), done ? "完成" : "进行中");
 }

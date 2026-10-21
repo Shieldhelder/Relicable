@@ -43,7 +43,7 @@ public sealed class BravesWindow : Window
 
     public BravesWindow(Configuration config, BravesPlanner planner, ArtisanIpc artisan,
         RetainerFetchRunner fetch, Action saveConfig)
-        : base("Relicable Braves")
+        : base("Relicable 黄道")
     {
         Size = new Vector2(820, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -59,13 +59,11 @@ public sealed class BravesWindow : Window
         _planner.EnsurePrices();
         var plan = MaybeRecompute();
 
-        ImGui.TextDisabled("Zodiac Braves (il125) shopping list");
+        ImGui.TextDisabled("黄道（il125）购物清单");
         ImGui.TextWrapped(
-            "The Braves stage is a quest and materials grind rather than combat content, so it is " +
-            "priced instead of automated: every required material is listed with its market price " +
-            "and a total to buy everything in one go. Grand Company seals, Poetics, and dungeon " +
-            "drops cannot be bought with gil and are listed separately. The eight crafted items " +
-            "can be bought HQ on the board, or crafted via Artisan below.");
+            "黄道阶段是任务与材料刷取，而非战斗内容，因此这里不做自动化，而是标价：" +
+            "列出每种所需材料的市场价格，并给出一次性购齐的总价。大国防联军徽章、诗学与副本" +
+            "掉落无法用金币购买，单独列出。八件制作物品可在交易板购买 HQ，或在下方通过 Artisan 制作。");
 
         ImGui.Separator();
         DrawControls();
@@ -77,11 +75,11 @@ public sealed class BravesWindow : Window
         DrawTotals(plan);
         ImGui.Separator();
         DrawCraftables(plan);
-        DrawGroup(plan, BravesSource.VendorGil, "Gil vendor items (100,000 gil each)", "the gil-vendor items");
-        DrawGroup(plan, BravesSource.VendorSeals, "Grand Company seals (Bombard Core)", "the seal items");
-        DrawGroup(plan, BravesSource.VendorPoetics, "Poetics (Sacred Spring Water)", "the Poetics items");
-        DrawGroup(plan, BravesSource.DesynthSource, "Desynthesis sources (only if crafting; 3,000 gil each)", "the desynthesis sources");
-        DrawGroup(plan, BravesSource.DungeonDrop, "Dungeon drops (must be farmed)", string.Empty);
+        DrawGroup(plan, BravesSource.VendorGil, "金币商人物品（每件 100,000 金币）", "金币商人物品");
+        DrawGroup(plan, BravesSource.VendorSeals, "大国防联军徽章（大炎兽核心）", "徽章物品");
+        DrawGroup(plan, BravesSource.VendorPoetics, "诗学（灵峰泉水）", "诗学物品");
+        DrawGroup(plan, BravesSource.DesynthSource, "分解来源（仅自行制作时；每件 3,000 金币）", "分解来源");
+        DrawGroup(plan, BravesSource.DungeonDrop, "副本掉落（需刷取）", string.Empty);
     }
 
     // "Fetch from retainers" for the whole shopping list, plus the shared auto-pull mode and the
@@ -89,40 +87,40 @@ public sealed class BravesWindow : Window
     // one retainer trip for everything, or a targeted pull for one item.
     private void DrawRetainerActions(BravesPlan plan)
     {
-        ImGui.TextDisabled("Retainers");
+        ImGui.TextDisabled("雇员");
 
         var fetchAll = plan.Lines.Where(l => l.ItemId != 0 && l.Need > 0).ToList();
         if (fetchAll.Count == 0)
             ImGui.BeginDisabled();
-        if (ImGui.Button("Fetch all from retainers"))
-            StartFetch(fetchAll, "the Braves materials");
+        if (ImGui.Button("从雇员取回全部"))
+            StartFetch(fetchAll, "黄道材料");
         if (fetchAll.Count == 0)
             ImGui.EndDisabled();
         Ui.Tooltip(fetchAll.Count == 0
-            ? "Nothing outstanding: every market/vendor material on this list is already in your bags."
-            : "Open a summoning bell, then click: Relicable visits each retainer in turn and retrieves every " +
-              "still-needed material it holds.\n\n" +
-              $"{fetchAll.Count} material(s) outstanding; the last retainer scan saw {plan.FetchableLines} of them " +
-              "on a retainer. The dungeon drops are key items and can never be on a retainer.",
+            ? "没有待补物品：清单上所有市场/商人物品都已在你的背包里。"
+            : "打开召唤铃后点击：Relicable 会依次访问每个雇员，取回其持有的所有仍需要的" +
+              "材料。\n\n" +
+              $"仍有 {fetchAll.Count} 种材料待补；上次雇员扫描发现其中 {plan.FetchableLines} 种" +
+              "在雇员处。副本掉落属于关键物品，不可能放在雇员身上。",
             whenDisabled: true);
 
         ImGui.SameLine();
-        if (ImGui.Button("Stop##fetch"))
+        if (ImGui.Button("停止##fetch"))
             _fetch.Stop();
-        Ui.Tooltip("Stop the retainer fetch. It leaves the retainer UI where it is; close it yourself.");
+        Ui.Tooltip("停止雇员取回。它会让雇员界面保持原样；请自行关闭。");
 
         ImGui.SameLine();
         var autoWithdraw = _config.AutoWithdrawFromRetainers;
-        if (ImGui.Checkbox("Pull items automatically", ref autoWithdraw))
+        if (ImGui.Checkbox("自动取出物品", ref autoWithdraw))
         {
             _config.AutoWithdrawFromRetainers = autoWithdraw;
             _saveConfig();
         }
-        Ui.Tooltip("On: the fetch drives the bell and retrieves the stacks itself.\n" +
-            "Off: nothing is moved -- open a retainer and the status line lists what to drag out.\n\n" +
-            "Shared with the Novus planner's fetch.");
+        Ui.Tooltip("开：取回流程自行驱动召唤铃并取出整叠物品。\n" +
+            "关：不移动任何物品——打开雇员后，状态行会列出需要拖出的物品。\n\n" +
+            "与新星规划器的取回共用。");
 
-        Ui.Wrapped(_fetch.Busy ? Yellow : Grey, "Status: " + _fetch.Status);
+        Ui.Wrapped(_fetch.Busy ? Yellow : Grey, "状态：" + _fetch.Status);
     }
 
     // Hand a set of rows to the shared retainer engine. Needs are the TOTAL quantity each material
@@ -153,31 +151,31 @@ public sealed class BravesWindow : Window
         if (line.ItemId == 0)
         {
             ImGui.TextDisabled("-");
-            Ui.Tooltip("A key item -- key items cannot be entrusted to a retainer.");
+            Ui.Tooltip("关键物品——关键物品无法交给雇员保管。");
             return;
         }
         if (line.Need <= 0)
         {
-            ImGui.TextColored(Green, "done");
+            ImGui.TextColored(Green, "已完成");
             return;
         }
-        if (ImGui.SmallButton($"Fetch##fetch{line.ItemId}"))
+        if (ImGui.SmallButton($"取回##fetch{line.ItemId}"))
             StartFetch(new[] { line }, $"{line.Need}x {DisplayName(line)}");
         Ui.Tooltip(line.OnRetainers > 0
-            ? $"Open a summoning bell, then click: retrieve {line.Need}x {DisplayName(line)} " +
-              $"(the last scan saw {line.OnRetainers} on your retainers).\n\n" +
-              "The game retrieves whole stacks, so you may get more than the quantity needed."
-            : "Open a summoning bell, then click: Relicable checks every retainer for this item.\n\n" +
-              "No retainer scan has seen it yet -- open each retainer once at a bell (or let AutoRetainer " +
-              "run) so the planner can show retainer stock without a trip.");
+            ? $"打开召唤铃后点击：取回 {line.Need}x {DisplayName(line)} " +
+              $"（上次扫描发现你的雇员处有 {line.OnRetainers} 个）。\n\n" +
+              "游戏按整叠取出，因此可能拿到超过所需数量。"
+            : "打开召唤铃后点击：Relicable 会检查每个雇员是否有该物品。\n\n" +
+              "尚无雇员扫描记录到它——在召唤铃处把每个雇员各打开一次（或让 AutoRetainer " +
+              "运行），规划器才能在不跑一趟的情况下显示雇员库存。");
     }
 
     private void DrawControls()
     {
-        ImGui.TextDisabled("Market");
+        ImGui.TextDisabled("市场");
 
         var scope = (int)_config.MarketScope;
-        if (ImGui.Combo("Market scope", ref scope, "World\0Data Center\0Region\0"))
+        if (ImGui.Combo("市场范围", ref scope, "世界\0数据中心\0区域\0"))
         {
             _config.MarketScope = (UniversalisScope)scope;
             _planner.EnsurePrices(force: true);
@@ -187,17 +185,17 @@ public sealed class BravesWindow : Window
         // Fetch + save when the edit finishes, not per keystroke (a forced fetch per
         // partial name hammered Universalis with 404s; a save per keystroke hit disk).
         var overrideName = _config.MarketNameOverride;
-        if (ImGui.InputText("Market override", ref overrideName, 64))
+        if (ImGui.InputText("市场名称覆盖", ref overrideName, 64))
             _config.MarketNameOverride = overrideName;
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             _planner.EnsurePrices(force: true);
             _saveConfig();
         }
-        Ui.Tooltip("Leave blank to use your home world, or enter a world, data centre, or region name. " +
-            "Shared with the Novus planner.");
+        Ui.Tooltip("留空则使用你的所在世界，也可填写世界、数据中心或区域名称。" +
+            "与新星规划器共用。");
 
-        if (ImGui.Button("Refresh prices"))
+        if (ImGui.Button("刷新价格"))
             _planner.EnsurePrices(force: true);
     }
 
@@ -210,37 +208,37 @@ public sealed class BravesWindow : Window
         switch (u.State)
         {
             case UniversalisClient.FetchState.Loaded:
-                ImGui.TextColored(Green, $"loaded for {Market(market)} ({u.LastUpdatedUtc.ToLocalTime():HH:mm})");
+                ImGui.TextColored(Green, $"已加载 {Market(market)}（{u.LastUpdatedUtc.ToLocalTime():HH:mm}）");
                 break;
             case UniversalisClient.FetchState.Loading:
-                ImGui.TextColored(Yellow, $"loading {Market(market)}...");
+                ImGui.TextColored(Yellow, $"正在加载 {Market(market)}...");
                 break;
             case UniversalisClient.FetchState.Error:
-                ImGui.TextColored(Red, "price lookup failed");
-                Ui.Tooltip($"Check your connection and press 'Refresh prices'.\n\nDetail: {u.LastError}");
+                ImGui.TextColored(Red, "价格查询失败");
+                Ui.Tooltip($"请检查网络连接并点击「刷新价格」。\n\n详情：{u.LastError}");
                 break;
             default:
-                ImGui.TextColored(Grey, string.IsNullOrEmpty(market) ? "waiting for login / market" : "idle");
+                ImGui.TextColored(Grey, string.IsNullOrEmpty(market) ? "等待登录 / 市场" : "空闲");
                 break;
         }
     }
 
     private void DrawTotals(BravesPlan plan)
     {
-        if (!ImGui.CollapsingHeader("Totals (per remaining quantity)##totals", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("合计（按剩余数量）##totals", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var headlineColor = plan.Unpriced == 0 ? Green : Yellow;
-        ImGui.TextColored(headlineColor, $"Buy what the market lists + gil vendors: {Gil(plan.GrandGilBuyable)}");
-        Ui.Tooltip("Market listings (HQ for the crafted items) plus the four gil-vendor items. " +
-            "Seals, Poetics, and dungeon drops are not gil-buyable and are shown below.");
+        ImGui.TextColored(headlineColor, $"购买市场在售物品 + 金币商人：{Gil(plan.GrandGilBuyable)}");
+        Ui.Tooltip("市场在售物品（制作物品为 HQ）加上四件金币商人物品。" +
+            "徽章、诗学与副本掉落无法用金币购买，列在下方。");
 
-        ImGui.BulletText($"Market board (listed items): {Gil(plan.MarketGilListed)}");
-        ImGui.BulletText($"Gil vendors (4 zone items): {Gil(plan.VendorGil)}");
-        ImGui.BulletText($"Grand Company seals: {N(plan.Seals)}  (4x Bombard Core; or buy on the board)");
-        ImGui.BulletText($"Allagan Tomestones of Poetics: {N(plan.Poetics)}  (4x Sacred Spring Water)");
-        ImGui.BulletText($"Dungeon drops to farm: {plan.DungeonDropsToFarm}");
-        ImGui.BulletText($"Crafted items (buy HQ or craft): {plan.Craftables}   (if crafting, desynth sources add {Gil(plan.DesynthSourceGil)})");
+        ImGui.BulletText($"市场交易板（在售物品）：{Gil(plan.MarketGilListed)}");
+        ImGui.BulletText($"金币商人（4 件区域物品）：{Gil(plan.VendorGil)}");
+        ImGui.BulletText($"大国防联军徽章：{N(plan.Seals)}  （4x Bombard Core；或在交易板购买）");
+        ImGui.BulletText($"亚拉戈诗学神典石：{N(plan.Poetics)}  （4x Sacred Spring Water）");
+        ImGui.BulletText($"需刷取的副本掉落：{plan.DungeonDropsToFarm}");
+        ImGui.BulletText($"制作物品（购买 HQ 或自行制作）：{plan.Craftables}   （若自行制作，分解来源另需 {Gil(plan.DesynthSourceGil)}）");
 
         // The totals count only what is in your BAGS as held, because that is what the quests
         // consume -- so anything sitting on a retainer is still being counted as "buy this".
@@ -248,34 +246,34 @@ public sealed class BravesWindow : Window
         // to fetch anyway.
         if (plan.FetchableLines > 0)
             ImGui.TextColored(Yellow,
-                $"{plan.FetchableLines} still-needed material(s) are on your retainers -- fetch them instead of buying.");
+                $"{plan.FetchableLines} 种仍需要的材料在你的雇员处——请取回，不必购买。");
 
         if (plan.Unpriced > 0)
-            ImGui.TextColored(Yellow, $"{plan.Unpriced} tradable item(s) have no current listing, so the market total understates.");
+            ImGui.TextColored(Yellow, $"{plan.Unpriced} 种可交易物品当前没有上架记录，因此市场总价偏低。");
         if (!plan.PricesReady)
-            ImGui.TextColored(Grey, "Prices still loading; totals will fill in.");
+            ImGui.TextColored(Grey, "价格仍在加载；合计将稍后补全。");
     }
 
     private void DrawCraftables(BravesPlan plan)
     {
-        if (!ImGui.CollapsingHeader("Crafted items (HQ, level 50 3-star)##craft", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("制作物品（HQ，50 级 3 星）##craft", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        if (ImGui.Button("Copy craft list"))
+        if (ImGui.Button("复制制作清单"))
         {
             var sb = new StringBuilder();
             foreach (var l in plan.Lines.Where(l => l.Material.Source == BravesSource.Craft))
                 sb.AppendLine($"{l.Material.ItemName} (HQ) - {l.Material.CraftJob}");
             ImGui.SetClipboardText(sb.ToString());
         }
-        Ui.Tooltip("Copy the crafted items and their crafters to the clipboard.");
+        Ui.Tooltip("将制作物品及其制作职业复制到剪贴板。");
         ImGui.SameLine();
         ImGui.TextColored(_artisan.Available ? Green : Grey,
-            _artisan.Available ? (_artisan.IsBusy() ? "Artisan: busy" : "Artisan: ready") : "Artisan: not installed");
+            _artisan.Available ? (_artisan.IsBusy() ? "Artisan：忙碌" : "Artisan：就绪") : "Artisan：未安装");
 
         var craftLines = plan.Lines.Where(l => l.Material.Source == BravesSource.Craft).ToList();
         ImGui.SameLine();
-        DrawGroupFetchButton(craftLines, "the crafted items", "craft");
+        DrawGroupFetchButton(craftLines, "制作物品", "craft");
 
         var craftSize = new Vector2(0f, (craftLines.Count + 2.5f) * ImGui.GetTextLineHeightWithSpacing());
         if (!ImGui.BeginTable("braves_craft", 9,
@@ -283,15 +281,15 @@ public sealed class BravesWindow : Window
                 ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollX, craftSize))
             return;
 
-        ImGui.TableSetupColumn("Item");
-        ImGui.TableSetupColumn("Need", ImGuiTableColumnFlags.WidthFixed, 44);
-        ImGui.TableSetupColumn("Have", ImGuiTableColumnFlags.WidthFixed, 44);
-        ImGui.TableSetupColumn("Retainer", ImGuiTableColumnFlags.WidthFixed, 62);
-        ImGui.TableSetupColumn("HQ unit", ImGuiTableColumnFlags.WidthFixed, 90);
-        ImGui.TableSetupColumn("HQ line", ImGuiTableColumnFlags.WidthFixed, 90);
-        ImGui.TableSetupColumn("Crafter", ImGuiTableColumnFlags.WidthFixed, 96);
-        ImGui.TableSetupColumn("Craft", ImGuiTableColumnFlags.WidthFixed, 70);
-        ImGui.TableSetupColumn("Fetch", ImGuiTableColumnFlags.WidthFixed, 62);
+        ImGui.TableSetupColumn("物品");
+        ImGui.TableSetupColumn("需要", ImGuiTableColumnFlags.WidthFixed, 44);
+        ImGui.TableSetupColumn("持有", ImGuiTableColumnFlags.WidthFixed, 44);
+        ImGui.TableSetupColumn("雇员", ImGuiTableColumnFlags.WidthFixed, 62);
+        ImGui.TableSetupColumn("HQ 单价", ImGuiTableColumnFlags.WidthFixed, 90);
+        ImGui.TableSetupColumn("HQ 小计", ImGuiTableColumnFlags.WidthFixed, 90);
+        ImGui.TableSetupColumn("制作职业", ImGuiTableColumnFlags.WidthFixed, 96);
+        ImGui.TableSetupColumn("制作", ImGuiTableColumnFlags.WidthFixed, 70);
+        ImGui.TableSetupColumn("取回", ImGuiTableColumnFlags.WidthFixed, 62);
         ImGui.TableHeadersRow();
 
         foreach (var line in craftLines)
@@ -300,7 +298,7 @@ public sealed class BravesWindow : Window
 
             ImGui.TableNextColumn();
             DrawItemName(line, string.Empty,
-                $"For '{line.Material.Quest}'. Craft (desynth {line.Material.DesynthFrom} for the ingredient) or buy HQ on the board. Click to copy the name.");
+                $"用于「{line.Material.Quest}」。制作（分解 {line.Material.DesynthFrom} 获取材料）或在交易板购买 HQ。点击复制名称。");
 
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(line.Need.ToString());
@@ -318,7 +316,7 @@ public sealed class BravesWindow : Window
             if (line.LineMarket is { } lc)
                 ImGui.TextUnformatted(Gil(lc));
             else
-                ImGui.TextColored(Red, "no HQ listing");
+                ImGui.TextColored(Red, "无 HQ 上架");
 
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(line.Material.CraftJob);
@@ -340,14 +338,14 @@ public sealed class BravesWindow : Window
         var outstanding = lines.Where(l => l.ItemId != 0 && l.Need > 0).ToList();
         if (outstanding.Count == 0)
             ImGui.BeginDisabled();
-        if (ImGui.SmallButton($"Fetch group##fetchgrp{id}"))
+        if (ImGui.SmallButton($"取回整组##fetchgrp{id}"))
             StartFetch(outstanding, what);
         if (outstanding.Count == 0)
             ImGui.EndDisabled();
         Ui.Tooltip(outstanding.Count == 0
-            ? "Nothing outstanding in this group."
-            : $"Open a summoning bell, then click: retrieve this group's {outstanding.Count} outstanding " +
-              "material(s) from whichever retainers hold them.",
+            ? "本组没有待补物品。"
+            : $"打开召唤铃后点击：从持有它们的雇员处取回本组 {outstanding.Count} 种" +
+              "待补材料。",
             whenDisabled: true);
     }
 
@@ -362,16 +360,16 @@ public sealed class BravesWindow : Window
         }
         ImGui.TextColored(line.OnRetainers > 0 ? Green : Grey, line.OnRetainers.ToString());
         Ui.Tooltip(line.OnRetainers > 0
-            ? $"{line.OnRetainers} on your retainers at the last scan. Use Fetch to pull them into your bags."
-            : "No retainer scan has seen this item. Open each retainer at a summoning bell once (or let " +
-              "AutoRetainer run) to record what they hold.");
+            ? $"上次扫描时你的雇员处有 {line.OnRetainers} 个。点击「取回」放入背包。"
+            : "尚无雇员扫描记录到该物品。在召唤铃处把每个雇员各打开一次（或让 " +
+              "AutoRetainer 运行）以记录其持有内容。");
     }
 
     private void DrawCraftButton(BravesLine line)
     {
         if (line.Need <= 0)
         {
-            ImGui.TextColored(Green, "done");
+            ImGui.TextColored(Green, "已完成");
             return;
         }
         if (!_artisan.Available)
@@ -382,13 +380,13 @@ public sealed class BravesWindow : Window
         var recipe = BravesData.RecipeId(line.ItemId);
         if (recipe == 0)
         {
-            ImGui.TextColored(Grey, "no recipe");
+            ImGui.TextColored(Grey, "无配方");
             return;
         }
-        if (ImGui.Button($"Craft##{line.ItemId}"))
+        if (ImGui.Button($"制作##{line.ItemId}"))
             _artisan.CraftItem(recipe, Math.Max(1, line.Need));
-        Ui.Tooltip($"Queue Artisan to craft {line.Need}x {line.Material.ItemName} ({line.Material.CraftJob}). " +
-            "Requires the materials and a levelled crafter.");
+        Ui.Tooltip($"让 Artisan 排队制作 {line.Need}x {line.Material.ItemName}（{line.Material.CraftJob}）。" +
+            "需要相应材料与已练级的制作职业。");
     }
 
     // fetchWhat names this group in the fetch status line; empty means the group can never be on
@@ -418,19 +416,19 @@ public sealed class BravesWindow : Window
                 ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollX, size))
             return;
 
-        ImGui.TableSetupColumn("Item");
-        ImGui.TableSetupColumn("Need", ImGuiTableColumnFlags.WidthFixed, 44);
-        ImGui.TableSetupColumn("Have", ImGuiTableColumnFlags.WidthFixed, 44);
+        ImGui.TableSetupColumn("物品");
+        ImGui.TableSetupColumn("需要", ImGuiTableColumnFlags.WidthFixed, 44);
+        ImGui.TableSetupColumn("持有", ImGuiTableColumnFlags.WidthFixed, 44);
         if (fetchable)
-            ImGui.TableSetupColumn("Retainer", ImGuiTableColumnFlags.WidthFixed, 62);
+            ImGui.TableSetupColumn("雇员", ImGuiTableColumnFlags.WidthFixed, 62);
         if (tradable)
         {
-            ImGui.TableSetupColumn("Market", ImGuiTableColumnFlags.WidthFixed, 90);
-            ImGui.TableSetupColumn("Native cost", ImGuiTableColumnFlags.WidthFixed, 120);
+            ImGui.TableSetupColumn("市场", ImGuiTableColumnFlags.WidthFixed, 90);
+            ImGui.TableSetupColumn("兑换成本", ImGuiTableColumnFlags.WidthFixed, 120);
         }
-        ImGui.TableSetupColumn("Where");
+        ImGui.TableSetupColumn("位置");
         if (fetchable)
-            ImGui.TableSetupColumn("Fetch", ImGuiTableColumnFlags.WidthFixed, 62);
+            ImGui.TableSetupColumn("取回", ImGuiTableColumnFlags.WidthFixed, 62);
         ImGui.TableHeadersRow();
 
         foreach (var line in lines)
@@ -439,7 +437,7 @@ public sealed class BravesWindow : Window
 
             ImGui.TableNextColumn();
             DrawItemName(line, line.Material.Quantity > 1 ? $" x{line.Material.Quantity}" : string.Empty,
-                "Click to copy the item name to the clipboard.");
+                "点击将物品名复制到剪贴板。");
 
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(line.Need.ToString());
@@ -487,7 +485,7 @@ public sealed class BravesWindow : Window
             {
                 if (ImGui.Selectable($"{m.Where}##df{m.ItemName}"))
                     GameActions.OpenDutyFinder(cfc);
-                Ui.Tooltip("Open the Duty Finder for this dungeon (does not queue).");
+                Ui.Tooltip("打开该副本的副本查找器（不会排队）。");
                 return;
             }
         }
@@ -495,8 +493,8 @@ public sealed class BravesWindow : Window
         {
             if (ImGui.Selectable($"{m.Where}##loc{m.ItemName}"))
                 LocationNavigator.Go(m.Territory, m.MapX, m.MapY);
-            Ui.Tooltip("Flag this vendor on the map, teleport to the zone, and fly to the flag. " +
-                "Requires vnavmesh, with flight unlocked in the zone.");
+            Ui.Tooltip("在地图上标记该商人，传送至该区域，然后飞向标记。" +
+                "需要 vnavmesh，且该区域已解锁飞行。");
             return;
         }
         ImGui.TextUnformatted(m.Where);
@@ -525,13 +523,13 @@ public sealed class BravesWindow : Window
     {
         BravesSource.VendorGil => Gil(m.FixedCost),
         BravesSource.DesynthSource => Gil(m.FixedCost),
-        BravesSource.VendorSeals => $"{N(m.FixedCost)} seals each",
-        BravesSource.VendorPoetics => $"{N(m.FixedCost)} Poetics each",
-        BravesSource.DungeonDrop => "dungeon drop",
+        BravesSource.VendorSeals => $"{N(m.FixedCost)} 徽章/个",
+        BravesSource.VendorPoetics => $"{N(m.FixedCost)} 诗学/个",
+        BravesSource.DungeonDrop => "副本掉落",
         _ => "-",
     };
 
-    private static string Market(string m) => string.IsNullOrEmpty(m) ? "(unknown market)" : m;
+    private static string Market(string m) => string.IsNullOrEmpty(m) ? "（未知市场）" : m;
 
     private BravesPlan MaybeRecompute()
     {
@@ -553,5 +551,5 @@ public sealed class BravesWindow : Window
     private static string N(long value)
         => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Gil(long value) => N(value) + " gil";
+    private static string Gil(long value) => N(value) + " 金币";
 }

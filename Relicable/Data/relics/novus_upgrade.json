@@ -11,7 +11,7 @@
   "stage": "Novus",
   "book": 0,
   "id": "novus-upgrade",
-  "displayName": "Relic Weapon Animus Enhancement (Jalzahn) -- click to fly there",
+  "displayName": "新星强化（加尔赞）—— 点击飞往该处",
   "steps": [
     { "type": "NovusUpgrade" }
   ],

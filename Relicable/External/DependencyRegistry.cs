@@ -145,7 +145,7 @@ public sealed class DependencyRegistry
             // Optional: enumerates retainers and can be suppressed while Relicable
             // drives the bell. Required only for the Novus auto-withdraw convenience;
             // the relic line does not need it, so it is not a start blocker.
-            Build("AutoRetainer (optional)", required: false, gateLive: _autoRetainer.Available,
+            Build("AutoRetainer（可选）", required: false, gateLive: _autoRetainer.Available,
                 "https://github.com/PunishXIV/AutoRetainer", PunishRepo,
                 "AutoRetainer"),
         };

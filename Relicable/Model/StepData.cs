@@ -95,7 +95,7 @@ public sealed class StepData
 
     // InteractNpc: take the relic weapon OFF before talking, because the game's hand-over UI lists
     // inventory and armoury items but NOT what is currently in your hands -- so a quest step that
-    // asks for the equipped relic ("Give the unfinished <weapon> to Gerolt") can never be satisfied
+    // asks for the equipped relic ("Give the unfinished <weapon> to 盖罗尔特") can never be satisfied
     // while it is equipped.
     //
     // The executor restores it on the way out if the conversation did NOT consume it (an aborted or

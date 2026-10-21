@@ -156,7 +156,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     // by a restart of this step, or by other flag-driven steps -- and cannot re-deadlock
                     // the loop. The restock's decipher drops a new, valid flag anyway.
                     MapFlag.Clear();
-                    DebugLog.Info("TreasureMap: out of maps; heading to Auriana (Revenant's Toll) to restock");
+                    DebugLog.Info("TreasureMap: out of maps; heading to 奥里亚娜 (丧灵钟) to restock");
                     _npc.Reset();
                     EnterPhase(Phase.Resupply);
                     break;
@@ -409,7 +409,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                 }
                 if (NovusData.AurianaDataId == 0)
                 {
-                    DebugLog.Warn("TreasureMap: cannot restock - Auriana NPC id not resolved");
+                    DebugLog.Warn("TreasureMap: cannot restock - 奥里亚娜 NPC id not resolved");
                     return ExecutorStatus.Failed;
                 }
                 // Get to Revenant's Toll first; both the purchase and the slot-freeing
@@ -420,7 +420,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                         break;
                     if (Throttle())
                     {
-                        DebugLog.Info("TreasureMap: teleporting to Revenant's Toll to restock");
+                        DebugLog.Info("TreasureMap: teleporting to 丧灵钟 to restock");
                         Teleporter.Teleport(RevenantsTollAetheryte);
                     }
                     break;
@@ -439,8 +439,9 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     {
                         if (DialogThrottle())
                         {
-                            DialogueMenu.SelectByText("SelectString", "Mysterious Map");
-                            DebugLog.Info("TreasureMap: selecting Mysterious Map Exchange (SelectString)");
+                            if (!DialogueMenu.SelectByText("SelectString", "神秘地图"))
+                                DialogueMenu.SelectByText("SelectString", "Mysterious Map");
+                            DebugLog.Info("TreasureMap: selecting 神秘地图 exchange (SelectString)");
                         }
                         break;
                     }
@@ -448,8 +449,9 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     {
                         if (DialogThrottle())
                         {
-                            DialogueMenu.SelectByText("SelectIconString", "Mysterious Map");
-                            DebugLog.Info("TreasureMap: selecting Mysterious Map Exchange (SelectIconString)");
+                            if (!DialogueMenu.SelectByText("SelectIconString", "神秘地图"))
+                                DialogueMenu.SelectByText("SelectIconString", "Mysterious Map");
+                            DebugLog.Info("TreasureMap: selecting 神秘地图 exchange (SelectIconString)");
                         }
                         break;
                     }
@@ -468,7 +470,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     if (DialogueMenu.AnyOpen())
                     {
                         if (DiagThrottle())
-                            DialogueMenu.LogOpenMenus("Auriana");
+                            DialogueMenu.LogOpenMenus("奥里亚娜");
                         break;
                     }
                     // Nothing open: walk to Auriana and interact to open her menu. She stands behind a
@@ -476,7 +478,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     // over it) instead of homing on her exact position, which paths behind the shop.
                     if (_npc.Tick(NovusData.AurianaDataId, NovusData.AurianaApproachPosition, ctx, approachFromPlayerSide: true) == InteractionPhase.Failed)
                     {
-                        DebugLog.Warn("TreasureMap: could not reach Auriana to restock");
+                        DebugLog.Warn("TreasureMap: could not reach 奥里亚娜 to restock");
                         return ExecutorStatus.Failed;
                     }
                     break;

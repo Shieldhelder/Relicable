@@ -18,31 +18,31 @@ public static class GeneratedLeveTables
 
     // BattleLeveHunt item-lure leves. Derived from BattleLeve.LeveData: source = ItemsInvolvedQty>0
     // entry (the enemy killed for the item), ItemId = its ItemsInvolved, emerge = ToDoNumberInvolved>0
-    // + BNpcName entry (the slay target), prime = the shared "prime location" EObj marker.
+    // + BNpcName entry (the slay target), prime = the shared "设置地点" EObj marker.
     public static readonly IReadOnlyDictionary<string, ItemLure> ItemLures =
         new Dictionary<string, ItemLure>(System.StringComparer.OrdinalIgnoreCase)
         {
-            ["Big, Bad Idea"] = new ItemLure(2000880u, "prime location", "Foul River hapalit", "ragged hippogryph"),
-            ["Don't Forget to Cry"] = new ItemLure(2000872u, "prime location", "balor", "balor's bell"),
-            ["Got a Gut Feeling about This"] = new ItemLure(2000880u, "prime location", "stegotaur", "downcast hippocerf"),
+            ["迎击任务：验证哈帕利特奴隶末裔说的真伪"] = new ItemLure(2000880u, "设置地点", "秽流哈帕利特", "凌乱骏鹰"),
+            ["迎击任务：恶神之眼巴罗尔"] = new ItemLure(2000872u, "设置地点", "恶神之眼巴罗尔", "巴罗尔之铃"),
+            ["迎击任务：徘徊的利剑牛头魔"] = new ItemLure(2000880u, "设置地点", "利剑牛头魔", "低沉骏雕"),
         };
 
     // CompanyLeveSummon named targets. Value = highest-EnemyLevel CompanyLeveStruct BNpcName.
     public static readonly IReadOnlyDictionary<string, string> NamedTargets =
         new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
         {
-            ["If You Put It That Way"] = "frost aevis",
-            ["Someone's Got a Big Mouth"] = "Mimas",
-            ["Who Writes History"] = "Okeanos the Red",
+            ["歼敌指令：冰霜龙鸟"] = "冰霜龙鸟",
+            ["歼敌指令：怒号的米玛斯"] = "怒号的米玛斯",
+            ["歼敌指令：红发的俄刻阿诺斯"] = "红发的俄刻阿诺斯",
         };
 
     // BattleLeveRound "make the rounds" leves. Value is the marker object name (a constant).
     public static readonly IReadOnlyDictionary<string, string> Destinations =
         new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
         {
-            ["Circling the Ceruleum"] = "Destination",
-            ["Put Your Stomp on It"] = "Destination",
-            ["The Area's a Bit Sketchy"] = "Destination",
+            ["巡逻任务：确保补给通道的安全"] = "目的地",
+            ["巡逻任务：抢夺宝石饰品的基迦巨人族"] = "目的地",
+            ["巡逻任务：巡逻白云崖的街道"] = "目的地",
         };
 
     // Every Animus (Trials of the Braves) book leve, its game rule, and the LeveRunner handler
@@ -51,26 +51,26 @@ public static class GeneratedLeveTables
     {
         new(643u, "Subduing the Subprime", "BattleLeveSweep", "RunFight"),
         new(644u, "Necrologos: Pale Oblation", "BattleLeveOrb", "RunFight+Parchment"),
-        new(645u, "Don't Forget to Cry", "BattleLeveHunt", "RunItemLure"),
-        new(646u, "Circling the Ceruleum", "BattleLeveRound", "RunDestination"),
-        new(647u, "Someone's in the Doghouse", "BattleLeveGuide", "RunEscort"),
+        new(645u, "迎击任务：恶神之眼巴罗尔", "BattleLeveHunt", "RunItemLure"),
+        new(646u, "巡逻任务：确保补给通道的安全", "BattleLeveRound", "RunDestination"),
+        new(647u, "引导任务：失踪的警犬", "BattleLeveGuide", "RunEscort"),
         new(649u, "Necrologos: Whispers of the Gem", "BattleLeveOrb", "RunFight+Parchment"),
-        new(650u, "Got a Gut Feeling about This", "BattleLeveHunt", "RunItemLure"),
-        new(652u, "The Area's a Bit Sketchy", "BattleLeveRound", "RunDestination"),
+        new(650u, "迎击任务：徘徊的利剑牛头魔", "BattleLeveHunt", "RunItemLure"),
+        new(652u, "巡逻任务：巡逻白云崖的街道", "BattleLeveRound", "RunDestination"),
         new(657u, "Necrologos: The Liminal Ones", "BattleLeveOrb", "RunFight+Parchment"),
-        new(658u, "Big, Bad Idea", "BattleLeveHunt", "RunItemLure"),
-        new(659u, "Put Your Stomp on It", "BattleLeveRound", "RunDestination"),
-        new(848u, "Someone's Got a Big Mouth", "CompanyLeveSummon", "RunFight+NamedTarget"),
-        new(849u, "An Imp Mobile", "CompanyLevePenetration", "RunFight (DEFERRED)"),
-        new(853u, "Yellow Is the New Black", "CompanyLeveInterception", "RunFight"),
-        new(855u, "The Bloodhounds of Coerthas", "CompanyLeveProtection", "RunFight+Anchor"),
+        new(658u, "迎击任务：验证哈帕利特奴隶末裔说的真伪", "BattleLeveHunt", "RunItemLure"),
+        new(659u, "巡逻任务：抢夺宝石饰品的基迦巨人族", "BattleLeveRound", "RunDestination"),
+        new(848u, "歼敌指令：怒号的米玛斯", "CompanyLeveSummon", "RunFight+NamedTarget"),
+        new(849u, "索敌指令：潜伏在库尔札斯的通缉犯", "CompanyLevePenetration", "RunFight (DEFERRED)"),
+        new(853u, "迎击指令：威胁前哨的魔物", "CompanyLeveInterception", "RunFight"),
+        new(855u, "防卫指令：追击者的遗物", "CompanyLeveProtection", "RunFight+Anchor"),
         new(859u, "No Big Whoop", "CompanyLevePenetration", "RunFight (DEFERRED)"),
-        new(860u, "If You Put It That Way", "CompanyLeveSummon", "RunFight+NamedTarget"),
+        new(860u, "歼敌指令：冰霜龙鸟", "CompanyLeveSummon", "RunFight+NamedTarget"),
         new(863u, "One Big Problem Solved", "CompanyLeveInterception", "RunFight"),
-        new(865u, "Go Home to Mama", "CompanyLeveProtection", "RunFight+Anchor"),
-        new(868u, "The Awry Salvages", "CompanyLeveProtection", "RunFight+Anchor"),
+        new(865u, "防卫指令：魔导机器的残骸", "CompanyLeveProtection", "RunFight+Anchor"),
+        new(868u, "防卫指令：阿格里俄斯号的研究任务", "CompanyLeveProtection", "RunFight+Anchor"),
         new(870u, "Get off Our Lake", "CompanyLeveInterception", "RunFight"),
-        new(873u, "Who Writes History", "CompanyLeveSummon", "RunFight+NamedTarget"),
-        new(875u, "The Museum Is Closed", "CompanyLeveProtection", "RunFight+Anchor"),
+        new(873u, "歼敌指令：红发的俄刻阿诺斯", "CompanyLeveSummon", "RunFight+NamedTarget"),
+        new(875u, "防卫指令：古代亚拉戈的遗物", "CompanyLeveProtection", "RunFight+Anchor"),
     };
 }

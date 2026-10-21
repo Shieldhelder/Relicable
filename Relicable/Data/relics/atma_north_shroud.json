@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-north-shroud",
-  "displayName": "Atma of the Archer (FATEs in North Shroud)",
+  "displayName": "人马之魂晶（黑衣森林北部林区的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 7 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

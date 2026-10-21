@@ -145,3 +145,21 @@ These are usually one-line fixes.
 **`error MSB4025: An XML comment cannot contain '--'`**
 Something added a double hyphen inside an XML comment in a `.csproj`. Use an en dash or reword.
 
+---
+
+---
+
+---
+
+## 国服构建（追加）
+
+本分支使用国服 dev hook（`%APPDATA%\XIVLauncherCN\addon\Hooks\dev`）。
+
+```powershell
+git clone https://github.com/Shieldhelder/Relicable
+cd Relicable
+git clone https://github.com/NightmareXIV/ECommons
+.\build.ps1
+```
+
+`build.ps1` 会从 `%APPDATA%` 推导国服 dev hook 路径，并把 `DalamudLibPath` 同时传给 ECommons。

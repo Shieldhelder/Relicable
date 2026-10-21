@@ -13,7 +13,7 @@
   "stage": "Zeta",
   "book": 0,
   "id": "zeta-mahatma-farm",
-  "displayName": "Charge 12 Mahatma (attach at Remon, farm unsynced via AutoDuty)",
+  "displayName": "为 12 个圣魂充能（在雷蒙处装配，经 AutoDuty 解限刷取）",
   "steps": [
     { "type": "AttachMahatma" },
     { "type": "EnterDuty" }

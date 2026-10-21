@@ -55,7 +55,7 @@ public sealed class ArtisanCraftingList
         error = string.Empty;
         if (recipeId == 0)
         {
-            error = "that item has no crafting recipe.";
+            error = "该物品没有制作配方。";
             return false;
         }
         if (amount <= 0)
@@ -69,14 +69,14 @@ public sealed class ArtisanCraftingList
             // Lumina.Excel from Dalamud, so the struct type identity matches.
             if (Plugin.DataManager.GetExcelSheet<Recipe>().GetRowOrDefault(recipeId) is not { } recipe)
             {
-                error = $"recipe {recipeId} is not in the Recipe sheet.";
+                error = $"配方 {recipeId} 不在 Recipe 表中。";
                 return false;
             }
 
             var list = Activator.CreateInstance(_listType!);
             if (list == null)
             {
-                error = "Artisan's crafting-list type could not be constructed.";
+                error = "无法构造 Artisan 的制作清单类型。";
                 return false;
             }
             _listName!.SetValue(list, listName);
@@ -87,7 +87,7 @@ public sealed class ArtisanCraftingList
 
             if (_listRecipes!.GetValue(list) is not IList rows)
             {
-                error = "Artisan's crafting-list rows could not be read.";
+                error = "无法读取 Artisan 制作清单的行。";
                 return false;
             }
 
@@ -105,7 +105,7 @@ public sealed class ArtisanCraftingList
                 var row = Activator.CreateInstance(_listItemType!);
                 if (row == null)
                 {
-                    error = "Artisan's crafting-list row type could not be constructed.";
+                    error = "无法构造 Artisan 制作清单的行类型。";
                     return false;
                 }
                 _itemId!.SetValue(row, recipeId);
@@ -116,7 +116,7 @@ public sealed class ArtisanCraftingList
             var saved = _save!.Invoke(null, new object[] { list, true });
             if (saved is bool ok && !ok)
             {
-                error = "Artisan rejected the list.";
+                error = "Artisan 拒绝了该制作清单。";
                 return false;
             }
 
@@ -128,7 +128,7 @@ public sealed class ArtisanCraftingList
         {
             // TargetInvocationException wraps whatever Artisan threw; report the inner cause.
             var cause = (ex as TargetInvocationException)?.InnerException ?? ex;
-            error = $"Artisan's crafting-list API failed: {cause.Message}";
+            error = $"Artisan 制作清单 API 失败：{cause.Message}";
             Diagnostics.DebugLog.Warn($"Artisan crafting-list creation failed: {cause}");
             return false;
         }
@@ -144,7 +144,7 @@ public sealed class ArtisanCraftingList
             return true;
         if (Environment.TickCount64 < _nextResolveTicks)
         {
-            error = "Artisan is not installed, or its crafting-list API did not resolve.";
+            error = "Artisan 未安装，或其制作清单 API 未能解析。";
             return false;
         }
         _nextResolveTicks = Environment.TickCount64 + ResolveRetryMs;
@@ -153,7 +153,7 @@ public sealed class ArtisanCraftingList
             .FirstOrDefault(a => a.GetName().Name == ArtisanAssembly);
         if (asm == null)
         {
-            error = "Artisan is not installed (or not loaded).";
+            error = "Artisan 未安装（或未加载）。";
             return false;
         }
 
@@ -165,7 +165,7 @@ public sealed class ArtisanCraftingList
             var ui = asm.GetType("Artisan.CraftingLists.CraftingListUI");
             if (_listType == null || _listItemType == null || functions == null || ui == null)
             {
-                error = "Artisan's crafting-list types were not found (Artisan internals changed?).";
+                error = "未找到 Artisan 的制作清单类型（Artisan 内部实现有变动？）。";
                 return Fail();
             }
 
@@ -182,14 +182,14 @@ public sealed class ArtisanCraftingList
             if (_setId == null || _save == null || _addAllSubcrafts == null
                 || _listName == null || _listRecipes == null || _itemId == null || _itemQuantity == null)
             {
-                error = "Artisan's crafting-list API did not match (Artisan internals changed?).";
+                error = "Artisan 的制作清单 API 不匹配（Artisan 内部实现有变动？）。";
                 return Fail();
             }
             return true;
         }
         catch (Exception ex)
         {
-            error = $"Reading Artisan's crafting-list API failed: {ex.Message}";
+            error = $"读取 Artisan 制作清单 API 失败：{ex.Message}";
             return Fail();
         }
     }

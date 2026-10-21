@@ -6,7 +6,7 @@
   "stage": "Atma",
   "book": 0,
   "id": "atma-upper-la-noscea",
-  "displayName": "Atma of the Water-bearer (FATEs in Upper La Noscea)",
+  "displayName": "宝瓶之魂晶（拉诺西亚高地的临危受命）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 15 },
     { "type": "ParticipateFate", "fateId": 0, "count": 1 }

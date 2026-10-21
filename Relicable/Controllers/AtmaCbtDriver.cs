@@ -5,11 +5,11 @@ using Relicable.Steps;
 namespace Relicable.Controllers;
 
 // Delegates the Atma stage's FATE farm to Croizat's Bundle of Tweaks (CBT) "Fate Tool Kit"
-// when Configuration.AtmaBackend == CbtFateToolKit. CBT ships a self-contained "Atma (Zodiac)"
+// when Configuration.AtmaBackend == CbtFateToolKit. CBT ships a self-contained "魂晶 (Zodiac)"
 // grind mode (all 12 atma zones, requires a Zenith weapon), which Relicable's own Atma objective
 // does not cover -- so this is both a delegation and an upgrade.
 //
-// CBT exposes no IPC to SELECT the grind mode, so the user picks "Atma (Zodiac)" once in CBT's
+// CBT exposes no IPC to SELECT the grind mode, so the user picks "魂晶 (Zodiac)" once in CBT's
 // Fate Tool Kit window. Relicable then: enables the tweak (best-effort IPC), starts the run
 // (/dwd), watches the 12 atma item counts, and stops CBT once they are all collected. CBT does
 // NOT perform the Zenith->Atma enhancement, so at 12/12 the delegation simply ENDS
@@ -41,7 +41,7 @@ public sealed class AtmaCbtDriver
     // True when CBT should own the Atma stage right now: the backend is CBT, the working stage
     // is Atma (per the quest/weapon recognition), a Zenith is equipped (CBT's requirement), and
     // the manual stage pin -- if any -- is Atma. EquippedNeedsZenith gates out "base relic done
-    // but Zenith not applied" ON THE EQUIPPED WEAPON, which is a manual item gate that must come
+    // but 天极 not applied" ON THE EQUIPPED WEAPON, which is a manual item gate that must come
     // first. Deliberately NOT the inventory-wide NeedsZenith: an alt job's untraded relic parked
     // in the armoury chest must not abort a valid Atma grind running on the equipped Zenith.
     public static bool ShouldDelegate(ExecutionContext ctx)
@@ -84,7 +84,7 @@ public sealed class AtmaCbtDriver
         }
         var held = GameState.AtmaCollectedCount();
         var cbt = ctx.Bot?.Available == true ? string.Empty : " (CBT not detected -- is Bundle of Tweaks installed and enabled?)";
-        _status = $"CBT Fate Tool Kit farming Atmas ({held}/{AtmaTotal}). Select the 'Atma (Zodiac)' mode in CBT if it is not already.{cbt}";
+        _status = $"CBT Fate Tool Kit 正在刷取魂晶（{held}/{AtmaTotal}）。若尚未选择，请在 CBT 中选择「魂晶 (Zodiac)」模式。{cbt}";
         return true;
     }
 

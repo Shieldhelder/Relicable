@@ -349,7 +349,7 @@ public sealed class EnterDutyExecutor : ITaskExecutor
                 ctx.AutoDuty.Stop();
                 Diagnostics.DebugLog.Info(
                     $"Mahatma full/awakened (completed={nowDone}/{GameState.MahatmaCount}, points={nowPts}/{GameState.MahatmaPointsMax}); " +
-                    "left the duty, stopping farm to bank it and attach the next at Remon.");
+                    "left the duty, stopping farm to bank it and attach the next at 雷蒙.");
                 return ExecutorStatus.Complete;
             }
         }

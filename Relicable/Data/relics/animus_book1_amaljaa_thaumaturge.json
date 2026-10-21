@@ -2,7 +2,7 @@
   "stage": "Animus",
   "book": 1,
   "id": "animus-1-amaljaa-thaumaturge",
-  "displayName": "Amalj'aa Thaumaturge, Southern Thanalan",
+  "displayName": "蜥蜴人咒术法师（南萨纳兰）",
   "steps": [
     { "type": "AetheryteTeleport", "aetheryteId": 17 },
     { "type": "MoveToFlag", "stopDistance": 3.0 },
