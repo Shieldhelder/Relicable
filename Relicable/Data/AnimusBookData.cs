@@ -25,6 +25,22 @@ public static class AnimusBookData
     private const float GJusanaMapX = 22.4f;
     private const float GJusanaMapY = 6.7f;
 
+    // CN RelicNote row id (1..9) -> EventItem name. The EventItem link on RelicNote can read as
+    // unresolved at plugin load in the CN client, which left the purchase target name empty and
+    // stalled the 剑/盾 branch of G'Jusana's menu. These names are fixed for the nine books.
+    private static readonly string[] BookNames =
+    {
+        "«火天文书»第一卷",
+        "«火天文书»第二卷",
+        "«火狱文书»第一卷",
+        "«水天文书»第一卷",
+        "«水天文书»第二卷",
+        "«水狱文书»第一卷",
+        "«风天文书»第一卷",
+        "«风天文书»第二卷",
+        "«土天文书»第一卷",
+    };
+
     private static bool _resolved;
     private static uint _territory;
     private static uint _gJusanaNpcId;
@@ -52,7 +68,9 @@ public static class AnimusBookData
             var nextId = currentBook + 1;
             if (sheet.GetRowOrDefault((uint)nextId) is not { } r || r.RowId == 0)
                 return (0, string.Empty);
-            var name = r.EventItem.ValueNullable?.Name.ExtractText() ?? string.Empty;
+            var name = nextId >= 1 && nextId <= BookNames.Length
+                ? BookNames[nextId - 1]
+                : r.EventItem.ValueNullable?.Name.ExtractText() ?? string.Empty;
             return ((uint)nextId, name);
         }
         catch { return (0, string.Empty); }
