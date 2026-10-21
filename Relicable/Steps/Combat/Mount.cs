@@ -21,6 +21,12 @@ internal static unsafe class Mount
 
     private static long _last;
     private static long _lastDismount;
+    private static long _landingUntil;
+    private static bool _landingActive;
+
+    // True while a landing sequence is in progress. Other travel code must not summon a mount
+    // during this window, or it fights the descent (mount -> dismount -> mount).
+    public static bool Landing => Environment.TickCount64 < _landingUntil;
 
     // Mount up when the remaining travel distance is long, mounting is allowed, and
     // the character is not already mounted or otherwise busy.
@@ -29,6 +35,10 @@ internal static unsafe class Mount
         if (!ctx.Config.UseMount || distance < MinDistance)
             return;
         if (Plugin.Condition[ConditionFlag.Mounted])
+            return;
+        // Never (re)summon while landing, jumping, diving or otherwise off the ground. The old
+        // code only checked Mounted, so a descent in progress could be re-mounted underneath it.
+        if (!IsGrounded() || Landing)
             return;
         if (Plugin.Condition[ConditionFlag.InCombat]
             || Plugin.Condition[ConditionFlag.BoundByDuty]
@@ -47,19 +57,22 @@ internal static unsafe class Mount
     }
 
     // Dismount so the character can act (you cannot attack while mounted). Call on
-    // arrival, before engaging.
+    // arrival, before engaging. Also covers InFlight without Mounted: the dismount action is
+    // what forces the game to bring the character down.
     public static void EnsureDismounted()
     {
-        if (!Plugin.Condition[ConditionFlag.Mounted])
+        if (!Plugin.Condition[ConditionFlag.Mounted]
+            && !Plugin.Condition[ConditionFlag.InFlight])
             return;
         if (Environment.TickCount64 - _lastDismount < 1000)
             return;
         _lastDismount = Environment.TickCount64;
+        _landingUntil = Environment.TickCount64 + 3000;
         var am = ActionManager.Instance();
         if (am != null)
         {
-            am->UseAction(ActionType.GeneralAction, DismountGeneralAction);
-            DebugLog.Verbose("Mount: dismounting");
+            var ok = am->UseAction(ActionType.GeneralAction, DismountGeneralAction);
+            DebugLog.Verbose($"Mount: dismounting -> {ok}");
         }
     }
 
@@ -83,7 +96,23 @@ internal static unsafe class Mount
     public static bool LandAndDismount(ExecutionContext ctx, Vector3 near)
     {
         if (IsGrounded())
+        {
+            _landingActive = false;
+            _landingUntil = 0;
             return true;
+        }
+
+        var now = Environment.TickCount64;
+        _landingUntil = now + 3000; // block EnsureMounted while this sequence runs
+
+        // Stop whatever path brought us here ONCE. Re-stopping every tick cancelled the descent
+        // path this method had just issued -- the reported "stop -> issue -> stop" hover loop.
+        if (!_landingActive)
+        {
+            _landingActive = true;
+            if (ctx.Navmesh.IsRunning())
+                ctx.Navmesh.Stop();
+        }
 
         // Airborne: route DOWN to the floor beneath the target before dismounting, so we do not drop
         // onto unwalkable terrain. PointOnFloor "drops the point to the floor below it", so it can only
@@ -101,15 +130,21 @@ internal static unsafe class Mount
             // floor under the PLAYER's OWN position instead (where we already are, so it is reachable),
             // NOT the mob's airborne position: a fly=false move to an in-air point cannot descend and
             // left the character hovering forever. If even that fails, issue no move and just dismount;
-            // the KillTarget landing watchdog gives up and moves on rather than hanging here.
-            var player = Plugin.ObjectTable.LocalPlayer?.Position;
-            var landing = ctx.Navmesh.PointOnFloor(near, false, 7f)
-                ?? ctx.Navmesh.PointOnFloor(near, true, 7f)
-                ?? (player is { } p ? ctx.Navmesh.PointOnFloor(p, true, 10f) : null);
-            if (landing is { } dest)
+            // the landing watchdog gives up and moves on rather than hanging here.
+            //
+            // Only issue the descent while no path is running. Re-issuing MoveCloseTo every tick is
+            // what made the character hover in place while the executor kept cancelling it.
+            if (!ctx.Navmesh.IsRunning())
             {
-                ctx.Navmesh.MoveCloseTo(dest, false, 1f);
-                DebugLog.Verbose($"Mount: descending to {dest:0.0} (target {near:0.0}) before dismount");
+                var player = Plugin.ObjectTable.LocalPlayer?.Position;
+                var landing = ctx.Navmesh.PointOnFloor(near, false, 7f)
+                    ?? ctx.Navmesh.PointOnFloor(near, true, 7f)
+                    ?? (player is { } p ? ctx.Navmesh.PointOnFloor(p, true, 10f) : null);
+                if (landing is { } dest)
+                {
+                    ctx.Navmesh.MoveCloseTo(dest, false, 1f);
+                    DebugLog.Verbose($"Mount: descending to {dest:0.0} (target {near:0.0}) before dismount");
+                }
             }
         }
 

@@ -47,6 +47,12 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     // Settle delay after the world becomes safe before touching Telepo. UpdateAetheryteList faults
     // if the aetheryte list is not yet populated (e.g. the first frames after a duty-leave load).
     private const long SafeSettleMs = 500;
+    // Landing is a pre-teleport chore, not an attempt. If the character cannot get grounded
+    // (dive flag stuck, no floor under the current position, dismount refused), fail the step
+    // instead of hanging the whole run in InProgress.
+    private const long AirborneGiveUpMs = 10000;
+    // Lifestream/Teleport refuses to start immediately after dismount; mirror ATH's settle.
+    private const long PostDismountMs = 600;
 
     private ushort _destTerritory;
     private bool _resolved;
@@ -62,6 +68,8 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     private ulong _defendArmedId;
     private long _blockedSince; // when the action-status refusal started (0 = not refused)
     private long _blockedLog;
+    private long _airborneSince; // when landing started (0 = not landing)
+    private long _teleportNotBefore; // post-dismount settle deadline
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -75,6 +83,8 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         _defendArmedId = 0;
         _blockedSince = 0;
         _blockedLog = 0;
+        _airborneSince = 0;
+        _teleportNotBefore = 0;
         // Resolving the destination calls Telepo.UpdateAetheryteList, which faults if the world is
         // still loading -- observed crashing the client when fired straight after a duty leave. So
         // resolution and the first teleport are deferred to Update, gated on a safe, settled state.
@@ -84,6 +94,40 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     {
         if (_resolveFailed)
             return ExecutorStatus.Failed;
+
+        var now = Environment.TickCount64;
+
+        // LANDING COMES BEFORE THE NAVMESH STOP. While mounted/in flight/diving the teleport cast
+        // cannot start anyway, and stopping the descent path every tick made LandAndDismount issue
+        // a new one immediately: stop -> issue -> stop -> issue, with the character never losing
+        // height. Let the descent path run; only the grounded branch below stops a path (for the
+        // pre-cast cleanup).
+        if (Teleporter.NeedsLanding())
+        {
+            if (_airborneSince == 0)
+                _airborneSince = now;
+            if (now - _airborneSince > AirborneGiveUpMs)
+            {
+                var me = Plugin.ObjectTable.LocalPlayer?.Position;
+                DebugLog.Warn($"Teleport: could not land within {AirborneGiveUpMs / 1000}s " +
+                              $"(mounted={Plugin.Condition[ConditionFlag.Mounted]} " +
+                              $"inFlight={Plugin.Condition[ConditionFlag.InFlight]} " +
+                              $"diving={Plugin.Condition[ConditionFlag.Diving]} " +
+                              $"jumping={Plugin.Condition[ConditionFlag.Jumping]} " +
+                              $"pos={me} dismountStatus={Teleporter.DismountActionStatus()}). Failing the step.");
+                return ExecutorStatus.Failed;
+            }
+
+            var landingAt = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
+            Combat.Mount.LandAndDismount(ctx, landingAt);
+            _teleportNotBefore = now + PostDismountMs;
+            return ExecutorStatus.InProgress;
+        }
+        _airborneSince = 0;
+
+        // Wait out the dismount animation lock (ATH does the same before asking Lifestream).
+        if (now < _teleportNotBefore)
+            return ExecutorStatus.InProgress;
 
         // MOVEMENT CANCELS THE TELEPORT CAST, and nothing here used to stop it. A vnavmesh path
         // outlives the executor that issued it, so a step that hands over mid-route -- or a user
@@ -140,7 +184,6 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
 
         // Heartbeat (every 3s) so "it will not teleport" is answerable from the log alone: which of
         // the wait conditions is holding, and whether we are somewhere the cast cannot even start.
-        var now = Environment.TickCount64;
         if (now - _stateLog > 3000)
         {
             _stateLog = now;
@@ -422,6 +465,23 @@ internal static unsafe class Teleporter
     public static bool Airborne()
         => Plugin.Condition[ConditionFlag.InFlight]
            || Plugin.Condition[ConditionFlag.Diving];
+
+    // Landing is required before Lifestream will accept the teleport: mounted on the ground also
+    // needs the dismount, not just InFlight/Diving.
+    public static bool NeedsLanding()
+        => Plugin.Condition[ConditionFlag.Mounted]
+           || Plugin.Condition[ConditionFlag.InFlight]
+           || Plugin.Condition[ConditionFlag.Diving];
+
+    // Dismount action status for the landing timeout diagnostic.
+    public static uint DismountActionStatus()
+    {
+        var am = ActionManager.Instance();
+        if (am == null)
+            return 0;
+        try { return am->GetActionStatus(ActionType.GeneralAction, 23); }
+        catch { return 0; }
+    }
 
     // Player exists, is not zoning, and is not in a non-controllable cutscene.
     public static bool PlayerReady()
