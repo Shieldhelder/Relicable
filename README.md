@@ -162,6 +162,6 @@ their notices are listed in [NOTICE.md](NOTICE.md).
 
 本仓库是 `Shieldhelder/Relicable` 的国服中文本地化分支。
 
-- 插件分发地址（Dalamud 自定义插件仓库）：`https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/main/pluginmaster.json`
+- 插件分发地址（Dalamud 自定义插件仓库）：`https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/pluginmaster.json`
 - 问题反馈：`https://github.com/Shieldhelder/Relicable/issues`
 - 原仓库：`https://github.com/OmegaJackie/Relicable`，AGPL-3.0；本地化与分发维护：Shieldhelder。
