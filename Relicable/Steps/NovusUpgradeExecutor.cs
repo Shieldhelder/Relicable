@@ -45,7 +45,7 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
     // Jalzahn's main menu -> the Animus enhancement branch (CustomTalk 721069). Full phrase so it
     // cannot substring-match the "Zenith/Atma/Novus Enhancement" siblings (none of them contain
     // "animus enhancement").
-    protected override string[] MainMenuNeedles => new[] { "上古武器·魂灵", "魂灵强化", "animus enhancement" };
+    protected override string[] MainMenuNeedles => new[] { "强化“上古武器·魂灵”", "animus enhancement" };
 
     protected override string FlowLabel => "Novus upgrade (加尔赞)";
 

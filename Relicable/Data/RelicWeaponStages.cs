@@ -167,7 +167,7 @@ public static class RelicWeaponStages
                 NoteJob(baseName + "半成品");
                 NoteJob($"{baseName}·天极");
                 foreach (var (suffix, _) in Tiers)
-                    NoteJob($"{baseName} {suffix}");
+                    NoteJob($"{baseName}{suffix}");
 
                 // The base 2-star relic (il80), its "Unfinished" form (equipped during
                 // 'A Relic Reborn' for the beastman hunt and the unfinished-relic trials),
@@ -197,7 +197,7 @@ public static class RelicWeaponStages
                 }
 
                 foreach (var (suffix, stage) in Tiers)
-                    MapFirst(itemsByName, stage, unresolved, $"{baseName} {suffix}");
+                    MapFirst(itemsByName, stage, unresolved, $"{baseName}{suffix}");
             }
 
             if (unresolved.Count > 0)

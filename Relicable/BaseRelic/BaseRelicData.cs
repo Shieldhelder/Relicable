@@ -60,7 +60,7 @@ public static class BaseRelicData
     public static string RelicQuestNameFor(RelicJob job)
     {
         var data = For(job);
-        return data == null ? string.Empty : $"{RelicQuestName} ({data.RelicWeaponName})";
+        return data == null ? string.Empty : $"{RelicQuestName}({data.RelicWeaponName})";
     }
 
     // Every job's relic quest title, for the catalog to resolve up front.

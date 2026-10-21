@@ -36,9 +36,21 @@ public static class BaseRelicCatalog
     private static readonly Dictionary<string, uint> DutyTerritoryByName = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, uint> DutyContentByName = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<uint> RelicQuestRowIds = new();
+    // CN EventItem enumeration can omit these old quest key items at plugin load (only a small
+    // subset is visible), so keep their row ids as a fallback. Row ids are language-independent
+    // and shared by every job; the first row is canonical, all rows count for possession.
+    private static readonly Dictionary<string, uint[]> KeyItemIdFallbacks = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["无限城的石板"] = new uint[] { 2001006, 2001007, 2001008, 2001009, 2001010, 2001011, 2001012, 2001013, 2001014, 2001453 },
+        ["伊弗利特之火"] = new uint[] { 2001024, 2001025, 2001026, 2001027, 2001028, 2001029, 2001030, 2001031, 2001032, 2001455 },
+        ["迦楼罗之风"] = new uint[] { 2001033, 2001034, 2001035, 2001036, 2001037, 2001038, 2001039, 2001040, 2001041, 2001456 },
+        ["泰坦之土"] = new uint[] { 2001042, 2001043, 2001044, 2001045, 2001046, 2001047, 2001048, 2001049, 2001050, 2001457 },
+    };
+
     private static readonly List<string> Unresolved = new();
     private static IReadOnlyList<uint> _materialIds = Array.Empty<uint>();
     private static bool _resolved;
+    private static long _lastResolveAttemptTicks;
 
     // Item-sheet id for a referenced name, or 0 if unresolved.
     public static uint ItemId(string name)
@@ -124,13 +136,26 @@ public static class BaseRelicCatalog
         => (s ?? string.Empty).Trim()
             .Replace('\u2019', '\'').Replace('\u2018', '\'')
             .Replace('（', '(').Replace('）', ')')
-            .Replace('：', ':');
+            .Replace('：', ':')
+            .Replace(" (", "(").Replace("( ", "(")
+            .Replace(") ", ")");
 
     private static void Ensure()
     {
         if (_resolved)
             return;
-        _resolved = true;
+
+        // Do NOT latch before the work. This catalog is built on plugin load, and the Quest /
+        // EventItem sheets can still be empty at that moment; latching made those names stay
+        // "unresolved" for the entire session (observed on CN as 4 key items + all 10 relic
+        // quest titles). Retry with a throttle, like RelicWeaponStages/MateriaCatalog.
+        var now = Environment.TickCount64;
+        if (now - _lastResolveAttemptTicks < 3000)
+            return;
+        _lastResolveAttemptTicks = now;
+        Unresolved.Clear();
+        RelicQuestRowIds.Clear();
+        KeyItemIdsByName.Clear();
 
         try
         {
@@ -181,6 +206,11 @@ public static class BaseRelicCatalog
                     ItemIdByName[k] = iid;
                 else if (keyItems.TryGetValue(k, out var kid))
                     KeyItemIdByName[k] = kid;
+                else if (KeyItemIdFallbacks.TryGetValue(k, out var fallbackIds))
+                {
+                    KeyItemIdByName[k] = fallbackIds[0];
+                    KeyItemIdsByName[k] = fallbackIds.ToList();
+                }
                 else
                     Unresolved.Add(name);
             }
@@ -241,7 +271,11 @@ public static class BaseRelicCatalog
             _materialIds = matIds.ToList();
 
             if (Unresolved.Count > 0)
-                Plugin.Log.Warning($"Relicable: base-relic catalog has {Unresolved.Count} unresolved name(s): {string.Join(", ", Unresolved)}");
+                Plugin.Log.Warning($"Relicable: base-relic catalog has {Unresolved.Count} unresolved name(s): {string.Join(", ", Unresolved)} (itemMap={items.Count}, keyMap={keyItems.Count}, questMap={quests.Count})");
+
+            // Latch only once the sheets that can lag at plugin load have produced entries.
+            if (QuestIdByName.Count > 0 && KeyItemIdByName.Count > 0 && ItemIdByName.Count > 0)
+                _resolved = true;
         }
         catch (Exception ex)
         {
