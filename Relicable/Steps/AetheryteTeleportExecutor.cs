@@ -7,8 +7,7 @@ using Relicable.Model;
 
 namespace Relicable.Steps;
 
-// Teleports to an aetheryte using Telepo (verified against current
-// FFXIVClientStructs). Phase machine, polled each tick:
+// Teleports to an aetheryte through Lifestream's IPC. Phase machine, polled each tick:
 //
 //   already there  -> Complete immediately
 //   issued         -> wait while casting Teleport
@@ -17,7 +16,9 @@ namespace Relicable.Steps;
 //   stalled        -> retry up to a cap, then Failed
 //
 // The destination territory is read from the Telepo TeleportList entry for the
-// aetheryte, so no Lumina lookup is needed and the arrival check is exact.
+// aetheryte, so no Lumina lookup is needed and the arrival check is exact. The
+// teleport itself is delegated to Lifestream, which owns ticket policy and its
+// own busy/queue handling; Relicable never calls Telepo.Teleport directly.
 public sealed class AetheryteTeleportExecutor : ITaskExecutor
 {
     public StepType Handles => StepType.AetheryteTeleport;
@@ -265,6 +266,15 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
 
     private void IssueTeleport(uint aetheryteId)
     {
+        if (Plugin.Lifestream.IsBusy())
+        {
+            // Lifestream is already handling a teleport; issuing again would only be refused.
+            // Do not consume a retry attempt while it is busy.
+            _lastAttemptTicks = Environment.TickCount64;
+            DebugLog.Verbose($"Teleport: Lifestream busy; deferring aetheryte {aetheryteId}.");
+            return;
+        }
+
         _attempts++;
         _castSeen = false;
         _lastAttemptTicks = Environment.TickCount64;
@@ -273,19 +283,10 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     }
 }
 
-// Telepo-backed teleport operations. All calls run on the framework thread (the
-// controller tick), satisfying the threading invariant in DESIGN Appendix C.
+// Lifestream-backed teleport operations. All calls run on the framework thread (the controller
+// tick), satisfying the threading invariant in DESIGN Appendix C.
 internal static unsafe class Teleporter
 {
-    // The Aetheryte Ticket item. Held in the normal bags, so the standard inventory count applies.
-    private const uint AetheryteTicketItemId = 7569;
-
-    // Set once at plugin load (Plugin ctor), like Steps.LocationNavigator.Config. Teleporter is
-    // static and reached from both the step executor and the window click helpers in GameActions,
-    // neither of which shares an ExecutionContext, so the ticket policy is read from here rather
-    // than threaded through every call site. Null-safe: no config means "gil", the old behaviour.
-    public static Configuration? Config { get; set; }
-
     // Refreshes the teleport list and returns the destination territory for an
     // aetheryte, or false if the aetheryte is not unlocked / not present.
     public static bool TryGetDestinationTerritory(uint aetheryteId, out ushort territory)
@@ -324,53 +325,28 @@ internal static unsafe class Teleporter
         return false;
     }
 
-    // How many Aetheryte Tickets are in the bags.
-    public static int TicketsHeld() => GameState.InventoryCount(AetheryteTicketItemId);
-
-    // Issues the teleport (standard aetheryte, subIndex 0), spending an Aetheryte Ticket instead
-    // of gil when the option is on, a ticket is held, and the destination is at or above the
-    // configured gil threshold.
-    //
-    // The two paths are genuinely different native calls -- Telepo.Teleport charges gil, and
-    // Telepo.UseTicketInvoker.TeleportWithTickets spends a ticket -- so this is a real choice, not
-    // a flag on one call. The ticket path is attempted first and FALLS BACK to gil if it returns
-    // false, so a miscounted ticket or a destination the ticket path refuses can never strand a
-    // run that would otherwise have teleported fine.
+    // Issues the teleport through Lifestream. Lifestream owns the cast, ticket policy, "another
+    // teleport is in progress" handling and zoning; calling Telepo directly here raced its own
+    // teleports and produced "无法发动传送，其他传送正在进行".
     public static bool Teleport(uint aetheryteId)
     {
         if (!SafeToQuery())
             return false;
-        var tp = Telepo.Instance();
-        if (tp == null)
-            return false;
-
-        if (ShouldUseTicket(aetheryteId, out var gilCost))
+        var lifestream = Plugin.Lifestream;
+        if (lifestream == null || !lifestream.Available)
         {
-            // UpdateAetheryteList was already called by ShouldUseTicket's lookup.
-            if (tp->UseTicketInvoker.TeleportWithTickets(aetheryteId, 0))
-            {
-                DebugLog.Verbose($"Teleport: spent an Aetheryte Ticket for aetheryte {aetheryteId} " +
-                                 $"({gilCost}g saved, {TicketsHeld() - 1} left)");
-                return true;
-            }
-            DebugLog.Verbose($"Teleport: ticket path refused aetheryte {aetheryteId}; paying gil instead.");
+            DebugLog.Warn("Teleport: Lifestream IPC is unavailable; cannot teleport.");
+            return false;
+        }
+        if (lifestream.IsBusy())
+        {
+            DebugLog.Verbose($"Teleport: Lifestream is busy; deferring aetheryte {aetheryteId}.");
+            return false;
         }
 
-        tp->UpdateAetheryteList();
-        return tp->Teleport(aetheryteId, 0);
-    }
-
-    private static bool ShouldUseTicket(uint aetheryteId, out uint gilCost)
-    {
-        gilCost = 0;
-        var config = Config;
-        if (config is not { UseAetheryteTickets: true })
-            return false;
-        if (!TryGetTeleportInfo(aetheryteId, out _, out gilCost))
-            return false;
-        if (gilCost < (uint)Math.Max(1, config.AetheryteTicketMinGil))
-            return false;
-        return TicketsHeld() > 0;
+        var issued = lifestream.Teleport(aetheryteId, 0);
+        DebugLog.Verbose($"Teleport: Lifestream.Teleport({aetheryteId}) -> issued={issued}");
+        return issued;
     }
 
     // Safe to call Telepo.UpdateAetheryteList: the player exists and the world is not loading.

@@ -5,27 +5,33 @@ using Relicable.External.Ipc;
 
 namespace Relicable.External;
 
-// Hardened wrapper over Lifestream. VERIFIED against Questionable's LifestreamIpc:
-//   Lifestream.AethernetTeleportById(uint) -> bool
+// Hardened wrapper over Lifestream. The world teleport and aethernet calls are both routed
+// through Lifestream so Relicable never calls Telepo directly while another teleport is active:
+//   Lifestream.Teleport(uint aetheryteId, byte subIndex) -> bool
+//   Lifestream.AethernetTeleportById(uint shardId) -> bool
 //   Lifestream.IsBusy() -> bool
+//   Lifestream.Abort()
 //
-// IsBusy is polled while a travel step runs; it is cached (50 ms). The teleport
-// command is naturally edge-triggered by the caller (issued once in a step's
-// Start), and is HasFunction-guarded so an absent Lifestream is a safe no-op.
+// IsBusy is polled while a travel step runs; it is cached (50 ms). Teleport is HasFunction-guarded
+// so an absent Lifestream is a safe failure (the caller retries) rather than a native call.
 public sealed class LifestreamIpc
 {
     private readonly ICallGateSubscriber<uint, bool>? _aethernetTeleportById;
+    private readonly ICallGateSubscriber<uint, byte, bool>? _teleport;
+    private readonly ICallGateSubscriber<object>? _abort;
     private readonly ICallGateSubscriber<bool>? _isBusy;
     private readonly Cached<bool> _busyCache;
 
     public LifestreamIpc(IDalamudPluginInterface pi)
     {
         _aethernetTeleportById = TrySub(() => pi.GetIpcSubscriber<uint, bool>("Lifestream.AethernetTeleportById"));
+        _teleport = TrySub(() => pi.GetIpcSubscriber<uint, byte, bool>("Lifestream.Teleport"));
+        _abort = TrySub(() => pi.GetIpcSubscriber<object>("Lifestream.Abort"));
         _isBusy = TrySub(() => pi.GetIpcSubscriber<bool>("Lifestream.IsBusy"));
         _busyCache = new Cached<bool>(ReadBusy, 50);
     }
 
-    public bool Available => _aethernetTeleportById?.HasFunction ?? false;
+    public bool Available => (_teleport?.HasFunction ?? false) || (_aethernetTeleportById?.HasFunction ?? false);
 
     public bool AethernetTeleport(uint shardId)
     {
@@ -38,6 +44,27 @@ public sealed class LifestreamIpc
             return ok;
         }
         catch { return false; }
+    }
+
+    // World aetheryte teleport via Lifestream. Lifestream owns the cast, zoning, and its own
+    // "another teleport is in progress" handling, so Relicable must not call Telepo directly.
+    public bool Teleport(uint aetheryteId, byte subIndex = 0)
+    {
+        if (_teleport is not { HasFunction: true })
+            return false;
+        try
+        {
+            var ok = _teleport.InvokeFunc(aetheryteId, subIndex);
+            _busyCache.Invalidate();
+            return ok;
+        }
+        catch { return false; }
+    }
+
+    public void Abort()
+    {
+        try { if (_abort is { HasAction: true }) _abort.InvokeAction(); }
+        catch { }
     }
 
     public bool IsBusy() => _busyCache.Value;
@@ -56,6 +83,11 @@ public sealed class LifestreamIpc
     }
 
     private static ICallGateSubscriber<T1, TR>? TrySub<T1, TR>(Func<ICallGateSubscriber<T1, TR>> f)
+    {
+        try { return f(); } catch { return null; }
+    }
+
+    private static ICallGateSubscriber<T1, T2, TR>? TrySub<T1, T2, TR>(Func<ICallGateSubscriber<T1, T2, TR>> f)
     {
         try { return f(); } catch { return null; }
     }

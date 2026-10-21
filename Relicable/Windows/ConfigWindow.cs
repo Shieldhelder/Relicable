@@ -406,23 +406,7 @@ public sealed class ConfigWindow : Window
 
         ImGui.Separator();
         ImGui.TextDisabled("传送");
-        Checkbox("传送费用较高时使用 传送网使用券",
-            _config.UseAetheryteTickets, v => _config.UseAetheryteTickets = v);
-        Ui.Tooltip("当目的地费用达到下面的金额时，改用 传送网使用券 而非金币。" +
-            "票用完后会自动回退到金币。");
-
-        if (_config.UseAetheryteTickets)
-        {
-            var ticketMin = _config.AetheryteTicketMinGil;
-            if (ImGui.InputInt("达到该金额时使用票（金币）", ref ticketMin))
-            {
-                _config.AetheryteTicketMinGil = ticketMin < 1 ? 1 : ticketMin;
-                _dirty = true;
-            }
-            Ui.Tooltip("与游戏对该目的地的实际定价比较，因此收藏与免费目的地也会正确" +
-                "计价。便宜的路程仍用金币，把票留给长途。默认 300。");
-            Ui.Wrapped(Grey, $"持有 传送网使用券：{Steps.Teleporter.TicketsHeld()}");
-        }
+        Ui.Note("传送由 Lifestream 执行；传送券与优先水晶等选项请在 Lifestream 自己的设置中配置。");
 
         ImGui.Separator();
         ImGui.TextDisabled("镇魂（光刷取）");

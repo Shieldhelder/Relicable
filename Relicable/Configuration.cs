@@ -216,18 +216,13 @@ public sealed class Configuration : IPluginConfiguration
     // nothing until something is unticked.
     public BookWorkKinds BookWorkKinds { get; set; } = BookWorkKinds.All;
 
-    // ---- Teleporting ----
-    // Spend an Aetheryte Ticket instead of gil when the destination is expensive. The engine
-    // teleports constantly (twelve atma zones, book slots scattered across ARR), so on a long
-    // unattended run this is the difference between a rounding error and a real gil drain.
-    // Tickets are only spent when the destination's own gil cost is at least
-    // AetheryteTicketMinGil, so cheap intra-region hops stay on gil and the ticket stack is
-    // saved for the long jumps. Falls back to gil automatically when no ticket is held.
+    // ---- Teleporting (deprecated) ----
+    // Teleporting is delegated to Lifestream, which owns ticket/priority decisions and its own
+    // busy/queue handling. These two fields are retained only so existing saved configs still
+    // deserialize; Relicable no longer reads them.
     public bool UseAetheryteTickets { get; set; } = true;
 
-    // The gil cost at or above which a ticket is spent. The game's own per-destination cost is
-    // read live from the teleport list, so this compares against the real price including any
-    // favoured/free-destination discount. Clamped to at least 1.
+    // Retained for config compatibility only.
     public int AetheryteTicketMinGil { get; set; } = 300;
 
     // ---- Base relic (A Relic Reborn) ----

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Dalamud.Game;
 using Dalamud.Game.Command;
@@ -34,6 +34,11 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IBuddyList Buddies { get; private set; } = null!;
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+
+    // Shared Lifestream IPC wrapper. Teleporter is static and reached from both step executors and
+    // the window click helpers, neither of which shares an ExecutionContext, so the world teleport
+    // path is exposed here instead of only through ExecutionContext.
+    public static LifestreamIpc Lifestream { get; private set; } = null!;
 
     private readonly Configuration _config;
     private readonly RelicController _controller;
@@ -88,7 +93,6 @@ public sealed class Plugin : IDalamudPlugin
 
         Diagnostics.DebugLog.Enabled = _config.EnableDebugLog;
         Steps.LocationNavigator.Config = _config; // flight gate for the click-to-fly flow
-        Steps.Teleporter.Config = _config;        // Aetheryte Ticket policy for every teleport
         _prereqChecker = new BaseRelic.PrerequisiteChecker(_config);
 
         // IPC wrappers.
@@ -96,6 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         var navmesh = new NavmeshIpc(PluginInterface);
         var rotation = new RotationSolverIpc(PluginInterface, commands, _config);
         var lifestream = new LifestreamIpc(PluginInterface);
+        Lifestream = lifestream;
         var textAdvance = new TextAdvanceIpc(PluginInterface);
         var autoDuty = new AutoDutyIpc(PluginInterface);
         _autoDuty = autoDuty;
