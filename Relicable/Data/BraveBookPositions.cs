@@ -254,6 +254,18 @@ public static class BraveBookPositions
         [543] = new(435.709f, -64.581f, 206.361f),
     };
 
+    // FATEs whose completion hinges on a named objective object rather than whichever hostile is
+    // nearest. 633 鸟人军采伐所强攻战 asks the player to destroy the armored balloons' power source
+    // 起风珠; without this preference the executor keeps killing the nearest guards and can leave the
+    // orbs alive until the FATE times out. The name is the CN object-table text.
+    public static readonly IReadOnlyDictionary<uint, string> FatePriorityTarget = new Dictionary<uint, string>
+    {
+        [633] = "起风珠",
+    };
+
+    public static string? PriorityTargetForFate(uint fateId)
+        => FatePriorityTarget.TryGetValue(fateId, out var name) ? name : null;
+
     private static readonly Dictionary<uint, Vector3?> MonsterWorldCache = new();
     private static readonly Dictionary<uint, Vector3?> FateWorldCache = new();
 

@@ -496,7 +496,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         // Skip a mob we already failed to close on (blacklist expires on its own), so the approach
         // moves to another FATE mob or falls back to the ring centre.
         var avoidMob = System.Environment.TickCount64 < _stuckMobUntil ? _stuckMobId : 0ul;
-        var enemy = ctx.Targeting.NearestHostileInFate(fate.FateId, avoidMob);
+        var priorityTarget = Data.BraveBookPositions.PriorityTargetForFate(fate.FateId);
+        var enemy = ctx.Targeting.NearestHostileInFate(fate.FateId, avoidMob, priorityTarget);
         // The mob is the GOAL only once we are INSIDE the ring -- outside it we deliberately route to
         // the centre first (see the block above). FATE membership is by the mob's own FateId, NOT ring
         // geometry, so `enemy` is non-null from well outside the ring: keying the stall tracker, the
@@ -718,26 +719,44 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         //     Attack1 mark hands BossMod Reborn a clear priority target.
         if (ctx.Rotation.OwnsFateTargeting)
         {
-            // Re-apply the FATE config (re-arms the FATE-scoped TargetFreely override that Disable
-            // clears while approaching) and keep RSR in Auto -- both edge/dedup-guarded, so per-tick
-            // calls are cheap. No SetTarget, no /enemysign: RSR picks and pulls the FATE mobs.
-            ctx.Rotation.ConfigureForFate();
-            ctx.Rotation.EnableAuto();
+            // Normally RSR owns FATE targeting. The exception is a FATE with an authored objective
+            // object (633 起风珠): RSR's nearest-mob pick can spend the whole timer on guards that do
+            // not count, so hard-target that object and put RSR in Manual for it. Once it is gone the
+            // normal Auto path resumes for the spawned Swiftbeaks.
+            var priorityEngaged = !string.IsNullOrEmpty(priorityTarget)
+                && ctx.Targeting.EngageNearestHostileInFate(fate.FateId, avoidMob, priorityTarget);
+            if (priorityEngaged)
+            {
+                MarkTarget();
+                ctx.Rotation.EnableManual();
+                if (_engageLoggedId != 2)
+                {
+                    _engageLoggedId = 2;
+                    DebugLog.Info($"FATE {fate.FateId}: RSR switched to Manual for priority target '{priorityTarget}'.");
+                }
+            }
+            else
+            {
+                // Re-apply the FATE config (re-arms the FATE-scoped TargetFreely override that Disable
+                // clears while approaching) and keep RSR in Auto -- both edge/dedup-guarded, so per-tick
+                // calls are cheap. No SetTarget, no /enemysign: RSR picks and pulls the FATE mobs.
+                ctx.Rotation.ConfigureForFate();
+                ctx.Rotation.EnableAuto();
+                if (_engageLoggedId != 1)
+                {
+                    _engageLoggedId = 1; // once-per-engage marker (RSR owns targeting -> no per-mob id)
+                    DebugLog.Info($"FATE {fate.FateId}: RSR owns targeting (synced={GameState.IsSyncedToCurrentFate()}, " +
+                        $"inRing={GameState.CurrentFateId() == fate.FateId}); Auto mode on, letting RSR pick FATE mobs.");
+                }
+            }
             Combat.CombatAssist.Engage(ctx); // chocobo + BossMod Reborn avoidance
             // No FATE mob loaded right now (between waves): relax the engage latch, exactly as the
             // backend-targets path does in its no-mob branch, so the NEXT mob is approached to tight
-            // melee range rather than held at the looser hysteresis band. RSR stays in Auto (a
-            // harmless idle) so it opens the instant a mob streams into range.
+            // melee range rather than held at the looser hysteresis band.
             if (enemy == null)
                 _engaging = false;
-            if (_engageLoggedId != 1)
-            {
-                _engageLoggedId = 1; // once-per-engage marker (RSR owns targeting -> no per-mob id)
-                DebugLog.Info($"FATE {fate.FateId}: RSR owns targeting (synced={GameState.IsSyncedToCurrentFate()}, " +
-                    $"inRing={GameState.CurrentFateId() == fate.FateId}); Auto mode on, letting RSR pick FATE mobs.");
-            }
         }
-        else if (ctx.Targeting.EngageNearestHostileInFate(fate.FateId, avoidMob))
+        else if (ctx.Targeting.EngageNearestHostileInFate(fate.FateId, avoidMob, priorityTarget))
         {
             // Attack1-mark the FATE mob (via the game chat box, like the kill grind's /enemysign) so
             // the backend prioritises attacking THIS mob rather than idling next to it -- the marker

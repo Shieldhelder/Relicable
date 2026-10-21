@@ -121,12 +121,12 @@ public sealed class Targeting
     // avoidId: a mob the caller judged unreachable (it could not close on it), skipped for a
     // cooldown so the approach picks a different FATE mob -- or falls back to the ring centre --
     // instead of pathing at an unreachable one forever. Same escape the kill grind's _stuckId gives.
-    public IGameObject? NearestHostileInFate(ushort fateId, ulong avoidId = 0)
+    public IGameObject? NearestHostileInFate(ushort fateId, ulong avoidId = 0, string? priorityName = null)
     {
         if (fateId == 0)
             return null;
         var me = _provider.PlayerPosition;
-        return _provider.Objects
+        var candidates = _provider.Objects
             .Where(o => o.ObjectKind == ObjectKind.BattleNpc)
             .Where(IsAttackable)
             .Where(o => MobFateId(o) == fateId)
@@ -141,6 +141,22 @@ public sealed class Targeting
             // enemy reads yellow and passes, while friendly (green) guards are dropped. Same guard the leve
             // path already applies for director-linked friendly combatants (see FindNearestLeveObjective).
             .Where(o => o.IsHostile())
+            .ToList();
+
+        // Some FATEs are won by breaking a named objective object (e.g. 633 起风珠) while ordinary
+        // guards are still up. Prefer that name outright; if it is not loaded, fall back to the
+        // nearest hostile so the FATE still makes progress between spawns.
+        if (!string.IsNullOrEmpty(priorityName))
+        {
+            var priority = candidates
+                .Where(o => string.Equals(o.Name.TextValue, priorityName, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(o => Vector3.DistanceSquared(me, o.Position))
+                .FirstOrDefault();
+            if (priority != null)
+                return priority;
+        }
+
+        return candidates
             .OrderBy(o => Vector3.DistanceSquared(me, o.Position))
             .FirstOrDefault();
     }
@@ -150,9 +166,9 @@ public sealed class Targeting
     // unreachable is exactly the one that must not then be hard-targeted here just because it is
     // nearest in 3D (a mob hovering above us is close but unhittable), which would put us straight
     // back in the stuck state the blacklist exists to escape.
-    public bool EngageNearestHostileInFate(ushort fateId, ulong avoidId = 0)
+    public bool EngageNearestHostileInFate(ushort fateId, ulong avoidId = 0, string? priorityName = null)
     {
-        var t = NearestHostileInFate(fateId, avoidId);
+        var t = NearestHostileInFate(fateId, avoidId, priorityName);
         if (t == null)
             return false;
         _provider.SetTarget(t);
