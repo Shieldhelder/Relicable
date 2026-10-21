@@ -368,7 +368,8 @@ internal static unsafe class LeveBoard
         //    SelectString is a per-leve picker inside the collection flow -> pick the completed target.
         if (TryGetAddonMaster<AddonMaster.SelectString>(CategoryAddon, out var ss) && ss.IsAddonReady)
         {
-            if (DialogueMenu.SelectByTextSafe(CategoryAddon, "Collect Reward"))
+            if (DialogueMenu.SelectByTextSafe(CategoryAddon, "领取报酬")
+                || DialogueMenu.SelectByTextSafe(CategoryAddon, "Collect Reward"))
                 return true;
             if (!string.IsNullOrEmpty(targetLeveName) && DialogueMenu.SelectByTextSafe(CategoryAddon, targetLeveName!))
                 return true;
