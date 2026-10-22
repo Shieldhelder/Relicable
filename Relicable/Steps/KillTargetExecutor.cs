@@ -324,14 +324,18 @@ public sealed class KillTargetExecutor : ITaskExecutor
         // Travel resumes automatically once combat ends.
         var defenderId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
         var mePos = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
-        var relicLockId = haveTarget ? _travelLockId : 0;
-        var aggressor = ctx.Targeting.FindNearestAggressor(
-            defenderId, relicLockId, Combat.Companion.CompanionId());
-        // A far-away aggressor (or a stale enmity entry left over from a previous zone) must not
-        // pull a mounted character out of the sky. Only land for something we can actually fight
-        // from here; otherwise keep travelling to the (very distant) target.
-        var aggressorClose = aggressor != null
-            && Vector3.Distance(mePos, aggressor.Position) <= EngageRangeFor(aggressor) + 10f;
+        // Nameplate colour is the enmity record, not TargetObjectId: an add whose target flickers
+        // to a summon/another player, or a ranged add already engaged with us, must still count.
+        // Only scan while actually in combat; outside it there is nothing to defend against.
+        IGameObject? aggressor = null;
+        var aggressorClose = false;
+        if (Plugin.Condition[ConditionFlag.InCombat])
+        {
+            aggressor = ctx.Targeting.FindNearestAggroedEnemy(
+                defenderId, Combat.Companion.CompanionId(), 50f, GameState.CurrentFateId());
+            aggressorClose = aggressor != null
+                && Vector3.Distance(mePos, aggressor.Position) <= EngageRangeFor(aggressor) + 10f;
+        }
 
         // InCombat can outlive the actual aggressor (a DoT/lingering flag, a mob that died while
         // the flag drained). Do NOT dismount for that: a mounted player heading to a distant
@@ -356,8 +360,9 @@ public sealed class KillTargetExecutor : ITaskExecutor
             // with the AI off) nothing else moves us, so a melee job could never reach it and it would
             // never die -- the "won't auto-move to the aggroed target, ranged enemy won't die" report.
             // The rotation stays on while closing so a ranged job still fires en route.
-            if (ctx.Targeting.EngageAggressor(defenderId, relicLockId, Combat.Companion.CompanionId()))
+            if (aggressor != null)
             {
+                ctx.Targeting.SetTarget(aggressor);
                 // A real ADD fight pauses the approach, so keep the stall clock fresh -- but ONLY
                 // here. Refreshing it for every in-combat tick (it used to sit at the top of this
                 // branch) made the unreachable-mob guard below permanently unreachable: an aggressor
@@ -370,7 +375,7 @@ public sealed class KillTargetExecutor : ITaskExecutor
                 ctx.Rotation.EnableManual();
                 Combat.CombatAssist.Engage(ctx);
                 var self = Plugin.ObjectTable.LocalPlayer?.Position ?? mobPos;
-                var add = Plugin.TargetManager.Target;
+                var add = aggressor;
                 if (add != null && Vector3.Distance(self, add.Position) > EngageRangeFor(add))
                 {
                     Log($"add aggroed at range; closing to reach it while fighting ({Combat.EngageBand.RoleLabel()})");

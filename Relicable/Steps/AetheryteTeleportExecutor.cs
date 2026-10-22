@@ -112,12 +112,23 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         // Already in the destination zone: this teleport step has nothing to do. Check BEFORE the
         // landing branch -- otherwise a mounted player is forced through land/dismount only for the
         // next travel step to mount again (the observed dismount -> remount -> fly sequence).
-        if (!_resolved && Teleporter.SafeToQuery()
-            && Teleporter.TryGetDestinationTerritory(step.AetheryteId, out var hereTerritory)
-            && Teleporter.InTerritory(hereTerritory))
+        // Keep the same SafeSettleMs gate as the real resolve below: UpdateAetheryteList faults if
+        // it is queried in the first frames after a zone load.
+        if (!_resolved && Teleporter.SafeToQuery())
         {
-            DebugLog.Verbose($"Teleport: already in territory {hereTerritory}; skipping without dismounting");
-            return ExecutorStatus.Complete;
+            if (_safeSince == 0)
+                _safeSince = now;
+            if (now - _safeSince >= SafeSettleMs
+                && Teleporter.TryGetDestinationTerritory(step.AetheryteId, out var hereTerritory)
+                && Teleporter.InTerritory(hereTerritory))
+            {
+                DebugLog.Verbose($"Teleport: already in territory {hereTerritory}; skipping without dismounting");
+                return ExecutorStatus.Complete;
+            }
+        }
+        else if (!Teleporter.SafeToQuery())
+        {
+            _safeSince = 0;
         }
 
         // LANDING COMES BEFORE THE NAVMESH STOP. While mounted/in flight/diving the teleport cast
