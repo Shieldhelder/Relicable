@@ -322,7 +322,17 @@ public sealed class KillTargetExecutor : ITaskExecutor
         // retaliate nor target the attacker. Ground first (RSR cannot act while
         // mounted or airborne), then target the threat and run RSR in Manual mode.
         // Travel resumes automatically once combat ends.
+        var defenderId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
+        var relicLockId = haveTarget ? _travelLockId : 0;
+        var aggressor = ctx.Targeting.FindNearestAggressor(
+            defenderId, relicLockId, Combat.Companion.CompanionId());
+
+        // InCombat can outlive the actual aggressor (a DoT/lingering flag, a mob that died while
+        // the flag drained). Do NOT dismount for that: a mounted player heading to a distant
+        // destination was being forced through dismount -> remount -> fly after a reload. Only
+        // land when something is actually on us (or the intended target is already in melee).
         if (Plugin.Condition[ConditionFlag.InCombat]
+            && aggressor != null
             && !(haveTarget && mobDist <= EngageRangeFor(Plugin.TargetManager.Target)))
         {
             if (!Combat.Mount.IsGrounded())
@@ -340,9 +350,7 @@ public sealed class KillTargetExecutor : ITaskExecutor
             // with the AI off) nothing else moves us, so a melee job could never reach it and it would
             // never die -- the "won't auto-move to the aggroed target, ranged enemy won't die" report.
             // The rotation stays on while closing so a ranged job still fires en route.
-            var defenderId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
-            var relicId = haveTarget ? (Plugin.TargetManager.Target?.GameObjectId ?? 0) : 0;
-            if (ctx.Targeting.EngageAggressor(defenderId, relicId, Combat.Companion.CompanionId()))
+            if (ctx.Targeting.EngageAggressor(defenderId, relicLockId, Combat.Companion.CompanionId()))
             {
                 // A real ADD fight pauses the approach, so keep the stall clock fresh -- but ONLY
                 // here. Refreshing it for every in-combat tick (it used to sit at the top of this
