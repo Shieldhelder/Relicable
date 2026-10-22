@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Dalamud.Game.ClientState.Conditions;
 using ECommons;                    // GetText / ContainsAny (GenericHelpers, namespace ECommons)
 using ECommons.EzSharedDataManager; // EzSharedData.TryGet ("YesAlready.StopRequests")
 using ECommons.ExcelServices.Sheets; // QuestDialogueText (leve/LeveDirector)
@@ -52,6 +53,13 @@ internal static class LeveReturn
     private static long _activeUntil;
     private static bool _suppressed;
 
+    // After we click Yes on the return prompt the game teleports us; the collection state machine
+    // (StartLeveExecutor -> NpcInteractor) must not re-issue vnav during that cast/loading screen.
+    // Extended while BetweenAreas is set, so a slow load still holds navigation.
+    private const long ReturnNavigationHoldMs = 4000;
+    private static long _navigationHoldUntil;
+    public static bool NavigationHold => Environment.TickCount64 < _navigationHoldUntil;
+
     // leve/LeveDirector rows 0 & 1 are the return-prompt director lines Battlevest matches for its
     // isLeveFinish check. Row 0 ("Return to the levemete at <place>?") is a TEMPLATE with a settlement-
     // name macro mid-string, so we read only the FIRST text payload (GetText(true)) -> the stable prefix
@@ -95,6 +103,11 @@ internal static class LeveReturn
     // YesAlready stop-request (once).
     public static void Tick()
     {
+        if (Plugin.Condition[ConditionFlag.BetweenAreas]
+            || Plugin.Condition[ConditionFlag.BetweenAreas51]
+            || Plugin.ObjectTable.LocalPlayer == null)
+            _navigationHoldUntil = Environment.TickCount64 + 1000;
+
         if (Environment.TickCount64 <= _activeUntil)
         {
             Suppress();
@@ -119,6 +132,7 @@ internal static class LeveReturn
             return false;
 
         m.Yes();
+        _navigationHoldUntil = Environment.TickCount64 + ReturnNavigationHoldMs;
         DebugLog.Verbose("LeveReturn: accepted the return-to-aetheryte prompt");
         return true;
     }

@@ -69,6 +69,21 @@ internal sealed class NpcInteractor
         if (_phase is InteractionPhase.Done or InteractionPhase.Failed)
             return _phase;
 
+        // The leve-return prompt teleports us back to the levemete. StartLeveExecutor switches to
+        // its collection state the same moment LeveRunner stops, and this interactor used to issue
+        // MoveCloseTo during that cast/loading screen -- overwriting the runner's Stop() and sending
+        // a path from the old zone. Hold navigation until the return teleport has settled.
+        if (_phase is InteractionPhase.Locating or InteractionPhase.Approaching
+            && (LeveReturn.NavigationHold
+                || Plugin.Condition[ConditionFlag.BetweenAreas]
+                || Plugin.Condition[ConditionFlag.BetweenAreas51]
+                || Plugin.ObjectTable.LocalPlayer == null))
+        {
+            ctx.Navmesh.Stop();
+            _startTicks = Environment.TickCount64; // loading is not an interaction timeout
+            return _phase;
+        }
+
         // While the zone navmesh is still building we cannot path to the NPC; hold and
         // keep the build time from counting against the timeout. A freshly
         // teleported-to zone can take a while to build on first visit, and otherwise
