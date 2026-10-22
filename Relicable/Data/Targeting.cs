@@ -99,7 +99,7 @@ public sealed class Targeting
         return _provider.Objects
             .Where(o => o.ObjectKind == ObjectKind.BattleNpc)
             .Where(IsAttackable)
-            .Where(o => !fateBound || IsInFate(o))
+            .Where(o => fateBound ? IsInFate(o) : MobFateId(o) == 0)
             // HOSTILE only, for the same reason as NearestHostileInFate: FATE-ring membership does not
             // imply enemy, so a friendly allied guard standing in the ring must not be targeted. The
             // nameplate-colour check drops green friendlies while keeping unengaged enemies (yellow).

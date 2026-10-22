@@ -945,12 +945,17 @@ internal sealed unsafe class LeveRunner
         var me = Plugin.ObjectTable.LocalPlayer?.Position ?? _pos;
         var route = _escort!;
 
-        // 1) Clear a nearby ambush before dragging the hound onward. The ambushers are leve
-        //    objective mobs and, like the fight-leve enemies, do not aggro at level -- so find them
-        //    by the leve marker (not by aggression), gated on distance so a far one does not pull us
-        //    off the route, and pull them in Manual just like RunFight.
-        var threat = ctx.Targeting.FindNearestLeveObjective();
-        if (threat != null && Vector3.Distance(me, threat.Position) <= EscortEngageRange)
+        // 1) Clear anything hostile near us or the hound before dragging it onward. Director-owned
+        //    ambushers are found by the leve marker; a plain overworld roadblock (e.g. the 49级 石蜥蜴
+        //    on 引导任务：失踪的警犬) has no leve linkage and never aggros the player, so the old
+        //    marker-only finder walked straight past it and the hound could not advance. Gate both on
+        //    distance so an unrelated distant mob does not pull us off the route.
+        var hound = ctx.Targeting.FindNamed(route.EscortNpcName);
+        var threat = ctx.Targeting.FindNearestLeveObjective()
+                     ?? ctx.Targeting.NearestHostile(false);
+        if (threat != null
+            && (Vector3.Distance(me, threat.Position) <= EscortEngageRange
+                || (hound != null && Vector3.Distance(hound.Position, threat.Position) <= EscortEngageRange)))
         {
             _resumeBeckon = true; // the hound stops while we fight -> force a beckon on resume
             EngageLeveObjective(ctx, threat);
@@ -971,7 +976,6 @@ internal sealed unsafe class LeveRunner
         // hound once we target it.
         ctx.Rotation.Disable();
 
-        var hound = ctx.Targeting.FindNamed(route.EscortNpcName);
         if (hound == null)
         {
             // Not loaded / name mismatch: walk the route anyway (it may auto-follow), but say so once.
