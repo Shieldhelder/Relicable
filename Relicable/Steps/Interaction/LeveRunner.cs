@@ -115,6 +115,8 @@ internal sealed unsafe class LeveRunner
     // ---- Escort leves ----
     private const float EscortArrive = 4.0f;        // advance to the next waypoint within this
     private const float EscortEngageRange = 15.0f;  // only break to fight a hostile this close
+    private const float EscortNpcDefendRange = 40.0f; // a mob attacking the escort NPC is worth going back for
+    private const float EscortBeckonRange = 10.0f;  // /beckon is rejected past this; walk back first
     // Hound-lag HYSTERESIS, and the two bands are the fix for the reported "extremely janky, moves
     // in tiny steps". There used to be one 8y threshold with an unconditional Stop() on the far
     // side of it -- but an escort NPC follows at roughly player pace, so the gap sits ON that
@@ -951,6 +953,21 @@ internal sealed unsafe class LeveRunner
         //    marker-only finder walked straight past it and the hound could not advance. Gate both on
         //    distance so an unrelated distant mob does not pull us off the route.
         var hound = ctx.Targeting.FindNamed(route.EscortNpcName);
+        var meId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
+
+        // A mob can be chewing on the escort NPC without ever targeting us; DefendSelf only sees
+        // player/chocobo aggressors, so check the hound's own attacker directly.
+        var npcAggressor = hound != null
+            ? ctx.Targeting.FindNearestAggressor(meId, 0, hound.GameObjectId)
+            : null;
+        if (npcAggressor != null
+            && Vector3.Distance(me, npcAggressor.Position) <= EscortNpcDefendRange)
+        {
+            _resumeBeckon = true;
+            EngageLeveObjective(ctx, npcAggressor);
+            return;
+        }
+
         var threat = ctx.Targeting.FindNearestLeveObjective()
                      ?? ctx.Targeting.NearestHostile(false);
         if (threat != null
@@ -989,6 +1006,17 @@ internal sealed unsafe class LeveRunner
         {
             _warnedNoHound = false;
             var gap = Vector3.Distance(me, hound.Position);
+
+            // After chasing a roadblock away from the route the hound is often left far behind.
+            // /beckon silently refuses past its range ("距离太远"), so return to the hound first and
+            // only beckon once it is close enough -- the reported post-kill beckon spam.
+            if (gap > EscortBeckonRange)
+            {
+                StopEscort(ctx);
+                ctx.Navmesh.MoveCloseTo(hound.Position, false, EscortBeckonRange - 1.0f);
+                return;
+            }
+
             // Two bands, not one threshold -- see HoundLagDistance. Crossing the far one starts the
             // wait; only crossing the near one ends it, so a hound trailing at walking pace cannot
             // flip us between moving and stopped every frame.
@@ -1167,6 +1195,9 @@ internal sealed unsafe class LeveRunner
     // registered commands and would silently drop a game emote like /beckon.
     private void Beckon(ExecutionContext ctx, IGameObject hound, bool force)
     {
+        var me = Plugin.ObjectTable.LocalPlayer?.Position;
+        if (me == null || Vector3.Distance(me.Value, hound.Position) > EscortBeckonRange)
+            return; // out of emote range: RunEscort walks back first
         var now = Environment.TickCount64;
         if (!force && now - _beckonThrottle < BeckonThrottleMs)
             return;
