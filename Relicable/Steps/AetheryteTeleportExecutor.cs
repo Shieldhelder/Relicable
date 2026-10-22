@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
@@ -67,6 +68,8 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     private long _lastAttemptTicks;
     private bool _castSeen;   // the Teleport cast was observed since the last attempt
     private long _arrivedSince; // settle clock after the destination zone finishes loading
+    private Vector3 _originPosition; // pre-teleport position; catches a stale object-table read
+    private bool _originCaptured;
     private long _stateLog;
     private long _combatSince; // when we started waiting for combat to drop (0 = not waiting)
     // CombatAssist.DefendSelf's per-caller latch: the id we last armed the backend for, so the mode
@@ -85,6 +88,8 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         _safeSince = 0;
         _castSeen = false;
         _arrivedSince = 0;
+        _originPosition = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
+        _originCaptured = Plugin.ObjectTable.LocalPlayer != null;
         _stateLog = 0;
         _combatSince = 0;
         _defendArmedId = 0;
@@ -189,6 +194,16 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         {
             if (_arrivedSince == 0)
                 _arrivedSince = Environment.TickCount64;
+
+            // The territory flips before the object table does. Completing on territory alone lets
+            // the next step path from the OLD zone's coordinates, which is the vnav jerk after the
+            // black screen. Wait until the player position actually moved, with a bounded fallback.
+            var p = Plugin.ObjectTable.LocalPlayer?.Position;
+            var stalePosition = _originCaptured && p is { } pp
+                                && Vector3.Distance(pp, _originPosition) < 1.0f;
+            if (stalePosition && Environment.TickCount64 - _arrivedSince < 5000)
+                return ExecutorStatus.InProgress;
+
             if (Environment.TickCount64 - _arrivedSince < ArrivalSettleMs)
                 return ExecutorStatus.InProgress;
             DebugLog.Verbose($"Teleport: arrived in territory {_destTerritory}");

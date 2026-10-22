@@ -1063,8 +1063,11 @@ internal sealed unsafe class LeveRunner
 
         if (_wpIndex >= route.Waypoints.Count)
         {
-            // At the final point: hold and keep beckoning until the leve completes.
+            // At the final point: hold and keep beckoning until the leve completes. Re-assert Stop
+            // while waiting: a single Stop can be lost across the completion fade, and the next
+            // step then starts from a still-active path (the reported post-escort vnav jerk).
             StopEscort(ctx);
+            KeepNavStopped(ctx);
             return;
         }
 
