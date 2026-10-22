@@ -38,8 +38,19 @@ internal static unsafe class Flight
     // (the test is horizontal, the caves span a range of heights).
     private static Vector3[]? _noFlyCenters;
 
-    public static bool Allowed(ExecutionContext ctx)
+    // Zone/config gate only. Kept separate because some callers report it as "fly allowed here";
+    // the actual MOVE gate below additionally requires us to be mounted (or already airborne).
+    public static bool ZoneAllowsFlight(ExecutionContext ctx)
         => ctx.Config.AllowFlight && CanFlyHere() && !InNoFlyArea();
+
+    // Gate for handing vnav a fly=true path. A grounded, UN-mounted character cannot follow a 3D
+    // flight path; if a mount summon was interrupted (e.g. an add hit us), continuing to ask for
+    // fly paths is how the old code ended up spamming fly while still on foot. Only mounted or
+    // already-airborne characters may fly.
+    public static bool Allowed(ExecutionContext ctx)
+        => ZoneAllowsFlight(ctx)
+           && (Plugin.Condition[ConditionFlag.Mounted]
+               || Plugin.Condition[ConditionFlag.InFlight]);
 
     // Minimum remaining travel (yalms) worth FLYING. Deliberately higher than the MOUNT threshold
     // (Combat.Mount.MinDistance, 30y): a takeoff plus a landing costs a few seconds, so a short hop
@@ -65,17 +76,17 @@ internal static unsafe class Flight
     // guarding against (a grounded, UN-mounted character cannot follow a 3D flight path, so vnav
     // gives up short of the target):
     //   * already airborne  -> keep flying, so a path is never flipped to the ground mesh mid-air;
-    //   * otherwise fly only when flight is permitted here (Allowed), the leg is long enough to be
-    //     worth a takeoff, AND we are actually MOUNTED -- the one state in which vnav's jump can
-    //     put us in the air.
-    // Callers pair this with Combat.Mount.EnsureMounted(ctx, distance) on the SAME tick: the first
-    // ticks path on the ground while the mount is being summoned, then Mounted flips, the fly flag
-    // changes, and MoveCloseTo re-issues the request as a flight path (which triggers the takeoff).
+    //   * otherwise fly only when the zone permits flight (ZoneAllowsFlight), the leg is long enough
+    //     to be worth a takeoff, AND we are actually MOUNTED -- the one state in which vnav's jump
+    //     can put us in the air.
+    // Callers pair this with Combat.Mount.EnsureMounted(ctx, distance) on the SAME tick. A mount
+    // summon holds navigation (Mount.IsSummoning), so the first path issued after it is a flight
+    // path rather than a ground path that has to be replaced a tick later.
     public static bool ShouldFly(ExecutionContext ctx, float distance)
     {
         if (Plugin.Condition[ConditionFlag.InFlight])
             return true;
-        if (distance < MinFlyDistance || !Allowed(ctx))
+        if (distance < MinFlyDistance || !ZoneAllowsFlight(ctx))
             return false;
         return Plugin.Condition[ConditionFlag.Mounted];
     }
