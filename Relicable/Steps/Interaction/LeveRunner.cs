@@ -314,6 +314,7 @@ internal sealed unsafe class LeveRunner
                 // afterwards ("teleported back, then the mesh runs me back to the leve").
                 ctx.Navmesh.Stop();
                 ctx.Rotation.Disable();
+                LeveReturn.HoldNavigation();
                 _completeDeadline = Environment.TickCount64 + CompleteGraceMs;
                 _lastCompletionStop = Environment.TickCount64;
             }
@@ -583,7 +584,15 @@ internal sealed unsafe class LeveRunner
         // Hold at the anchor on foot; the outer Tick finishes when the leve leaves the accepted list.
         // Never fly: Phase.Fight has already grounded us and a fly-move would re-mount and fight the
         // dismount. The anchor is the leve start, so it is always close.
-        if (Vector3.Distance(me, _pos) > ArriveRange)
+        //
+        // Once the leve was active (_sawBound), do NOT walk back to the anchor here. After the last
+        // kill the game keeps BoundByDuty/accepted set for a few seconds while the completion banner
+        // plays; this fallback kept issuing MoveCloseTo to the anchor and that path is what survived
+        // into the black screen. Hold in place and let the next wave (if any) stream in; the next
+        // objective is picked up by the finder above.
+        if (_sawBound)
+            ctx.Navmesh.Stop();
+        else if (Vector3.Distance(me, _pos) > ArriveRange)
             ctx.Navmesh.MoveCloseTo(_pos, false, ArriveRange - 1.0f);
         else
             ctx.Navmesh.Stop();

@@ -60,6 +60,9 @@ internal static class LeveReturn
     private static long _navigationHoldUntil;
     public static bool NavigationHold => Environment.TickCount64 < _navigationHoldUntil;
 
+    public static void HoldNavigation()
+        => _navigationHoldUntil = Environment.TickCount64 + ReturnNavigationHoldMs;
+
     // leve/LeveDirector rows 0 & 1 are the return-prompt director lines Battlevest matches for its
     // isLeveFinish check. Row 0 ("Return to the levemete at <place>?") is a TEMPLATE with a settlement-
     // name macro mid-string, so we read only the FIRST text payload (GetText(true)) -> the stable prefix
