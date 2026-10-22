@@ -108,6 +108,11 @@ public sealed class NavmeshIpc
 
     public void MoveCloseTo(Vector3 dest, bool fly, float range)
     {
+        // Mount Roulette was just issued: stand still until the mount exists instead of
+        // starting a walking path that the next tick has to replace with a flying one.
+        if (Steps.Combat.Mount.IsSummoning)
+            return;
+
         // A pathfind is still being computed. Issuing another now is what produces
         // vnav's "Pathfinding task is in progress" error, so wait for it to finish
         // before sending a new request.

@@ -21,12 +21,21 @@ internal static unsafe class Mount
 
     private static long _last;
     private static long _lastDismount;
+    private static long _summoningUntil;
     private static long _landingUntil;
     private static bool _landingActive;
 
     // True while a landing sequence is in progress. Other travel code must not summon a mount
     // during this window, or it fights the descent (mount -> dismount -> mount).
     public static bool Landing => Environment.TickCount64 < _landingUntil;
+
+    // True between issuing Mount Roulette and the mount actually appearing. MoveCloseTo consults
+    // this so a long leg does not first lay down a walking path (that path is what produced the
+    // ugly move -> fly repath and the model clipping while the character was halfway mounted).
+    public static bool IsSummoning
+        => Environment.TickCount64 < _summoningUntil
+           && !Plugin.Condition[ConditionFlag.Mounted]
+           && !Plugin.Condition[ConditionFlag.InFlight];
 
     // Mount up when the remaining travel distance is long, mounting is allowed, and
     // the character is not already mounted or otherwise busy.
@@ -56,8 +65,16 @@ internal static unsafe class Mount
         var am = ActionManager.Instance();
         if (am != null)
         {
-            am->UseAction(ActionType.GeneralAction, MountRouletteGeneralAction);
-            DebugLog.Verbose("Mount: summoning (Mount Roulette)");
+            var issued = am->UseAction(ActionType.GeneralAction, MountRouletteGeneralAction);
+            DebugLog.Verbose($"Mount: summoning (Mount Roulette) -> {issued}");
+            if (issued)
+            {
+                // Hold navigation until the mount is actually up. Without this the caller's
+                // MoveCloseTo(fly=false) starts walking for the mount cast, then the next tick
+                // flips to a flying path -- the move -> fly transition and its clipping.
+                _summoningUntil = Environment.TickCount64 + 3000;
+                ctx.Navmesh.Stop();
+            }
         }
     }
 
