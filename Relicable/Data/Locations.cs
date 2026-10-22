@@ -75,56 +75,74 @@ public static class Locations
 
     // The teleport aetheryte in `territory` whose world position is nearest to `worldTarget`, and
     // that aetheryte's world position (X, 0, Z). Aetheryte coordinates are not stored on the
-    // Aetheryte row; they come from the MapMarker sheet (DataType 3, DataKey = aetheryte row) the
-    // same way Lifestream locates them, run through the SAME map->world transform
-    // BraveBookPositions uses (MapLinkPayload raw / 1000) so the result shares Relicable's world
-    // space and distances compare directly. Null when the territory has no teleportable aetheryte or
-    // its map marker cannot be resolved.
-    public static (uint AetheryteId, Vector3 World)? NearestAetheryteToWorld(uint territory, uint mapId, Vector3 worldTarget)
+    // Aetheryte row; they come from the MapMarker sheet (DataType 3, DataKey = aetheryte row), and
+    // each marker is converted with ITS OWN Map row. ARR overworld zones span several map sheets
+    // with different SizeFactor/Offset values, so using one zone-level mapId for every marker (the
+    // old code) could rank the far aetheryte as nearest. Null when no marker resolves.
+    public static (uint AetheryteId, Vector3 World)? NearestAetheryteToWorld(
+        uint territory, uint mapId, Vector3 worldTarget)
     {
-        if (territory == 0 || mapId == 0)
+        if (territory == 0)
             return null;
         try
         {
-            var map = Plugin.DataManager.GetExcelSheet<Map>().GetRowOrDefault(mapId);
-            var scale = map?.SizeFactor ?? 100;
+            // Resolve every aetheryte marker using ITS OWN Map row, not one zone-level mapId.
+            // ARR overworld territories are split across several map sheets with different
+            // SizeFactor/Offset values; converting all markers with a single scale (the old code)
+            // could put the near aetheryte farther away and make the search pick the far one.
+            var mapSheet = Plugin.DataManager.GetExcelSheet<Map>();
             var markers = Plugin.DataManager.GetSubrowExcelSheet<MapMarker>();
+            var positions = new Dictionary<uint, Vector3>();
+
+            foreach (var markerRow in markers)
+            {
+                var map = mapSheet.GetRowOrDefault(markerRow.RowId);
+                if (map is not { } m)
+                    continue;
+                var scale = m.SizeFactor / 100f;
+                if (scale <= 0f)
+                    continue;
+
+                foreach (var marker in markerRow)
+                {
+                    if (marker.DataType != 3)
+                        continue;
+                    var id = marker.DataKey.RowId;
+                    if (id == 0 || positions.ContainsKey(id))
+                        continue;
+                    positions[id] = new Vector3(
+                        (marker.X - 1024f) / scale - m.OffsetX,
+                        0f,
+                        (marker.Y - 1024f) / scale - m.OffsetY);
+                }
+            }
 
             (uint Id, Vector3 World)? best = null;
             var bestDist = float.MaxValue;
+            var levelSheet = Plugin.DataManager.GetExcelSheet<Level>();
             foreach (var a in Plugin.DataManager.GetExcelSheet<Aetheryte>())
             {
-                if (!a.IsAetheryte || a.Territory.RowId != territory)
+                if (!a.IsAetheryte || a.Invisible || a.Territory.RowId != territory)
                     continue;
 
-                // The aetheryte's on-map marker (DataType 3 == aetheryte, keyed by its row id).
-                MapMarker marker = default;
-                var found = false;
-                foreach (var sub in markers)
+                if (!positions.TryGetValue(a.RowId, out var world))
                 {
-                    foreach (var m in sub)
+                    // Fallback for clients with a missing marker: the Aetheryte's own Level row.
+                    foreach (var levelRef in a.Level)
                     {
-                        if (m.DataType == 3 && m.DataKey.RowId == a.RowId)
-                        {
-                            marker = m;
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (found)
+                        var level = levelSheet.GetRowOrDefault(levelRef.RowId);
+                        if (level is not { } l)
+                            continue;
+                        world = new Vector3(l.X, 0f, l.Z);
                         break;
+                    }
                 }
-                if (!found)
+                if (world == default)
                     continue;
 
-                var aMapX = ConvertRawPositionToMapCoordinate(marker.X, scale);
-                var aMapY = ConvertRawPositionToMapCoordinate(marker.Y, scale);
-                var link = new MapLinkPayload(territory, mapId, aMapX, aMapY);
-                var world = new Vector3(link.RawX / 1000f, 0f, link.RawY / 1000f);
-
-                var d = Vector3.DistanceSquared(
-                    new Vector3(world.X, 0f, world.Z),
-                    new Vector3(worldTarget.X, 0f, worldTarget.Z));
+                var dx = world.X - worldTarget.X;
+                var dz = world.Z - worldTarget.Z;
+                var d = dx * dx + dz * dz;
                 if (d < bestDist)
                 {
                     bestDist = d;
@@ -134,16 +152,6 @@ public static class Locations
             return best;
         }
         catch { return null; }
-    }
-
-    // Raw-map-marker -> in-game map coordinate conversion. The MapMarker X/Y are stored
-    // in map-pixel units; this yields the human map coordinate (the value shown in-game), which
-    // MapLinkPayload then turns into a world position.
-    private static float ConvertRawPositionToMapCoordinate(int pos, float scale)
-    {
-        var c = scale / 100.0f;
-        var scaledPos = pos * c / 1000.0f;
-        return 41.0f / c * ((scaledPos + 1024.0f) / 2048.0f) + 1.0f;
     }
 
     // The territory whose zone place-name matches, or 0.
