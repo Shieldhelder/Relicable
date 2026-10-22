@@ -126,7 +126,7 @@ public sealed class BravesAcceptExecutor : ITaskExecutor
         // it: a zone-level pick can land you a long walk away).
         var aeth = Locations.NearestAetheryteToWorld(_territory, Locations.MapForTerritory(_territory), _npcPos)
                        ?.AetheryteId
-                   ?? Locations.AetheryteForTerritory(_territory);
+                   ?? Locations.AetheryteForTerritory(_territory, _npcPos);
         if (aeth != 0)
         {
             _teleStep = new StepData { Type = StepType.AetheryteTeleport, AetheryteId = aeth };

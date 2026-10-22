@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using Lumina.Excel.Sheets;
+using Relicable.Data;
 
 namespace Relicable.Steps;
 
@@ -27,7 +28,7 @@ public static class LocationNavigator
         if (territory == 0)
             return;
         GameActions.OpenMapFlag(territory, mapX, mapY);
-        GameActions.TeleportToZone(territory);
+        GameActions.TeleportToZone(territory, MapCoords.MapToWorld(territory, mapX, mapY));
         _pendingTerritory = territory;
         _startTicks = Environment.TickCount64;
         _arrivedTicks = 0;
@@ -43,7 +44,7 @@ public static class LocationNavigator
             return;
         var mapId = Plugin.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(territory)?.Map.RowId ?? 0u;
         MapFlag.SetAndOpen(territory, mapId, world);
-        GameActions.TeleportToZone(territory);
+        GameActions.TeleportToZone(territory, world);
         _pendingTerritory = territory;
         _startTicks = Environment.TickCount64;
         _arrivedTicks = 0;

@@ -96,7 +96,9 @@ public static class QuestPathLoader
                 // player is already in that territory). This mirrors how Questionable travels
                 // to each objective. Duty steps carry an instanced territory with no overworld
                 // aetheryte, so AetheryteForTerritory returns 0 and no teleport is prepended.
-                var aetheryte = s.TerritoryId != 0 ? Locations.AetheryteForTerritory(s.TerritoryId) : 0u;
+                var aetheryte = s.TerritoryId != 0
+                    ? Locations.AetheryteForTerritory(s.TerritoryId, mapped.Position)
+                    : 0u;
                 if (aetheryte != 0)
                     steps.Add(new StepData { Type = StepType.AetheryteTeleport, AetheryteId = aetheryte });
                 steps.Add(mapped);

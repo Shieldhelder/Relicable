@@ -96,7 +96,8 @@ public static class RelicNoteDataGenerator
                 var monsterTerritory = BraveBookPositions.MonsterTerritory(targetRef.RowId);
                 if (monsterTerritory == 0)
                     monsterTerritory = Locations.MonsterTerritory(targetRef.RowId);
-                var monsterAeth = Locations.AetheryteForTerritory(monsterTerritory);
+                var monsterPos = BraveBookPositions.MonsterWorld(targetRef.RowId);
+                var monsterAeth = Locations.AetheryteForTerritory(monsterTerritory, monsterPos);
                 if (monsterAeth != 0)
                     monsterSteps.Add(new() { Type = StepType.AetheryteTeleport, AetheryteId = monsterAeth });
                 // Authored spawn coordinate (BraveBookPositions) so KillTarget can
@@ -106,7 +107,7 @@ public static class RelicNoteDataGenerator
                     Type = StepType.KillTarget,
                     Count = 3,
                     TargetName = monsterName,
-                    Position = BraveBookPositions.MonsterWorld(targetRef.RowId),
+                    Position = monsterPos,
                 });
 
                 result.Add(new RelicObjective
@@ -144,7 +145,8 @@ public static class RelicNoteDataGenerator
                 // ParticipateFate travels to the authored staging spot and waits.
                 var fateSteps = new List<StepData>();
                 var fateTerritory = BraveBookPositions.FateTerritory(fateRef.RowId);
-                var fateAeth = Locations.AetheryteForTerritory(fateTerritory);
+                var fateAeth = Locations.AetheryteForTerritory(
+                    fateTerritory, BraveBookPositions.FateWorld(fateRef.RowId));
                 if (fateAeth != 0)
                     fateSteps.Add(new() { Type = StepType.AetheryteTeleport, AetheryteId = fateAeth });
                 fateSteps.Add(new()
@@ -190,7 +192,7 @@ public static class RelicNoteDataGenerator
                 var lm = Locations.LeveLevemete(leveRef.RowId);
                 if (lm is { } m)
                 {
-                    var leveAeth = Locations.AetheryteForTerritory(m.Territory);
+                    var leveAeth = Locations.AetheryteForTerritory(m.Territory, m.Pos);
                     if (leveAeth != 0)
                         leveSteps.Add(new() { Type = StepType.AetheryteTeleport, AetheryteId = leveAeth });
                     leveSteps.Add(new()

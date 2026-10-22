@@ -224,7 +224,7 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                 {
                     if (Teleporter.IsCasting() || Teleporter.IsZoning() || Teleporter.TeleportRequested())
                         break;
-                    var aeth = Locations.AetheryteForTerritory(flagTerr);
+                    var aeth = Locations.AetheryteForTerritory(flagTerr, flagWorld);
                     if (aeth == 0)
                     {
                         DebugLog.Warn($"TreasureMap: no teleport aetheryte known for treasure territory {flagTerr}");

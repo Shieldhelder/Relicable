@@ -121,7 +121,7 @@ public static class BraveBookNavigator
         {
             // No resolvable aetheryte position: fall back to the plain zone teleport, which itself
             // skips when we are already in the target territory.
-            GameActions.TeleportToZone(territory);
+            GameActions.TeleportToZone(territory, flagWorld);
             return;
         }
 

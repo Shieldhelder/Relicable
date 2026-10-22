@@ -22,5 +22,5 @@ public static class NexusData
 
     // Teleportable aetheryte for the trip to Jalzahn (Fallgourd Float). 0 if unresolved, in which case
     // the executor falls back to plain navigation from wherever the player is.
-    public static uint FallgourdAetheryte => Locations.AetheryteForTerritory(JalzahnTerritory);
+    public static uint FallgourdAetheryte => Locations.AetheryteForTerritory(JalzahnTerritory, JalzahnPosition);
 }

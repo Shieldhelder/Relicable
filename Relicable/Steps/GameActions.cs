@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
@@ -29,11 +30,11 @@ public static unsafe class GameActions
     }
 
     // Teleport to the territory's aetheryte, unless already in that territory.
-    public static void TeleportToZone(uint territory)
+    public static void TeleportToZone(uint territory, Vector3? queuePosition = null)
     {
         if (territory == 0 || Plugin.ClientState.TerritoryType == territory)
             return;
-        var aetheryte = Locations.AetheryteForTerritory(territory);
+        var aetheryte = Locations.AetheryteForTerritory(territory, queuePosition);
         if (aetheryte == 0)
             return;
         try

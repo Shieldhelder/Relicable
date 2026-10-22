@@ -20,13 +20,23 @@ public static class Locations
     private static Dictionary<uint, uint>? _territoryAetheryte;
     private static Dictionary<uint, uint>? _placeNameTerritory;
 
-    // A teleportable aetheryte row id for a territory, or 0 if none. This is just "an" aetheryte in
-    // the zone (the lowest row id), so prefer NearestAetheryteToWorld when a destination is known --
-    // a two-aetheryte zone like Western La Noscea can otherwise land you at the far one.
-    public static uint AetheryteForTerritory(uint territory)
+    // A teleportable aetheryte row id for a territory, or 0 if none. When the caller knows the
+    // objective position, pass it: a two-aetheryte zone (e.g. Western La Noscea: Swiftperch +
+    // Wineport) otherwise always returns the lowest row id, which can be the far one. Without a
+    // position this remains the legacy "any aetheryte" pick.
+    public static uint AetheryteForTerritory(uint territory, Vector3? queuePosition = null)
     {
         EnsureMaps();
-        return territory != 0 && _territoryAetheryte!.TryGetValue(territory, out var a) ? a : 0;
+        if (territory == 0)
+            return 0;
+        if (queuePosition is { } target)
+        {
+            var nearest = NearestAetheryteToWorld(
+                territory, MapForTerritory(territory), target);
+            if (nearest is { } n)
+                return n.AetheryteId;
+        }
+        return _territoryAetheryte!.TryGetValue(territory, out var a) ? a : 0;
     }
 
     // The Map row for a territory, or 0. Needed by anything that converts between world and map
@@ -73,14 +83,14 @@ public static class Locations
 
     private static readonly Dictionary<uint, string> _aetheryteLabels = new();
 
-    // The teleport aetheryte in `territory` whose world position is nearest to `worldTarget`, and
+    // The teleport aetheryte in `territory` whose world position is nearest to `queuePosition`, and
     // that aetheryte's world position (X, 0, Z). Aetheryte coordinates are not stored on the
     // Aetheryte row; they come from the MapMarker sheet (DataType 3, DataKey = aetheryte row), and
     // each marker is converted with ITS OWN Map row. ARR overworld zones span several map sheets
     // with different SizeFactor/Offset values, so using one zone-level mapId for every marker (the
     // old code) could rank the far aetheryte as nearest. Null when no marker resolves.
     public static (uint AetheryteId, Vector3 World)? NearestAetheryteToWorld(
-        uint territory, uint mapId, Vector3 worldTarget)
+        uint territory, uint mapId, Vector3 queuePosition)
     {
         if (territory == 0)
             return null;
@@ -140,8 +150,8 @@ public static class Locations
                 if (world == default)
                     continue;
 
-                var dx = world.X - worldTarget.X;
-                var dz = world.Z - worldTarget.Z;
+                var dx = world.X - queuePosition.X;
+                var dz = world.Z - queuePosition.Z;
                 var d = dx * dx + dz * dz;
                 if (d < bestDist)
                 {

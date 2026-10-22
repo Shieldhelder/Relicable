@@ -147,7 +147,7 @@ public static class BaseRelicHuntGenerator
     //     "Parts 1/2 GlobalParts sequence uncalibrated" note does not affect them.
     private static void AddBrokenWeaponStart(List<RelicObjective> result, RelicJob job, JobRelicData data)
     {
-        var geroltAetheryte = Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory);
+        var geroltAetheryte = Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory, BaseRelicData.GeroltPosition);
 
         // seq 0: accept the relic quest from Gerolt. TextAdvance carries the accept dialogue.
         result.Add(BuildStartObjective(job, 0, "accept",
@@ -259,7 +259,7 @@ public static class BaseRelicHuntGenerator
         if (AnimusBookData.MorDhonaAetheryte != 0)
             steps.Add(new StepData { Type = StepType.AetheryteTeleport, AetheryteId = AnimusBookData.MorDhonaAetheryte });
         steps.Add(new StepData { Type = StepType.BuyRadzOil });
-        var geroltAeth = Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory);
+        var geroltAeth = Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory, BaseRelicData.GeroltPosition);
         if (geroltAeth != 0)
             steps.Add(new StepData { Type = StepType.AetheryteTeleport, AetheryteId = geroltAeth });
         steps.Add(new StepData
@@ -323,7 +323,7 @@ public static class BaseRelicHuntGenerator
         bool unequipRelicFirst = false, bool equipRelicAfter = false)
     {
         var steps = new List<StepData>();
-        var aetheryte = Locations.AetheryteForTerritory(territory);
+        var aetheryte = Locations.AetheryteForTerritory(territory, position);
         if (aetheryte != 0)
             steps.Add(new StepData { Type = StepType.AetheryteTeleport, AetheryteId = aetheryte });
         steps.Add(new StepData
@@ -375,7 +375,9 @@ public static class BaseRelicHuntGenerator
     private static void AddBeastmenObjective(List<RelicObjective> result, RelicJob job, JobRelicData data)
     {
         var territory = data.BeastmenHunt.TerritoryTypeId;
-        var aetheryte = Locations.AetheryteForTerritory(territory);
+        var queuePosition = MapCoords.MapToWorld(territory,
+            data.BeastmenHunt.MapX, data.BeastmenHunt.MapY, data.BeastmenHunt.MapZ);
+        var aetheryte = Locations.AetheryteForTerritory(territory, queuePosition);
 
         var steps = new List<StepData>();
         // Equip the relic BEFORE travelling: the kills only credit while the unfinished weapon is

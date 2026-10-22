@@ -35,8 +35,6 @@ public static class ZetaData
             return;
         _resolved = true;
 
-        _remonAetheryte = Locations.AetheryteForTerritory(RemonTerritory);
-
         try
         {
             var tt = Plugin.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(RemonTerritory);
@@ -53,6 +51,8 @@ public static class ZetaData
         {
             _remonPos = null;
         }
+
+        _remonAetheryte = Locations.AetheryteForTerritory(RemonTerritory, _remonPos);
 
         if (_remonAetheryte == 0)
             Plugin.Log.Warning("Relicable: could not resolve the 雨燕塔殖民地 aetheryte for the Zeta Mahatma attach; the attach step will rely on navigation only.");

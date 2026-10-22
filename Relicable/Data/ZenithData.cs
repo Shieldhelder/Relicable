@@ -48,7 +48,7 @@ public static class ZenithData
     public static Vector3 FurnaceAnchor => BaseRelicData.GeroltPosition;
 
     // Teleportable aetheryte serving Hyrstmill's zone (North Shroud), or 0 when unresolved.
-    public static uint FurnaceAetheryte => Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory);
+    public static uint FurnaceAetheryte => Locations.AetheryteForTerritory(BaseRelicData.GeroltTerritory, BaseRelicData.GeroltPosition);
 
     // Total Thavnairian Mist the weapons currently in the hands need at the Furnace. Sums each
     // weapon's OWN trade cost, so the Paladin's Curtana (2) + Holy Shield (1) come to 3 just as a
