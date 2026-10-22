@@ -323,16 +323,22 @@ public sealed class KillTargetExecutor : ITaskExecutor
         // mounted or airborne), then target the threat and run RSR in Manual mode.
         // Travel resumes automatically once combat ends.
         var defenderId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
+        var mePos = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
         var relicLockId = haveTarget ? _travelLockId : 0;
         var aggressor = ctx.Targeting.FindNearestAggressor(
             defenderId, relicLockId, Combat.Companion.CompanionId());
+        // A far-away aggressor (or a stale enmity entry left over from a previous zone) must not
+        // pull a mounted character out of the sky. Only land for something we can actually fight
+        // from here; otherwise keep travelling to the (very distant) target.
+        var aggressorClose = aggressor != null
+            && Vector3.Distance(mePos, aggressor.Position) <= EngageRangeFor(aggressor) + 10f;
 
         // InCombat can outlive the actual aggressor (a DoT/lingering flag, a mob that died while
         // the flag drained). Do NOT dismount for that: a mounted player heading to a distant
         // destination was being forced through dismount -> remount -> fly after a reload. Only
         // land when something is actually on us (or the intended target is already in melee).
         if (Plugin.Condition[ConditionFlag.InCombat]
-            && aggressor != null
+            && aggressorClose
             && !(haveTarget && mobDist <= EngageRangeFor(Plugin.TargetManager.Target)))
         {
             if (!Combat.Mount.IsGrounded())
