@@ -109,6 +109,17 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
 
         var now = Environment.TickCount64;
 
+        // Already in the destination zone: this teleport step has nothing to do. Check BEFORE the
+        // landing branch -- otherwise a mounted player is forced through land/dismount only for the
+        // next travel step to mount again (the observed dismount -> remount -> fly sequence).
+        if (!_resolved && Teleporter.SafeToQuery()
+            && Teleporter.TryGetDestinationTerritory(step.AetheryteId, out var hereTerritory)
+            && Teleporter.InTerritory(hereTerritory))
+        {
+            DebugLog.Verbose($"Teleport: already in territory {hereTerritory}; skipping without dismounting");
+            return ExecutorStatus.Complete;
+        }
+
         // LANDING COMES BEFORE THE NAVMESH STOP. While mounted/in flight/diving the teleport cast
         // cannot start anyway, and stopping the descent path every tick made LandAndDismount issue
         // a new one immediately: stop -> issue -> stop -> issue, with the character never losing
