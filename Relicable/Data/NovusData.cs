@@ -36,8 +36,8 @@ public static class NovusData
     // Auriana's approach spot, captured in-game as the EXACT vnavmesh WORLD position and used verbatim
     // -- no map-coordinate conversion, which rounds to 0.1 map units (~5 yalms) and staged a couple of
     // yalms off. Y is the real height but only advisory: the interactor / vnavmesh resolve the floor.
-    // (Was the authored map coord (22.7, 6.7) in Mor Dhona, Territory 156.)
-    private static readonly Vector3 AurianaApproachWorld = new(63.143f, 31.288f, -737.786f);
+    // Updated 2026-10-23 10:50 to the spot the player stood on (62.8957, 31.1532, -736.6705).
+    private static readonly Vector3 AurianaApproachWorld = new(62.895714f, 31.153196f, -736.670471f);
     private static Vector3? _aurianaApproach;
 
     // Treasure maps. *ItemId = normal inventory (Item sheet); *KeyId = Key Items

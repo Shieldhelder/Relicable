@@ -76,7 +76,7 @@ public sealed class MateriaPlanner : IMateriaPriceSource, IMateriaStockSource
     // manually-entered per-scroll progress is used unchanged.
     public MateriaRoute ComputeRoute()
     {
-        var scrolls = MateriaCatalog.GetScrolls(_config.NovusWeapon);
+        var scrolls = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config));
 
         // One-time migration of the legacy single-scroll progress into the per-scroll store (under the
         // profile's first scroll -- the only one the old model tracked), then retire the legacy field.
@@ -120,7 +120,7 @@ public sealed class MateriaPlanner : IMateriaPriceSource, IMateriaStockSource
             }
         }
 
-        return MateriaRouteOptimizer.Compute(_config.NovusWeapon, _config.MaxMateriaStats, this,
+        return MateriaRouteOptimizer.Compute(MateriaCatalog.ResolveProfile(_config), _config.MaxMateriaStats, this,
             _config.ScrollProgressByScroll, this);
     }
 

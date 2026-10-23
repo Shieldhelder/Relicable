@@ -273,10 +273,19 @@ public sealed class BravesAcceptExecutor : ITaskExecutor
         if (!throttled)
         {
             _lastAction = Environment.TickCount64;
-            foreach (var addon in MenuAddons)
-                if (DialogueMenu.IsOpen(addon) && DialogueMenu.SelectByTextSafe(addon, _quest))
-                    break;
-            DialogueMenu.ConfirmYes();
+            // Advance the subtitle ourselves: TextAdvance may be off, and then a plain Talk would
+            // sit until the stuck timer. Skipped automatically when a list/confirm is on screen.
+            if (DialogueMenu.ClickTalkIfIdle())
+            {
+                _menuSince = Environment.TickCount64;
+            }
+            else
+            {
+                foreach (var addon in MenuAddons)
+                    if (DialogueMenu.IsOpen(addon) && DialogueMenu.SelectByTextSafe(addon, _quest))
+                        break;
+                DialogueMenu.ConfirmYes();
+            }
         }
         return true;
     }

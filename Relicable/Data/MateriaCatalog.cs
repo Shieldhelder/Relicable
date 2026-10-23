@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Lumina.Excel.Sheets;
+using Relicable.BaseRelic;
 using Relicable.Model;
 
 namespace Relicable.Data;
@@ -15,6 +16,11 @@ public sealed class ScrollSpec
 {
     public string Name { get; init; } = string.Empty;
     public int TotalPoints { get; init; }
+
+    // Needles that identify this scroll's ITEM in the bags (name contains any of them). Paladin
+    // has two scrolls with different item names (圣剑天球书卷 / 圣盾天球书卷), so the meld window
+    // must open the one matching the spec currently being filled, not just the first scroll found.
+    public string[] ItemNameNeedles { get; init; } = new[] { "天球书卷" };
 
     // Materia per grade a stat consumes, in ascending grade order. Index 0 = Grade I.
     public int[] DefaultTiers { get; init; } = Array.Empty<int>();
@@ -238,6 +244,19 @@ public static class MateriaCatalog
 
     // ---- Scroll specifications per weapon profile ----
 
+    // Resolve the effective profile: 标准 is the config default, but a Paladin run needs the
+    // two-scroll profile even when the Novus window dropdown was left at 标准. Without this the
+    // planner only knows the single 75-point scroll and keeps re-opening whichever scroll item is
+    // first in the bags (observed: it kept opening 圣剑天球书卷 and never 圣盾天球书卷).
+    public static NovusWeaponProfile ResolveProfile(Configuration config)
+    {
+        if (config.NovusWeapon != NovusWeaponProfile.Standard)
+            return config.NovusWeapon;
+        return BaseRelicState.ActiveRelicJob() == RelicJob.Paladin
+            ? NovusWeaponProfile.Paladin
+            : config.NovusWeapon;
+    }
+
     public static IReadOnlyList<ScrollSpec> GetScrolls(NovusWeaponProfile profile) => profile switch
     {
         NovusWeaponProfile.Healer => new[] { HealerScroll() },
@@ -247,7 +266,7 @@ public static class MateriaCatalog
 
     private static ScrollSpec StandardScroll() => new()
     {
-        Name = "Novus",
+        Name = "新星",
         TotalPoints = 75,
         DefaultTiers = new[] { 11, 11, 11, 11 },           // cap 44
         TierOverrides = new() { [MateriaType.Piety] = new[] { 11, 11, 9 } }, // cap 31, no Grade IV
@@ -256,7 +275,7 @@ public static class MateriaCatalog
 
     private static ScrollSpec HealerScroll() => new()
     {
-        Name = "Novus (healer)",
+        Name = "新星（治疗）",
         TotalPoints = 75,
         DefaultTiers = new[] { 11, 11, 11, 11 },
         TierOverrides = new()
@@ -269,8 +288,9 @@ public static class MateriaCatalog
 
     private static ScrollSpec CurtanaScroll() => new()
     {
-        Name = "Curtana Novus",
+        Name = "无锋剑柯塔纳·新星",
         TotalPoints = 53,
+        ItemNameNeedles = new[] { "圣剑", "Curtana" },
         DefaultTiers = new[] { 7, 8, 8, 8 },                // cap 31
         // Cap 22: grade III truncated and no grade IV, matching the shape of the other
         // profiles' Piety overrides (standard 44->31, Holy Shield 13->9). The previous
@@ -282,8 +302,9 @@ public static class MateriaCatalog
 
     private static ScrollSpec HolyShieldScroll() => new()
     {
-        Name = "Holy Shield Novus",
+        Name = "神圣盾·新星",
         TotalPoints = 22,
+        ItemNameNeedles = new[] { "圣盾", "Holy Shield" },
         DefaultTiers = new[] { 4, 3, 3, 3 },                // cap 13
         TierOverrides = new() { [MateriaType.Piety] = new[] { 4, 3, 2 } }, // cap 9
         SuccessRates = HolyShieldSuccess,

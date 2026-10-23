@@ -1,5 +1,6 @@
 using System;
 using Dalamud.Game.ClientState.Conditions;
+using Relicable.BaseRelic;
 using Relicable.Model;
 
 namespace Relicable.Steps;
@@ -81,6 +82,11 @@ public sealed class EnterDutyExecutor : ITaskExecutor
     private int _streakLight;
     // Throttle for the one-shot "clearing through the nails" warning once the bail cap is hit.
     private bool _slowClearLogged;
+    // Light farm: last time the relic pair was re-checked outside a duty (0 = never this run), and
+    // when the current "relic is off" stretch began (bounds the re-equip hold so a missing relic
+    // fails via the normal no-progress path instead of hanging here forever).
+    private long _lastRelicEnsure;
+    private long _relicOffSince;
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -200,6 +206,17 @@ public sealed class EnterDutyExecutor : ITaskExecutor
            || Plugin.Condition[ConditionFlag.BoundByDuty56]
            || Plugin.Condition[ConditionFlag.BoundByDuty95];
 
+    // Light credits only while the equipped weapon is a Novus relic, and the Paladin's shield has
+    // its own gauge, so "ready" means the whole held set of the equipped tier is actually on.
+    private static bool LightRelicReady()
+    {
+        if (!GameState.TryGetNexusLight(out _))
+            return false;
+        var stage = GameState.EquippedRelicStage();
+        return stage == RelicStage.None
+            || MultiPieceRelic.EquippedPieceCount(stage) >= GameState.HeldRelicPieceCount(stage);
+    }
+
     // Gate on the post-clear settle: stamps the moment the objective was first seen complete
     // (call it as soon as a completion branch matches) and reports true once ExitDelayMs has
     // elapsed. Until then the caller keeps the step InProgress, holding the run in/at the duty
@@ -233,6 +250,33 @@ public sealed class EnterDutyExecutor : ITaskExecutor
 
         if (!_handedOff)
             return ExecutorStatus.InProgress;
+
+        // Light farm: another plugin's "recommended gear" (AutoDuty/DailyRoutines do this around a
+        // duty) swaps the il110 relic off for il7xx stand-ins, and Light only credits while the
+        // Novus relic is EQUIPPED. Nothing rebuilds it after the EnsureRelicEquipped step has
+        // finished, so put it back whenever we are out of the instance (throttled), holding the
+        // loop briefly rather than burning clears that credit nothing.
+        if (_farm == FarmKind.Light && !BoundByDuty() && !LightRelicReady())
+        {
+            if (_relicOffSince == 0)
+                _relicOffSince = Environment.TickCount64;
+            if (Environment.TickCount64 - _relicOffSince < 20000)
+            {
+                if (Environment.TickCount64 - _lastRelicEnsure > 3000)
+                {
+                    _lastRelicEnsure = Environment.TickCount64;
+                    MultiPieceRelic.EquipAll(
+                        GameState.HighestHeldRelicStage(BaseRelicState.ActiveRelicJob()));
+                    Diagnostics.DebugLog.Info(
+                        "Light farm: relic weapon was off; re-equipping it so the next clear credits.");
+                }
+                return ExecutorStatus.InProgress;
+            }
+        }
+        else
+        {
+            _relicOffSince = 0;
+        }
 
         // Track whether we ever entered the instance, so a "did not credit" failure can say
         // whether AutoDuty actually cleared a duty (credit/mechanic/wrong-duty issue) or never
@@ -318,7 +362,8 @@ public sealed class EnterDutyExecutor : ITaskExecutor
         // Light farm: stop once the gauge fills. If it filled inside a duty, wait for the exit
         // first so AutoDuty walks the player out, instead of being stopped mid-completion (which
         // strands them on the duty-complete screen). A FATE fill is not bound, so it stops at once.
-        if (_farm == FarmKind.Light && GameState.IsLightGaugeFull())
+        if (_farm == FarmKind.Light
+            && (GameState.IsLightGaugeFull() || GameState.AllHeldNovusLightFull()))
         {
             if (!ExitDelayElapsed())
                 return ExecutorStatus.InProgress; // settle so the last-boss Light credit lands before we finalize
@@ -578,7 +623,10 @@ public sealed class EnterDutyExecutor : ITaskExecutor
                 $"unattended from its own window. Farm duty TerritoryType: {ctx.Config.ZetaFarmTerritoryType}");
         else
             Diagnostics.DebugLog.Warn(
-                $"{what} farm made no progress. Check the duty is unlocked, AutoDuty has a path for it, and may run it (Unsynced). " +
+                "Light farm made no progress. A Novus weapon only accumulates Light AFTER Jalzahn has" +
+                " soulglazed it: take it to Jalzahn and choose 「将“上古武器·新星”绝灵化」" +
+                "（成功会提示“散发出了…光辉”），then /relic start again. Also check the duty is " +
+                "unlocked, AutoDuty has a path for it, and may run it (Unsynced). " +
                 $"Farm duty TerritoryType: {ctx.Config.NexusFarmTerritoryType}");
         return ExecutorStatus.Failed;
     }

@@ -1,3 +1,4 @@
+<!-- 自动生成，请勿手改；重新生成：python tools/gen_quest_tables.py -->
 # 黄道上古武器任务缺口清单
 
 由 `tools/gen_quest_tables.py` 生成。这里列出 XIVAPI v2 无法提供的、关于十把

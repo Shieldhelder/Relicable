@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI;
@@ -105,8 +106,6 @@ internal static unsafe class RelicMeld
         }
     }
 
-    private static uint _scrollItemId;
-
     private static readonly InventoryType[] PlayerBags =
     {
         InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4,
@@ -116,11 +115,15 @@ internal static unsafe class RelicMeld
 
     // Re-opens the infusion window by using the Sphere Scroll item (the game closes the
     // window after each infusion). Returns false if no Sphere Scroll is in the bags.
-    public static bool TryOpenScroll()
+    public static bool TryOpenScroll() => TryOpenScroll(null);
+
+    // Open the infusion window for a SPECIFIC scroll. Paladin has two scrolls with different item
+    // names; using the wrong one leaves the other scroll unfilled forever.
+    public static bool TryOpenScroll(string[]? nameNeedles)
     {
         try
         {
-            var id = FindSphereScrollItemId();
+            var id = FindSphereScrollItemId(nameNeedles);
             if (id == 0)
                 return false;
             var am = ActionManager.Instance();
@@ -143,14 +146,9 @@ internal static unsafe class RelicMeld
     // at the Novus turn-in (or when a second job's different scroll is farmed in the
     // same session), the old id would otherwise be reused forever and UseAction on an
     // item no longer held is a silent no-op -- the reopen loop then spins to timeout.
-    private static uint FindSphereScrollItemId()
+    private static uint FindSphereScrollItemId(string[]? nameNeedles)
     {
-        if (_scrollItemId != 0)
-        {
-            if (GameState.InventoryCount(_scrollItemId) > 0)
-                return _scrollItemId;
-            _scrollItemId = 0; // consumed or replaced; re-scan the bags
-        }
+        var needles = nameNeedles is { Length: > 0 } ? nameNeedles : new[] { "天球书卷" };
         var im = InventoryManager.Instance();
         if (im == null)
             return 0;
@@ -165,30 +163,43 @@ internal static unsafe class RelicMeld
                 var s = c->GetInventorySlot(i);
                 if (s == null || s->ItemId == 0)
                     continue;
-                if (sheet.GetRowOrDefault(s->ItemId) is { } row &&
-                    row.Name.ExtractText().Contains("天球书卷", StringComparison.OrdinalIgnoreCase))
-                {
-                    _scrollItemId = s->ItemId;
-                    return _scrollItemId;
-                }
+                if (sheet.GetRowOrDefault(s->ItemId) is not { } row)
+                    continue;
+                var name = row.Name.ExtractText();
+                if (!name.Contains("天球书卷", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (needles.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase)))
+                    return s->ItemId;
             }
         }
         return 0;
     }
 
-    // Clicks "Yes" on the infusion confirmation prompt (SelectYesno) if it is open.
-    // Each infuse opens this prompt; confirming it actually consumes the materia.
-    public static bool TryConfirmYesNo()
+    // Close the infusion window properly (used when switching from one Paladin scroll to the other).
+    // AtkUnitBase.Hide() is NOT a close: it left the addon in a half-torn-down state, so the next
+    // UseAction on the other scroll got "没有满足发动条件" and the UI stuttered. Questionable uses
+    // Close(fireCallback: true) for exactly this.
+    public static bool CloseScroll()
     {
-        var addon = GetVisibleAddon("SelectYesno");
+        var addon = GetVisibleAddon(AddonName);
         if (addon == null)
             return false;
-        var values = stackalloc AtkValue[1];
-        values[0].Type = AtkValueType.Int;
-        values[0].Int = 0; // 0 = Yes, 1 = No
-        addon->FireCallback(1, values, true);
-        DebugLog.Verbose("RelicSphereScroll: clicked Yes on the infusion prompt.");
+        addon->Close(true);
         return true;
+    }
+
+    // Clicks "Yes" on the infusion confirmation prompt (SelectYesno) if it is open.
+    // Each infuse opens this prompt; confirming it actually consumes the materia.
+    //
+    // Goes through DialogueMenu.ConfirmYes, which clicks the real Yes button (AddonMaster) rather
+    // than firing a raw callback: the raw callback left the CN infusion prompt open, so the materia
+    // was never consumed and the route reported "no progress" forever.
+    public static bool TryConfirmYesNo()
+    {
+        var confirmed = Interaction.DialogueMenu.ConfirmYes();
+        if (confirmed)
+            DebugLog.Verbose("RelicSphereScroll: clicked Yes on the infusion prompt.");
+        return confirmed;
     }
 
     // Infuses the first option that is held (count > 0) and selectable, regardless of

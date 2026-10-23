@@ -3,6 +3,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using Relicable.Steps.Interaction;
 
 namespace Relicable.Steps;
@@ -202,7 +203,14 @@ public sealed class InteractObjectExecutor : ITaskExecutor
             // only needed to PULL a neutral mob.
             if (ctx.Targeting.EngageNearestHostile(fateBound: false))
             {
-                Combat.Mount.EnsureDismounted(); // cannot fight mounted
+                // Cannot fight mounted/airborne; use the full landing state machine rather than a
+                // one-shot dismount that is a no-op in the air.
+                if (!Combat.Mount.IsGrounded())
+                {
+                    Combat.Mount.EnsureGrounded(
+                        ctx, Plugin.ObjectTable.LocalPlayer?.Position ?? default, out _);
+                    return ExecutorStatus.InProgress;
+                }
                 ctx.Rotation.EnableAuto();
                 Combat.CombatAssist.Engage(ctx);
             }
@@ -262,7 +270,13 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         {
             _landing = true;
             _phase = Phase.Approaching;
-            Combat.Mount.LandAndDismount(ctx, obj.Position);
+            var landing = Combat.Mount.EnsureGrounded(ctx, LandingGoal(obj.Position, me, ctx), out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"InteractObject: no legal landing pad near '{obj.Name.TextValue}' " +
+                              $"({ctx.Landing.Reason}); cannot interact.");
+                return Fail(ctx);
+            }
             return ExecutorStatus.InProgress;
         }
         _landing = false;
@@ -322,9 +336,19 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         _phase = Phase.Interacting;
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.EnsureDismounted(); // a residual mount would make the fire below a silent no-op
+            var meNow = Plugin.ObjectTable.LocalPlayer?.Position ?? obj.Position;
+            var landing = Combat.Mount.EnsureGrounded(ctx, LandingGoal(obj.Position, meNow, ctx), out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"InteractObject: no legal landing pad near '{obj.Name.TextValue}' " +
+                              $"({ctx.Landing.Reason}); cannot interact.");
+                return Fail(ctx);
+            }
             return ExecutorStatus.InProgress;
         }
+        // 下坐骑后的自由落体阶段，游戏会拒绝交互；等站稳再 fire。
+        if (!Combat.Mount.IsSettled(ctx))
+            return ExecutorStatus.InProgress;
         if (now - _lastInteract >= InteractCooldownMs)
         {
             _lastInteract = now;
@@ -356,6 +380,19 @@ public sealed class InteractObjectExecutor : ITaskExecutor
     // NpcInteractor.cs:102-121. The anchor only has to get us within SearchRadius -- the
     // finder then returns the object's LIVE position, which is what we actually approach, so
     // an anchor that is somewhat off still works.
+    // 宝箱/物体可能贴在墙边：用玩家侧的 2.5y 站位做落点参考，而不是物体中心。
+    private static Vector3 LandingGoal(Vector3 obj, Vector3 me, ExecutionContext ctx)
+    {
+        var dx = me.X - obj.X;
+        var dz = me.Z - obj.Z;
+        var len = MathF.Sqrt(dx * dx + dz * dz);
+        if (len < 0.1f)
+            return obj;
+        var p = new Vector3(obj.X + dx / len * 2.5f, obj.Y, obj.Z + dz / len * 2.5f);
+        var probe = new Vector3(p.X, obj.Y + 2f, p.Z);
+        return ctx.Navmesh.PointOnFloor(probe, allowUnreachable: false, 3f) ?? p;
+    }
+
     private void TravelToAnchor(StepData step, ExecutionContext ctx)
     {
         if (step.Position is not { } ap)

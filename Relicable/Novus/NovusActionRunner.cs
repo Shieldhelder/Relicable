@@ -43,7 +43,7 @@ public sealed class NovusActionRunner
 
     private int Shown() => _lastInfuseTotal >= 0 ? _lastInfuseTotal : 0;
 
-    private readonly record struct WorkLine(uint ItemId, MateriaType Type, int Grade, int Melds);
+    private readonly record struct WorkLine(uint ItemId, MateriaType Type, int Grade, int Melds, string Scroll);
 
     public NovusActionRunner(Configuration config, MateriaPlanner planner, AutoRetainerIpc? autoRetainer = null)
     {
@@ -136,14 +136,32 @@ public sealed class NovusActionRunner
         _planner.EnsurePrices();
         var route = _planner.ComputeRoute();
         foreach (var scroll in route.Scrolls)
-        foreach (var line in scroll.Lines)
         {
-            var id = MateriaCatalog.ItemId(line.Type, line.Grade);
-            if (id == 0 || line.SuccessfulMelds <= 0)
+            // A scroll whose authoritative counter is already full must not be re-planned; that was
+            // the "keeps opening 圣剑" loop when the profile was left at 标准.
+            if (NovusScrollState.IsScrollFull(_config, scroll.ScrollName))
                 continue;
-            _work.Add(new WorkLine(id, line.Type, line.Grade, line.SuccessfulMelds));
-            _needByItem[id] = _needByItem.GetValueOrDefault(id) + line.StockToBuy;
+            foreach (var line in scroll.Lines)
+            {
+                var id = MateriaCatalog.ItemId(line.Type, line.Grade);
+                if (id == 0 || line.SuccessfulMelds <= 0)
+                    continue;
+                _work.Add(new WorkLine(id, line.Type, line.Grade, line.SuccessfulMelds, scroll.ScrollName));
+                _needByItem[id] = _needByItem.GetValueOrDefault(id) + line.StockToBuy;
+            }
         }
+    }
+
+    // 下一个还没注满的卷轴；骑士有两张（圣剑 53 / 圣盾 22），其它职业一张。
+    private ScrollSpec? NextUnfullScroll()
+    {
+        foreach (var spec in MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config)))
+        {
+            var seen = _config.ScrollInfusedByScroll.GetValueOrDefault(spec.Name);
+            if (seen == null || seen.Current < spec.TotalPoints)
+                return spec;
+        }
+        return null;
     }
 
     private void TickInfuse()
@@ -160,19 +178,27 @@ public sealed class NovusActionRunner
             return;
         }
 
-        // 2. The game closes the window after each infusion; re-open it to continue.
+        // 2. The game closes the window after each infusion; re-open the scroll that still needs
+        //    work. Paladin's two scrolls have different item names, so open the one for the next
+        //    unfull spec instead of whichever scroll happens to be first in the bags.
         if (!RelicMeld.IsScrollOpen())
         {
-            if (Environment.TickCount64 - _lastProgressTicks > StuckTimeoutMs)
+            var next = NextUnfullScroll();
+            if (next == null)
             {
-                DebugLog.Warn("Novus Infuse: the RelicSphereScroll window could not be (re)opened. Is a 'Sphere Scroll' in your bags? Open-window list:");
-                RelicMeld.LogOpenWindows();
-                Stop("Could not open the Sphere Scroll window (is the scroll in your inventory?).");
+                Stop("All Sphere Scrolls are full; hand them to 加尔赞 for the Novus enhancement.");
                 return;
             }
-            Status = RelicMeld.TryOpenScroll()
-                ? $"Re-opening the Sphere Scroll ({Shown()}/{_lastMax})..."
-                : "No Sphere Scroll found in your bags; open its melding window manually.";
+            if (Environment.TickCount64 - _lastProgressTicks > StuckTimeoutMs)
+            {
+                DebugLog.Warn($"Novus Infuse: the '{next.Name}' Sphere Scroll window could not be (re)opened. Open-window list:");
+                RelicMeld.LogOpenWindows();
+                Stop($"Could not open the '{next.Name}' Sphere Scroll window (is it in your bags?).");
+                return;
+            }
+            Status = RelicMeld.TryOpenScroll(next.ItemNameNeedles)
+                ? $"Opening the '{next.Name}' Sphere Scroll..."
+                : $"No '{next.Name}' Sphere Scroll in your bags; open its melding window manually.";
             return;
         }
 
@@ -182,21 +208,29 @@ public sealed class NovusActionRunner
             _lastMax = m;
             if (m > 0 && cur >= m)
             {
-                // The scroll is finished and will be turned in; drop just THIS scroll's per-stat
-                // progress (identified by its max points, so Paladin's other scroll is untouched) so a
-                // fresh scroll of the same profile starts from zero. It is persisted and not otherwise
-                // reset, so clear it here and save.
-                var doneSpec = MateriaCatalog.GetScrolls(_config.NovusWeapon).FirstOrDefault(s => s.TotalPoints == m);
+                // This scroll is finished: drop just its per-stat progress and record the
+                // authoritative counter. Then continue with the other scroll (Paladin) instead of
+                // stopping after the first one.
+                var doneSpec = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config)).FirstOrDefault(s => s.TotalPoints == m);
                 if (doneSpec != null)
                 {
                     _config.ScrollProgressByScroll.Remove(doneSpec.Name);
-                    // The per-stat block above is wiped, so the authoritative counter is the only
-                    // record that this scroll finished -- and it is what the Novus enhancement
-                    // objective reads to decide the run may go to Jalzahn.
                     NovusScrollState.Record(_config, doneSpec.Name, cur, m);
                 }
                 Plugin.PluginInterface.SavePluginConfig(_config);
-                Stop($"Scroll complete -- {cur}/{m} infused. Press Start to hand it to 加尔赞 for the Novus enhancement.");
+
+                var next = NextUnfullScroll();
+                if (next != null)
+                {
+                    RelicMeld.CloseScroll();
+                    _lastInfuseTotal = -1;
+                    _lastProgressTicks = Environment.TickCount64;
+                    Status = $"'{doneSpec?.Name ?? "Scroll"}' complete ({cur}/{m}); continuing with '{next.Name}'.";
+                    DebugLog.Info($"Novus Infuse: '{doneSpec?.Name}' complete; continuing with '{next.Name}'.");
+                    return;
+                }
+
+                Stop($"All Sphere Scrolls complete -- {cur}/{m} infused. Press Start to hand them to 加尔赞 for the Novus enhancement.");
                 return;
             }
             if (_lastInfuseTotal >= 0 && cur > _lastInfuseTotal)
@@ -212,10 +246,13 @@ public sealed class NovusActionRunner
             return;
         }
 
-        // 4. Infuse the next materia you hold that the game allows: route order first,
-        // then anything held + selectable so existing materia still makes progress.
+        // 4. Infuse the next materia this scroll's route needs. Only lines belonging to the OPEN
+        //    scroll are considered, so the two Paladin scrolls never consume each other's materia.
+        var openSpec = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config)).FirstOrDefault(s => s.TotalPoints == _lastMax);
         foreach (var line in _work)
         {
+            if (openSpec != null && !string.Equals(line.Scroll, openSpec.Name, StringComparison.Ordinal))
+                continue;
             if (GameState.InventoryCount(line.ItemId) <= 0)
                 continue;
             if (RelicMeld.TryAttachOne(line.ItemId, line.Type, line.Grade))
@@ -224,6 +261,9 @@ public sealed class NovusActionRunner
                 return;
             }
         }
+        // Fallback: the game's window only offers materia valid and selectable for the OPEN scroll,
+        // so this cannot cross into the other Paladin scroll -- and it keeps progress when the
+        // planned route disagrees with the live per-stat read.
         if (RelicMeld.TryInfuseHeldSelectable())
         {
             Status = $"Infusing held materia ({Shown()}/{_lastMax})";

@@ -38,7 +38,7 @@ public static class NovusScrollState
         if (!RelicMeld.TryReadInfuseTotal(out var current, out var max))
             return;
 
-        var spec = MateriaCatalog.GetScrolls(config.NovusWeapon).FirstOrDefault(s => s.TotalPoints == max);
+        var spec = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(config)).FirstOrDefault(s => s.TotalPoints == max);
         if (spec == null)
             return;
 
@@ -62,12 +62,25 @@ public static class NovusScrollState
                           "enhancement at 加尔赞 is next.");
     }
 
+    // True when ONE named scroll is at its cap (authoritative counter). Used to skip a finished
+    // scroll's route lines: with the profile left at 标准 the planner used to re-plan the already
+    // full 圣剑 and the meld loop sat on it forever.
+    public static bool IsScrollFull(Configuration config, string scrollName)
+    {
+        var spec = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(config))
+            .FirstOrDefault(s => s.Name == scrollName);
+        if (spec == null)
+            return false;
+        var seen = config.ScrollInfusedByScroll.GetValueOrDefault(scrollName);
+        return seen != null && seen.Current >= spec.TotalPoints;
+    }
+
     // True once EVERY scroll the configured weapon needs is at its cap -- Paladin has two (Curtana 53
     // + Holy Shield 22) and both must be full before Jalzahn will make the Novus. A scroll that has
     // never been observed counts as not full, so the trip is never taken on no evidence.
     public static bool IsScrollFull(Configuration config)
     {
-        var scrolls = MateriaCatalog.GetScrolls(config.NovusWeapon);
+        var scrolls = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(config));
         if (scrolls.Count == 0)
             return false;
         foreach (var spec in scrolls)
@@ -84,7 +97,7 @@ public static class NovusScrollState
     {
         var current = 0;
         var max = 0;
-        foreach (var spec in MateriaCatalog.GetScrolls(config.NovusWeapon))
+        foreach (var spec in MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(config)))
         {
             max += spec.TotalPoints;
             var seen = config.ScrollInfusedByScroll.GetValueOrDefault(spec.Name);

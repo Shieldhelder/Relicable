@@ -15,12 +15,18 @@ public static class NexusData
     public const uint JalzahnNpcId = 1008948;
     public const uint JalzahnTerritory = 154; // North Shroud (Hyrstmill)
 
-    // The Hyrstmill anvil where Jalzahn stands beside Gerolt. Same in-game-verified coordinate the
-    // base-relic Gerolt turn-ins use; NpcInteractor walks from here to Jalzahn's live position by his
-    // data id, so the shared anvil spot only needs to bring him into the object table.
-    public static readonly Vector3 JalzahnPosition = new(440.726f, -0.937455f, -62.1923f);
+    // Jalzahn's LANDING approach point, captured from the player standing in front of him
+    // (2026-10-23 10:32): (408.898, -5.337, -90.271). He himself stands at (405.11, -4.5, -89.16)
+    // ~4y away; this is the spot the character is standing on when the interaction succeeds.
+    public static readonly Vector3 JalzahnPosition = new(408.898f, -5.337f, -90.271f);
+
+    // Stage 1 of the two-stage approach (2026-10-23 10:40): the ramp/stairs base east of Jalzahn.
+    // Approach this first, then let NpcInteractor climb to the live NPC; going straight at his
+    // platform landed the character on the lower ground.
+    public static readonly Vector3 JalzahnWaypoint = new(416.424f, -5.890f, -81.423f);
 
     // Teleportable aetheryte for the trip to Jalzahn (Fallgourd Float). 0 if unresolved, in which case
     // the executor falls back to plain navigation from wherever the player is.
     public static uint FallgourdAetheryte => Locations.AetheryteForTerritory(JalzahnTerritory, JalzahnPosition);
 }
+

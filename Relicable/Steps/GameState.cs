@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
@@ -6,6 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Fate;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Relicable.BaseRelic;
 using Relicable.Data;
 using Relicable.Diagnostics;
 using Relicable.Model;
@@ -593,6 +596,12 @@ public static unsafe class GameState
     // just finished, including other jobs' base relics. Reported live: finishing the Artemis Bow on
     // Bard and having the run immediately pick up Monk's line and buy a second quenching oil.
     public static RelicStage HighestHeldRelicStage()
+        => HighestHeldRelicStage(RelicJob.None);
+
+    // Job-scoped variant: the highest tier of THAT job's line only. The pair top-up needs this --
+    // HighestHeldRelicStage() is global, so another job's parked Zeta made the Paladin top-up look
+    // for a Zeta pair that does not exist and silently left the shield in the bags.
+    public static RelicStage HighestHeldRelicStage(RelicJob job)
     {
         var best = RelicStage.None;
         var im = InventoryManager.Instance();
@@ -611,6 +620,8 @@ public static unsafe class GameState
             {
                 var s = c->GetInventorySlot(i);
                 if (s == null || s->ItemId == 0)
+                    continue;
+                if (job != RelicJob.None && RelicWeaponStages.JobOf(s->ItemId) != job)
                     continue;
                 var stage = StageOfEquippedItem(s->ItemId);
                 if ((int)stage > (int)best)
@@ -769,6 +780,11 @@ public static unsafe class GameState
 
     // requiredJob None = accept any relic weapon; otherwise only ones that job can equip.
     // unfinishedOnly restricts the match to the "Unfinished <weapon>" form.
+    //
+    // Picks the HIGHEST tier among the matches, not the first one found. Container order is not
+    // tier order: an old Atma or Zenith of the same job parked in a bag would otherwise be handed
+    // to the equip instead of the Novus weapon the step actually needs -- and the Light farm then
+    // runs with a weapon that carries no Light gauge, silently making no progress.
     private static bool TryFindRelicInBags(RelicJob requiredJob, bool unfinishedOnly,
         out InventoryType container, out ushort slot)
     {
@@ -777,6 +793,7 @@ public static unsafe class GameState
         var im = InventoryManager.Instance();
         if (im == null)
             return false;
+        var bestStage = -1;
         foreach (var bag in RelicSearchContainers)
         {
             var c = im->GetInventoryContainer(bag);
@@ -793,12 +810,15 @@ public static unsafe class GameState
                     continue;
                 if (requiredJob != RelicJob.None && RelicWeaponStages.JobOf(s->ItemId) != requiredJob)
                     continue;
+                var stage = (int)StageOfEquippedItem(s->ItemId);
+                if (stage <= bestStage)
+                    continue;
+                bestStage = stage;
                 container = bag;
                 slot = (ushort)i;
-                return true;
             }
         }
-        return false;
+        return bestStage >= 0;
     }
 
     // ---- Zenith gate (finished base relics awaiting the Furnace trade) ----
@@ -885,6 +905,156 @@ public static unsafe class GameState
         return found;
     }
 
+    // Every held relic weapon (across the hands, the armoury chest, and the four bags) whose id
+    // satisfies `match`. The Paladin two-piece Animus flow needs ALL of a job's Atma/Animus pieces,
+    // not just the first one, so this is the list counterpart of TryFindHeldRelic.
+    public static List<(uint ItemId, InventoryType Container, ushort Slot)> FindHeldRelics(
+        System.Func<uint, bool> match, bool includeEquipped)
+    {
+        var found = new List<(uint, InventoryType, ushort)>();
+        var im = InventoryManager.Instance();
+        if (im == null)
+            return found;
+        foreach (var bag in ZenithSearchContainers)
+        {
+            if (!includeEquipped && bag == InventoryType.EquippedItems)
+                continue;
+            var c = im->GetInventoryContainer(bag);
+            if (c == null || (bag != InventoryType.EquippedItems && !c->IsLoaded))
+                continue;
+            var max = bag == InventoryType.EquippedItems ? 2 : c->Size;
+            for (var i = 0; i < max; i++)
+            {
+                var s = c->GetInventorySlot(i);
+                if (s != null && s->ItemId != 0 && match(s->ItemId))
+                    found.Add((s->ItemId, bag, (ushort)i));
+            }
+        }
+        return found;
+    }
+
+    // 当前职业已持有的魂灵（Animus）件数，按 item id 去重。骑士是剑 + 盾两件，其它职业一件。
+    // 控制器和 AnimusUpgradeExecutor 必须用同一个判定，否则会出现"执行器认为完成、控制器认为
+    // 未完成"的死循环（0:46 那次日志每 18ms 重选一次就是它）。
+    public static int HeldRelicPieceCount(RelicStage stage)
+    {
+        var job = BaseRelicState.ActiveRelicJob();
+        if (job == RelicJob.None)
+            return 0;
+        return FindHeldRelics(
+                id => RelicWeaponStages.StageOf(id) == stage && RelicWeaponStages.JobOf(id) == job,
+                includeEquipped: true)
+            .Select(p => p.ItemId)
+            .Distinct()
+            .Count();
+    }
+
+    public static int HeldAnimusPieceCount() => HeldRelicPieceCount(RelicStage.Animus);
+
+    // 本职业某个阶段已经装备的件数（只数两只手上的）。骑士两件套用来判断"剑上了、盾还在包里"。
+    public static int EquippedRelicPieceCount(RelicStage stage)
+    {
+        if (stage == RelicStage.None)
+            return 0;
+        var job = BaseRelicState.ActiveRelicJob();
+        var n = 0;
+        for (ushort s = 0; s < 2; s++)
+        {
+            var id = EquippedWeaponItemId(s);
+            if (id == 0 || StageOfEquippedItem(id) != stage)
+                continue;
+            if (job != RelicJob.None && RelicWeaponStages.JobOf(id) != job)
+                continue;
+            n++;
+        }
+        return n;
+    }
+
+    // Move any matching weapon parked in the ARMOURY weapon containers into the first free bag
+    // slot. Jalzahn's turn-in list is driven off the bags in the CN client; a relic left in the
+    // armoury by a main-hand swap makes the confirmation accept and then silently do nothing.
+    public static int MoveRelicsToBags(System.Func<uint, bool> match)
+    {
+        var moved = 0;
+        var im = InventoryManager.Instance();
+        if (im == null)
+            return 0;
+        var sources = new[] { InventoryType.ArmoryMainHand, InventoryType.ArmoryOffHand };
+        var destinations = new[]
+        {
+            InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4,
+        };
+        foreach (var src in sources)
+        {
+            var sc = im->GetInventoryContainer(src);
+            if (sc == null || !sc->IsLoaded)
+                continue;
+            for (ushort i = 0; i < sc->Size; i++)
+            {
+                var s = sc->GetInventorySlot(i);
+                if (s == null || s->ItemId == 0 || !match(s->ItemId))
+                    continue;
+                foreach (var dst in destinations)
+                {
+                    var dc = im->GetInventoryContainer(dst);
+                    if (dc == null || !dc->IsLoaded)
+                        continue;
+                    var placed = false;
+                    for (ushort j = 0; j < dc->Size; j++)
+                    {
+                        var ds = dc->GetInventorySlot(j);
+                        if (ds == null || ds->ItemId != 0)
+                            continue;
+                        // a6:true -- the last argument makes the game actually notify the
+                        // server. With the default (false) the move is applied to the LOCAL
+                        // container only: the bag looks right here while the server still has
+                        // the item where it was, which is exactly the reported "the UI shows
+                        // the relic off but Jalzahn still sees it equipped" desync.
+                        try { im->MoveItemSlot(src, i, dst, j, true); moved++; placed = true; }
+                        catch { /* best effort; the caller verifies via FindHeldRelics */ }
+                        break;
+                    }
+                    if (placed)
+                        break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    // ---- Animus books ----
+    //
+    // The 黄道文书 exchange at G'Jusana requires the ATMA ("上古武器·魂晶") weapon for the active job
+    // to be EQUIPPED -- the NPC says so explicitly and refuses otherwise. The Animus enhancement step
+    // before it unequips that weapon for Jalzahn's turn-in, and its failure path can leave a stand-in
+    // on, so the book step has to put it back before travelling.
+    public static bool EquippedAtmaWeapon()
+    {
+        var job = BaseRelicState.ActiveRelicJob();
+        for (ushort s = 0; s < 2; s++)
+        {
+            var id = EquippedWeaponItemId(s);
+            if (id == 0 || RelicWeaponStages.StageOf(id) != RelicStage.Atma)
+                continue;
+            if (job == RelicJob.None || RelicWeaponStages.JobOf(id) == job)
+                return true;
+        }
+        return false;
+    }
+
+    // Put the active job's held Atma weapon into the hand. False when none is held.
+    public static bool TryEquipHeldAtma()
+    {
+        var job = BaseRelicState.ActiveRelicJob();
+        if (!TryFindHeldRelic(
+                id => RelicWeaponStages.StageOf(id) == RelicStage.Atma
+                      && (job == RelicJob.None || RelicWeaponStages.JobOf(id) == job),
+                includeEquipped: false, out var container, out var slot, out _))
+            return false;
+        TryEquipFromBag(container, slot);
+        return true;
+    }
+
     // Find the first held relic weapon (across the hands, the armoury chest, and the four bags)
     // whose id satisfies `match`. includeEquipped controls whether the two equipped weapon slots
     // (main + off hand) are scanned. Used by the Atma upgrade to locate the Zenith weapon to turn
@@ -938,7 +1108,48 @@ public static unsafe class GameState
     // the armoury, which is the same end state. See TryFindSwapWeapon for how the replacement is
     // chosen. The off hand keeps the move-out (an empty off hand is legal), and falls back to a
     // swap if there is nowhere to put it.
-    public static bool TryUnequipWeapon(ushort equipSlot)
+    // 这次报告的直接原因不是"拒绝"，而是**只改了本地**：MoveItemSlot 的最后一个参数默认
+    // false，那只会改客户端容器、不给服务器发请求。结果就是装备栏看着已经卸下，NPC（服务
+    // 器侧）却仍然认为武器在手上。现在所有改装备的调用都显式传 a6: true（和 Questionable /
+    // AutoDuty / Artisan 的用法一致），并在日志里打印返回码。
+    public enum UnequipResult
+    {
+        Applied,       // 请求已下发，且本地装备槽已经显示了变化
+        Requested,     // 已下发，但本地槽位还没有变化（等服务器回包/下一帧）
+        Blocked,       // 当前状态不允许换装（战斗/坐骑/跳跃/事件...）
+        NoCandidate,   // 没有可替换的武器，无法卸下主手
+        NothingToDo,   // 槽位本来就是空的，或不是古武
+    }
+
+    public static bool CanChangeEquipment(out string reason)
+    {
+        if (Plugin.Condition[ConditionFlag.Mounted])
+            reason = "坐骑上";
+        else if (Plugin.Condition[ConditionFlag.InFlight]
+                 || Plugin.Condition[ConditionFlag.Diving]
+                 || Plugin.Condition[ConditionFlag.Jumping]
+                 || Plugin.Condition[ConditionFlag.Mounting]
+                 || Plugin.Condition[ConditionFlag.Mounting71]
+                 || Plugin.Condition[ConditionFlag.MountOrOrnamentTransition])
+            reason = "空中/跳跃/坐骑过渡中";
+        else if (Plugin.Condition[ConditionFlag.InCombat])
+            reason = "战斗中";
+        else if (Plugin.Condition[ConditionFlag.BetweenAreas]
+                 || Plugin.Condition[ConditionFlag.BetweenAreas51])
+            reason = "过图中";
+        else if (Plugin.Condition[ConditionFlag.OccupiedInEvent]
+                 || Plugin.Condition[ConditionFlag.WatchingCutscene]
+                 || Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent])
+            reason = "事件/过场中";
+        else if (Plugin.Condition[ConditionFlag.Casting])
+            reason = "咏唱中";
+        else
+            reason = string.Empty;
+
+        return reason.Length == 0;
+    }
+
+    public static bool IsWeaponSlotEmpty(ushort equipSlot)
     {
         var im = InventoryManager.Instance();
         if (im == null)
@@ -946,39 +1157,76 @@ public static unsafe class GameState
         var eq = im->GetInventoryContainer(InventoryType.EquippedItems);
         if (eq == null)
             return false;
+        var slot = eq->GetInventorySlot(equipSlot);
+        return slot != null && slot->ItemId == 0;
+    }
+
+    public static UnequipResult TryUnequipWeapon(ushort equipSlot, out string reason)
+    {
+        reason = string.Empty;
+        if (!CanChangeEquipment(out reason))
+        {
+            DebugLog.Warn($"Cannot change equipment right now ({reason}); will retry when the " +
+                          "character is out of combat, dismounted and settled.");
+            return UnequipResult.Blocked;
+        }
+
+        var im = InventoryManager.Instance();
+        if (im == null)
+            return UnequipResult.Blocked;
+        var eq = im->GetInventoryContainer(InventoryType.EquippedItems);
+        if (eq == null)
+            return UnequipResult.Blocked;
         var src = eq->GetInventorySlot(equipSlot);
         if (src == null || src->ItemId == 0)
-            return false;
+            return UnequipResult.NothingToDo;
         var wornId = src->ItemId;
 
         // Off hand first: it can legally be left empty, so the plain move-out is tried for it.
         if (equipSlot == 1 && TryMoveOutOfHands(im, equipSlot))
-            return true;
+        {
+            var applied = IsWeaponSlotEmpty(equipSlot);
+            return applied ? UnequipResult.Applied : UnequipResult.Requested;
+        }
 
         // Main hand (or an off hand with nowhere to go): displace it by equipping something else.
         if (!TryFindSwapWeapon(wornId, equipSlot, out var container, out var slot, out var swapId))
         {
+            reason = "no stand-in weapon for this job";
             DebugLog.Warn($"Cannot take off '{ItemName(wornId)}': this job owns no other " +
                           $"{(equipSlot == 1 ? "off-hand item" : "weapon")} to put on in its place, and the game " +
                           "does not allow an empty main hand. Buy or retrieve any other weapon for this job " +
                           "(a vendor one is fine) and run it again.");
-            return false;
+            return UnequipResult.NoCandidate;
         }
 
         try
         {
-            im->MoveItemSlot(container, slot, InventoryType.EquippedItems, equipSlot);
-            DebugLog.Info($"Swapped '{ItemName(swapId)}' into the {(equipSlot == 1 ? "off" : "main")} hand so " +
-                          $"'{ItemName(wornId)}' comes off (the main hand cannot be emptied).");
-            return true;
+            // a6:true is the flag that makes the client also send the equip request; without it
+            // the swap only edits the local container and the server keeps the relic equipped
+            // (Jalzahn then answers "you are still wearing your relic" while the UI shows it off).
+            var result = im->MoveItemSlot(container, slot, InventoryType.EquippedItems, equipSlot, true);
+            DebugLog.Info($"Swapping '{ItemName(swapId)}' into the {(equipSlot == 1 ? "off" : "main")} hand so " +
+                          $"'{ItemName(wornId)}' comes off (the main hand cannot be emptied); " +
+                          $"MoveItemSlot returned {result}.");
+            var after = eq->GetInventorySlot(equipSlot);
+            var applied = after != null && after->ItemId != wornId;
+            return applied ? UnequipResult.Applied : UnequipResult.Requested;
         }
-        catch { return false; }
+        catch (System.Exception ex)
+        {
+            reason = ex.Message;
+            return UnequipResult.Blocked;
+        }
     }
 
     // The original behaviour: move the equipped item out to the first free armoury/bag slot. Only
     // legal for the off hand.
     private static bool TryMoveOutOfHands(InventoryManager* im, ushort equipSlot)
     {
+        // Armoury FIRST: it has dedicated weapon slots and is accepted by Jalzahn ("兵装库或背包").
+        // Bags-first failed when the bags were nearly full (the move silently did not take, the
+        // shield stayed equipped, and the enhancement refused with "需要把武器放在兵装库或背包中").
         var targets = equipSlot == 1
             ? new[] { InventoryType.ArmoryOffHand, InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4 }
             : new[] { InventoryType.ArmoryMainHand, InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4 };
@@ -991,10 +1239,12 @@ public static unsafe class GameState
             {
                 var s = c->GetInventorySlot(i);
                 if (s == null || s->ItemId == 0)
-                {
-                    try { im->MoveItemSlot(InventoryType.EquippedItems, equipSlot, t, i); return true; }
-                    catch { return false; }
-                }
+                    continue;
+                // a6:true also sends the unequip to the server. The default local-only move made
+                // the off hand look empty while the server kept the shield on, so the NPC still
+                // refused the turn-in ("please take the weapon off first").
+                try { im->MoveItemSlot(InventoryType.EquippedItems, equipSlot, t, i, true); return true; }
+                catch { return false; }
             }
         }
         return false;
@@ -1004,14 +1254,16 @@ public static unsafe class GameState
     // (where spare weapons live), then the bags.
     private static readonly InventoryType[] SwapSourcesMain =
     {
-        InventoryType.ArmoryMainHand,
+        // Bags first, armoury second: swapping a bag stand-in in leaves the relic in a bag slot,
+        // which is where the Jalzahn/Gerolt turn-in lists actually look.
         InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4,
+        InventoryType.ArmoryMainHand,
     };
 
     private static readonly InventoryType[] SwapSourcesOff =
     {
-        InventoryType.ArmoryOffHand,
         InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4,
+        InventoryType.ArmoryOffHand,
     };
 
     // Pick a NON-relic item this job can wear in `equipSlot`, to stand in while the relic is off.
@@ -1129,8 +1381,22 @@ public static unsafe class GameState
         var src = im->GetInventoryContainer(container);
         var item = src == null ? null : src->GetInventorySlot(slot);
         var dest = item == null ? (ushort)0 : EquipSlotForItem(item->ItemId);
-        try { im->MoveItemSlot(container, slot, InventoryType.EquippedItems, dest); }
-        catch { /* best-effort; verified by the caller */ }
+        // Already in the hand we would move it to: a self-move is a pointless request the server
+        // can reject, and the Nexus pair loop calls this on pieces that are already equipped.
+        if (container == InventoryType.EquippedItems && slot == dest)
+            return;
+        // a6:true so the equip request reaches the server as well (default false is local-only).
+        try
+        {
+            var result = im->MoveItemSlot(container, slot, InventoryType.EquippedItems, dest, true);
+            if (result != 0)
+                DebugLog.Warn($"Equip '{ItemName(item->ItemId)}' from {container} slot {slot} into " +
+                              $"hand {dest} was refused (MoveItemSlot returned {result}).");
+        }
+        catch (System.Exception ex)
+        {
+            DebugLog.Warn($"Equip from {container} slot {slot} threw: {ex.Message}");
+        }
     }
 
     // The equipped-container slot an item belongs to: 1 for something that only goes in the off
@@ -1200,6 +1466,38 @@ public static unsafe class GameState
     // The Nexus light bar is full at 2000; this drives the LightGauge completion.
     public static bool IsLightGaugeFull()
         => TryGetNexusLight(out var l) && l >= NexusLightMax;
+
+    // True when EVERY held Novus piece of the active job has its Light at max. The gauge is read
+    // from the equipped weapon, but the same field exists on bag/armoury items -- needed because a
+    // Paladin's first piece is delivered back UNEQUIPPED (and the other one is still in the bags),
+    // so an equipped-only read reported the finished farm as incomplete and restarted it.
+    public static bool AllHeldNovusLightFull()
+    {
+        var job = BaseRelicState.ActiveRelicJob();
+        var im = InventoryManager.Instance();
+        if (im == null)
+            return false;
+        var any = false;
+        foreach (var bag in ZenithSearchContainers)
+        {
+            var c = im->GetInventoryContainer(bag);
+            if (c == null || (bag != InventoryType.EquippedItems && !c->IsLoaded))
+                continue;
+            var max = bag == InventoryType.EquippedItems ? 2 : c->Size;
+            for (var i = 0; i < max; i++)
+            {
+                var s = c->GetInventorySlot(i);
+                if (s == null || s->ItemId == 0 || !NovusRelicItemIds.Contains(s->ItemId))
+                    continue;
+                if (job != RelicJob.None && RelicWeaponStages.JobOf(s->ItemId) != job)
+                    continue;
+                any = true;
+                if (s->SpiritbondOrCollectability < NexusLightMax)
+                    return false;
+            }
+        }
+        return any;
+    }
 
     // ---- Ifrit EX (Bowl of Embers) Infernal Nail detection ----
     //

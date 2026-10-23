@@ -1,5 +1,8 @@
+using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using Relicable.BaseRelic;
 using Relicable.Data;
+using Relicable.Diagnostics;
 using Relicable.Model;
 
 namespace Relicable.Steps;
@@ -53,31 +56,29 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
         "黄道文书，然后在加尔赞（秋瓜浮村, 黑衣森林北部林区）处选择" +
         "「强化“上古武器·魂晶”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
-    // The held Atma weapon's display name, captured at Start; the turn-in menu lists it (the weapon
-    // is unequipped, so the equipped-hand name would be wrong/empty).
-    private string _menuWeaponName = string.Empty;
-    // True when this executor unequipped the Atma weapon (so Stop can restore it on an abort).
-    private bool _unequipped;
-
-    // This executor is a reused singleton (one per StepType), so per-run fields MUST be cleared each
-    // Start -- especially _unequipped, which is otherwise a one-way latch that would make OnStop
-    // re-equip a bag relic on a later, unrelated abort.
-    protected override void OnReset()
-    {
-        _menuWeaponName = string.Empty;
-        _unequipped = false;
-    }
-
     protected override string WeaponMenuName(ExecutionContext ctx) => _menuWeaponName;
+
+    // 交付的是魂晶（Atma）形态的武器；优先控制器记录的那把（带完成文书）。
+    protected override RelicStage? TurnInStage => RelicStage.Atma;
+    protected override uint PreferredTurnInId(ExecutionContext ctx) => ctx.Config.AnimusBooksDrivenWeaponId;
+
+    // 骑士的古武是剑 + 盾两件，需要连续强化两次；其它职业仍是一把。
+    private static bool IsPaladin => BaseRelicState.ActiveRelicJob() == RelicJob.Paladin;
 
     // Completion: an Animus-tier weapon is EQUIPPED, so the engine's stage read advances to Animus
     // and the run proceeds to Novus. OnInteractTick / TryFinishEarly equip the freshly-traded weapon.
+    //
+    // Paladin is the exception: Curtana and Holy Shield are two separate turn-ins, so the step is
+    // only complete when BOTH Animus pieces are held (equipped or in the bags). Treating one as
+    // "done" is what left the other piece behind and made the controller retry forever.
     protected override bool IsUpgraded(ExecutionContext ctx)
-        => GameState.EquippedRelicStage() >= RelicStage.Animus;
+        => IsPaladin ? GameState.HeldRelicPieceCount(RelicStage.Animus) >= 2
+                     : GameState.EquippedRelicStage() >= RelicStage.Animus;
 
     // Already have the Animus weapon (the trade happened, or a re-select mid-flow): equip it if it is
     // sitting unequipped and finish, WITHOUT travelling. Runs before BlockedReason.
-    protected override bool TryFinishEarly(ExecutionContext ctx) => EquipHeldAnimusWeapon();
+    protected override bool TryFinishEarly(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldAnimusWeapon();
 
     protected override string? BlockedReason(ExecutionContext ctx)
     {
@@ -91,40 +92,19 @@ public sealed class AnimusUpgradeExecutor : JalzahnUpgradeExecutorBase
         return null;
     }
 
-    // Before the trip: the weapon must be UNEQUIPPED to appear in Jalzahn's turn-in list. Capture
-    // the held Atma weapon's name for the menu pick; if it is equipped, unequip it (this keeps the
-    // same job -- the soul crystal, not the weapon, determines the class).
-    protected override void OnBeforeTrip(ExecutionContext ctx)
-    {
-        if (GameState.TryFindHeldRelic(id => RelicWeaponStages.StageOf(id) == RelicStage.Atma,
-                includeEquipped: true, out var container, out var slot, out var id))
-        {
-            _menuWeaponName = GameState.ItemName(id);
-            if (container == InventoryType.EquippedItems)
-            {
-                // Remember the tier before it leaves the hands: stage is read off the EQUIPPED
-                // weapon, so for the length of this trip the live read is None -- which would widen
-                // Auto selection back to stages this character finished long ago. See RelicStageMemo.
-                RelicStageMemo.Note(RelicStage.Atma);
-                if (GameState.TryUnequipWeapon(slot))
-                    _unequipped = true;
-                else
-                    RelicStageMemo.Clear(); // nothing moved; the live read is still authoritative
-            }
-        }
-    }
-
     // Each Interact tick: if the trade produced an Animus weapon sitting unequipped, equip it so the
     // completion (Animus tier equipped) fires. Returns true when it did the equip.
-    protected override bool OnInteractTick(ExecutionContext ctx) => EquipHeldAnimusWeapon();
+    // Paladin must NOT equip after the first piece: the second piece is still Atma, so completion
+    // has to wait, and TryAdvanceToNextTurnIn drives the second turn-in instead.
+    protected override bool OnInteractTick(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldAnimusWeapon();
 
     protected override void OnStop(ExecutionContext ctx)
     {
-        // If we unequipped the Atma weapon and the trade did not happen (aborted mid-flow), the
-        // character is left bare-handed; re-equip a held relic so the next Start reads the correct stage.
-        if (_unequipped && GameState.EquippedRelicItemId() == 0
-            && GameState.TryFindRelicInBags(out var c, out var s))
-            GameState.TryEquipFromBag(c, s);
+        // Re-equip EVERY held Animus piece (Paladin: sword + shield) after an abort; the old code
+        // put only the first one back.
+        if (_unequipped)
+            MultiPieceRelic.EquipAll(RelicStage.Animus);
     }
 
     // Equip an Animus-tier relic weapon that is held but not currently in the main hand. True when it

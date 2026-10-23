@@ -41,14 +41,18 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
     private long _doneDeadline;
     private StepData? _teleStep;
     private string _lastMenuSig = string.Empty;
+    // Menu-click throttle: a list stays visible a frame or more after the callback fires, and
+    // re-firing it would select the same entry again (or the next one).
+    private long _lastAction;
 
     public void Start(StepData step, ExecutionContext ctx)
     {
         _doneDeadline = 0;
         _teleStep = null;
         _lastMenuSig = string.Empty;
+        _lastAction = 0;
 
-        if (!GameState.NeedsMahatmaAttach())
+        if (!GameState.NeedsMahatmaAttach() && !step.DebugForce)
         {
             // A Mahatma is already attached (or none is needed) -> nothing to do.
             _phase = Phase.Noop;
@@ -95,7 +99,7 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
     {
         // Authoritative completion: a Mahatma is attached again (remainder non-zero), or
         // the stage no longer needs an attach (all 12 done / no Braves weapon equipped).
-        if (!GameState.NeedsMahatmaAttach())
+        if (!GameState.NeedsMahatmaAttach() && !step.DebugForce)
             return ExecutorStatus.Complete;
 
         switch (_phase)
@@ -142,8 +146,12 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
                     }
                     // Pick the right option for whichever picker is up (action / weapon / sign), then
                     // confirm the Poetics cost. Each call no-ops once that menu has closed.
-                    TrySelectAttach();
-                    DialogueMenu.ConfirmYes();
+                    if (Environment.TickCount64 - _lastAction >= 400)
+                    {
+                        _lastAction = Environment.TickCount64;
+                        TrySelectAttach();
+                        DialogueMenu.ConfirmYes();
+                    }
                     _doneDeadline = 0; // a menu is still up; the conversation is not finished
                     return ExecutorStatus.InProgress;
                 }
@@ -171,69 +179,66 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
         }
     }
 
-    // Remon's attach option lives in a SelectString or SelectIconString; the wording is not in
-    // any offline data, so try the likely needles in both list addons. The first match fires.
-    private static readonly string[] AttachAddons = { "SelectString", "SelectIconString" };
-    // Stage-1 action option ("Mahatma Exchange" / "Imbue ..."). Deliberately NOT a bare "mahatma":
-    // the stage-2 weapon-picker header "Select a Zodiac Weapon to receive mahatma." also contains
-    // "mahatma", and selecting that header (a no-op line) is what stalled the menu. "exchange"
-    // matches "Mahatma Exchange" without matching the header.
-    private static readonly string[] AttachNeedles = { "exchange", "imbue", "attach", "infuse", "兑换", "附体", "圣魂", "注入", "附加" };
+    // Remon's attach options: SelectIconString (交换圣魂 / 交谈 / 取消) -> SelectString weapon picker
+    // -> SelectString zodiac-sign picker. The sign picker's rows are 白羊之圣魂（已觉醒）,
+    // 金牛之圣魂（可交换）, ... ; only the 可交换 row may be chosen, and every row contains 圣魂, so
+    // the generic action needle must never run on that list (it picked 白羊（已觉醒） and Raymon
+    // answered "already given", exactly the reported loop).
+    private static readonly string[] AttachNeedles =
+        { "exchange", "imbue", "attach", "infuse", "兑换", "交换", "附体", "注入", "附加" };
+
+    // A zodiac-sign row (as opposed to the action line "交换圣魂" or the weapon line "安装…的圣魂").
+    private static bool IsSignRow(string label)
+    {
+        var lower = label.ToLowerInvariant();
+        return lower.Contains("之圣魂") || lower.Contains("mahatma of");
+    }
+
+    // The one sign that can actually be obtained now. Never an awakened/already-given one.
+    private static bool IsExchangeableSign(string label)
+    {
+        var lower = label.ToLowerInvariant();
+        if (lower.Contains("已觉醒") || lower.Contains("已获得") || lower.Contains("awakened")
+            || lower.Contains("already"))
+            return false;
+        return lower.Contains("（可交换）") || lower.Contains("(可交换)") || lower.Contains("可交换")
+            || lower.Contains("（可获取）") || lower.Contains("(可获取)") || lower.Contains("可获取")
+            || lower.Contains("(available)");
+    }
 
     private static bool TrySelectAttach()
     {
         var weapon = GameState.EquippedBravesWeaponName();
-        foreach (var addon in AttachAddons)
+
+        // 1) Sign picker: ONLY the exchangeable row. If the list is a sign picker but nothing is
+        //    marked exchangeable, do nothing this tick -- falling through would pick 白羊（已觉醒）.
+        if (DialogueMenu.SelectListEntry(IsExchangeableSign))
+            return true;
+        if (DialogueMenu.AnyListEntry(IsSignRow))
+            return false;
+
+        // 2) Weapon picker / 3) action option. Selection goes through the addon's REAL entries
+        //    (prompt excluded): "请选择武器" is a prompt, so the install line is callback index 0.
+        return DialogueMenu.SelectListEntry(label =>
         {
-            if (!DialogueMenu.IsOpen(addon))
-                continue;
+            var lower = label.ToLowerInvariant();
 
-            // Stage 2 (weapon picker): pick the weapon line, skipping the header
-            // ("Select a Zodiac Weapon to receive mahatma.") and the cancel ("Nothing"). The
-            // weapon line carries the relic's name (language-proof) and an "(N remaining)" suffix;
-            // match either. Iterating entries with explicit indices avoids the header-needle trap.
-            // The list's string entries include a leading prompt/header that is display-only and is
-            // NOT a selectable callback option, so the callback index is NOT the entry ordinal. Track
-            // a separate option index that advances only on real options: selecting by the raw ordinal
-            // lands one slot too high on "Nothing" (cancel), which silently ends the menu.
-            var optionIndex = -1;
-            foreach (var (_, label) in DialogueMenu.ListEntries(addon))
-            {
-                var lower = label.ToLowerInvariant();
+            // Never pick the cancel entry.
+            if (lower.Contains("nothing") || lower.Contains("放弃") || lower.Contains("取消"))
+                return false;
 
-                // Prompt/header line ("...receive mahatma" / "...wish to obtain"): not selectable, so
-                // do NOT advance the option index. 国服提示行含「获得圣魂」「黄道武器」。
-                if (lower.Contains("receive mahatma") || lower.Contains("zodiac weapon") || lower.Contains("wish to obtain")
-                    || lower.Contains("获得圣魂") || lower.Contains("黄道武器") || lower.Contains("想要获得"))
-                    continue;
+            // Weapon picker: the line carrying the relic's name, or the "(N remaining)" suffix.
+            if ((!string.IsNullOrEmpty(weapon) && label.Contains(weapon, StringComparison.OrdinalIgnoreCase))
+                || lower.Contains("remaining") || lower.Contains("剩余"))
+                return true;
 
-                optionIndex++; // a real, selectable option (weapon / sign / Nothing)
-
-                if (lower.Contains("nothing") || lower.Contains("放弃") || lower.Contains("取消"))
-                    continue; // counted so later options index correctly, but never chosen
-
-                // Stage 3 (sign picker): the zodiac sign marked "(Available)" -- the next to obtain.
-                if (lower.Contains("(available)") || lower.Contains("（可获取）") || lower.Contains("(可获取)"))
-                {
-                    DialogueMenu.Select(addon, optionIndex);
-                    return true;
-                }
-
-                // Stage 2 (weapon picker): the weapon line (relic name or "(N remaining)").
-                if ((!string.IsNullOrEmpty(weapon) && label.Contains(weapon, StringComparison.OrdinalIgnoreCase))
-                    || lower.Contains("remaining") || lower.Contains("剩余"))
-                {
-                    DialogueMenu.Select(addon, optionIndex);
-                    return true;
-                }
-            }
-
-            // Stage 1: the action option that opens the weapon picker ("Mahatma Exchange" / imbue).
+            // Stage 1: the action option that opens the weapon picker ("Exchange Mahatma" / 交换圣魂).
             foreach (var needle in AttachNeedles)
-                if (DialogueMenu.SelectByText(addon, needle))
+                if (label.Contains(needle, StringComparison.OrdinalIgnoreCase))
                     return true;
-        }
-        return false;
+
+            return false;
+        });
     }
 
     public void Stop(ExecutionContext ctx)
@@ -244,3 +249,4 @@ public sealed class AttachMahatmaExecutor : ITaskExecutor
             ctx.TextAdvance.Disable();
     }
 }
+

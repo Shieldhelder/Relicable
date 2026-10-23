@@ -1,7 +1,62 @@
 # Building Relicable
 
-Relicable is a Dalamud plugin. It builds against the Dalamud reference assemblies, so a working
-Dalamud development environment has to be in place before `dotnet build` will do anything useful.
+Relicable is a Dalamud plugin. This fork targets the **CN client**; the local build is the
+primary workflow because the GitHub account is currently suspended.
+
+## 国服本地构建（优先）
+
+### 前置条件
+
+- Windows + .NET 10 SDK (x64)
+- 国服 XIVLauncher，至少启动过一次并启用 Dalamud
+- 将 [ECommons](https://github.com/NightmareXIV/ECommons) clone 到仓库根目录（不是子模块）
+- 国服 dev hook 目录：`%APPDATA%\XIVLauncherCN\addon\Hooks\dev`
+
+### 目录结构
+
+```text
+Relicable/                 <- 仓库根
+  Relicable/
+    Relicable.csproj
+  tools/
+  ECommons/
+    ECommons/
+      ECommons.csproj
+```
+
+### 构建并加载
+
+```powershell
+git clone https://github.com/Shieldhelder/Relicable
+cd Relicable
+git clone https://github.com/NightmareXIV/ECommons
+.\build.ps1
+```
+
+`build.ps1` 会从 `%APPDATA%` 推导国服 dev hook，并把 `DalamudLibPath` 同时传给 ECommons。
+构建产物在 `Relicable/bin/Debug`（dev hook 只是编译引用库，不是部署目录）。Dev Plugin
+Locations 由用户自行在 `/xlsettings` → Experimental 中配置，然后启用/重载
+**Relicable**，运行 `/relic`。
+
+重新构建后需要在插件安装器中关闭再启用一次，或使用自动重载，让新 DLL 生效。
+
+### 数据表生成与校验
+
+```powershell
+python -m pip install -r tools/requirements.txt
+python tools/gen_leve_tables.py
+python tools/gen_quest_tables.py
+python tools/validate_leve_tables.py --check
+python tools/validate_quest_tables.py --check
+```
+
+CN 校验读取 `ffxiv-datamining-cn` 的 raw CSV；GitHub 上传被封不影响读取。生成物在
+`tools/generated/`，不要手改；`Relicable/Data/*.Generated.cs` 也应由生成器维护。
+
+## 附录：上游/英文构建流程
+
+以下内容保留给恢复上游同步或排查 SDK 差异时参考；日常 CN 开发以本节上面的流程为准。
+
 
 ## Prerequisites
 
@@ -20,7 +75,7 @@ Relicable references [ECommons](https://github.com/NightmareXIV/ECommons) as a p
 NuGet package and not a submodule. Clone ECommons **inside** the repository root:
 
 ```bash
-git clone https://github.com/OmegaJackie/Relicable
+git clone https://github.com/Shieldhelder/Relicable
 cd Relicable
 git clone https://github.com/NightmareXIV/ECommons
 ```
@@ -144,22 +199,3 @@ These are usually one-line fixes.
 
 **`error MSB4025: An XML comment cannot contain '--'`**
 Something added a double hyphen inside an XML comment in a `.csproj`. Use an en dash or reword.
-
----
-
----
-
----
-
-## 国服构建（追加）
-
-本分支使用国服 dev hook（`%APPDATA%\XIVLauncherCN\addon\Hooks\dev`）。
-
-```powershell
-git clone https://github.com/Shieldhelder/Relicable
-cd Relicable
-git clone https://github.com/NightmareXIV/ECommons
-.\build.ps1
-```
-
-`build.ps1` 会从 `%APPDATA%` 推导国服 dev hook 路径，并把 `DalamudLibPath` 同时传给 ECommons。

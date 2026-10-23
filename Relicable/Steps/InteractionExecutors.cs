@@ -42,6 +42,8 @@ public sealed class InteractNpcExecutor : ITaskExecutor
     // Throttle + evidence for the hand-over window.
     private long _lastHandOver;
     private bool _handedOver;
+    // Throttle for clicking a plain Talk subtitle (used when TextAdvance is off/slow).
+    private long _lastTalkClick;
     // Last set of open dialogue addons seen, logged once per change. A turn-in that does not take
     // is almost always one whose delivery window nobody drove, and the window is gone by the time
     // we can tell -- so the chain is captured while it is up.
@@ -80,6 +82,13 @@ public sealed class InteractNpcExecutor : ITaskExecutor
         // game has enabled it, which it does only once the requested items are in the slots.
         if (step.AdvancesQuestFromSequence > 0)
             DriveHandOver();
+
+        // Advance a plain subtitle ourselves. TextAdvance normally does this, but it is a user
+        // setting (and can be off), and then a Talk simply parks the step with no error. No-op
+        // whenever a list/confirm owns the screen.
+        if (Environment.TickCount64 - _lastTalkClick >= DialogCooldownMs
+            && DialogueMenu.ClickTalkIfIdle())
+            _lastTalkClick = Environment.TickCount64;
 
         // A plain conversation is done when it ends. A TURN-IN is not: see below.
         if (phase != InteractionPhase.Done || step.AdvancesQuestFromSequence <= 0)
@@ -159,7 +168,7 @@ public sealed class InteractNpcExecutor : ITaskExecutor
             var id = GameState.EquippedWeaponItemId((ushort)slot);
             if (id == 0 || !GameState.IsRelicWeaponId(id))
                 continue;
-            if (GameState.TryUnequipWeapon((ushort)slot))
+            if (GameState.TryUnequipWeapon((ushort)slot, out _) is GameState.UnequipResult.Applied or GameState.UnequipResult.Requested)
             {
                 _unequipped.Add(id);
                 DebugLog.Info($"Turn-in: unequipped '{GameState.ItemName(id)}' so it can be handed over.");
@@ -260,6 +269,10 @@ public sealed class StartLeveExecutor : ITaskExecutor
     // close it before completing -- see the completion branch in Update. Kept separate from
     // _closeAttempts (the pre-run board exit) so the two loops do not share a budget.
     private int _exitCloseAttempts;
+    // A rotation FILLER that just ran and is being handed in immediately, so two completed leves
+    // are never left pending (the game forces the levemete trip anyway).
+    private uint _collectLeveId;
+    private long _collectStartedAt;
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -277,6 +290,8 @@ public sealed class StartLeveExecutor : ITaskExecutor
         _targetRanAt = 0;
         _lastCollectSig = string.Empty;
         _exitCloseAttempts = 0;
+        _collectLeveId = 0;
+        _collectStartedAt = 0;
     }
 
     public ExecutorStatus Update(StepData step, ExecutionContext ctx)
@@ -353,7 +368,17 @@ public sealed class StartLeveExecutor : ITaskExecutor
                 // finishing leaves _targetRanAt at 0 and the rotation continues re-approaching the
                 // board for the target as before.
                 if (_runningLeveId == step.LeveId)
+                {
                     _targetRanAt = Environment.TickCount64;
+                }
+                else
+                {
+                    // Filler: hand it in NOW, before accepting the target. Consistency: at most one
+                    // completed leve is ever pending, so the collect never sweeps a second one.
+                    _collectLeveId = _runningLeveId;
+                    _collectStartedAt = Environment.TickCount64;
+                    DebugLog.Info($"Leve {_runningLeveId}: filler finished; collecting it before the target {step.LeveId}.");
+                }
                 // The shared levemete NpcInteractor (_npc) and this executor's own timeout
                 // (_startTicks) were both PAUSED -- not ticked -- for the whole multi-minute leve
                 // run (LeveRunner can take up to 300s). Both clocks are wall-clock, so without a
@@ -374,27 +399,30 @@ public sealed class StartLeveExecutor : ITaskExecutor
             return ExecutorStatus.InProgress;
         }
 
-        // The TARGET leve's objective has been cleared. Do NOT re-accept or re-run it. But clearing the
-        // objective in the field does NOT credit the RelicNote book: the leve-slot bit is set on TURN-IN
-        // -- returning to the levemete and choosing "Collect Reward." -- which is why leves can be
-        // "banked" uncollected across books. The old code only waited a few seconds for a credit that
-        // can never come on objective-clear, then Failed and re-accepted the same leve, which is exactly
-        // the reported "leves are not turning in / it re-does the same leve" loop. So here we DRIVE the
-        // collection: the return prompt already teleported us to the levemete, so approach + interact it
-        // and select "Collect Reward." (the top-of-Update IsLeveComplete short-circuit completes the step
-        // the instant collection credits the slot). Bounded by CollectTimeoutMs so a leve that has no
-        // reward to collect -- a FAILED leve (e.g. a Protection leve whose charge died) -- re-plans
-        // instead of hanging.
-        if (_targetRanAt != 0)
+        // Collecting: the TARGET (the top-of-Update IsLeveComplete short-circuit then completes the
+        // step) or a rotation FILLER (turn it in immediately, so at most one completed leve is ever
+        // pending and the generic "Collect Reward." entry cannot sweep a second one).
+        var collectId = _targetRanAt != 0 ? step.LeveId : _collectLeveId;
+        if (collectId != 0)
         {
-            if (Environment.TickCount64 - _targetRanAt > CollectTimeoutMs)
+            var collectSince = _targetRanAt != 0 ? _targetRanAt : _collectStartedAt;
+            if (Environment.TickCount64 - collectSince > CollectTimeoutMs)
             {
                 LeveBoard.CloseAll();
-                DebugLog.Warn($"Leve {step.LeveId}: reward not collected / slot not credited within " +
-                              $"{CollectTimeoutMs / 1000}s (leve still accepted={GameState.IsLeveAccepted(step.LeveId)}). " +
-                              "Failing so the run re-plans. If the leve completed its objective but never credits, the " +
-                              "'Leve N collect: menus open ->' lines above show the actual 'Collect Reward.' addon chain.");
-                return ExecutorStatus.Failed;
+                if (_targetRanAt != 0)
+                {
+                    DebugLog.Warn($"Leve {step.LeveId}: reward not collected / slot not credited within " +
+                                  $"{CollectTimeoutMs / 1000}s (leve still accepted={GameState.IsLeveAccepted(step.LeveId)}). " +
+                                  "Failing so the run re-plans. If the leve completed its objective but never credits, the " +
+                                  "'Leve N collect: menus open ->' lines above show the actual 'Collect Reward.' addon chain.");
+                    return ExecutorStatus.Failed;
+                }
+
+                DebugLog.Warn($"Leve {collectId}: filler reward not collected within {CollectTimeoutMs / 1000}s; " +
+                              $"continuing to the target {step.LeveId} (it stays pending, but does not block).");
+                _collectLeveId = 0;
+                _collectStartedAt = 0;
+                return ExecutorStatus.InProgress;
             }
 
             // Log the open collection menus once per change so the exact (offline-untestable) addon chain
@@ -404,18 +432,28 @@ public sealed class StartLeveExecutor : ITaskExecutor
             {
                 _lastCollectSig = sig;
                 if (!string.IsNullOrEmpty(sig))
-                    DebugLog.Info($"Leve {step.LeveId} collect: menus open -> {sig}");
+                    DebugLog.Info($"Leve {collectId} collect: menus open -> {sig}");
             }
 
             // Drive an open collection menu (finalize the reward / pick "Collect Reward." / pick the
             // completed leve). If none is open and we are not already in the levemete event, approach and
             // interact the levemete to open it.
-            if (LeveBoard.CollectReward(Data.Sheets.LeveName(step.LeveId)))
+            if (LeveBoard.CollectReward(Data.Sheets.LeveName(collectId)))
                 return ExecutorStatus.InProgress;
             if (!LeveBoard.AnyLeveMenuOpen() && !Interaction.EventConditions.InEvent)
             {
                 if (_npc.Tick(step.LevemeteDataId, step.Position, ctx) == InteractionPhase.Failed)
                     _npc.Reset(); // could not reach/interact the levemete; retry until CollectTimeoutMs
+            }
+
+            // Filler collected (left the accepted list): go back to accepting the target.
+            if (_targetRanAt == 0 && !GameState.IsLeveAccepted(collectId))
+            {
+                DebugLog.Info($"Leve {collectId}: filler collected; continuing to the target {step.LeveId}.");
+                _collectLeveId = 0;
+                _collectStartedAt = 0;
+                _npc.Reset();
+                LeveBoard.CloseAll();
             }
             return ExecutorStatus.InProgress;
         }
@@ -537,22 +575,80 @@ public sealed class StartLeveExecutor : ITaskExecutor
         return ExecutorStatus.InProgress;
     }
 
-    // Pick a filler leve to cycle the rotation: the first leve offered on the board that is not the
-    // target, not already accepted, and not already queued. Resolved to a leve row id via the Leve
-    // sheet (scoped to this levemete) so AcceptTarget can select it by name.
+    // Pick a filler leve to cycle the rotation: the highest-priority leve offered on the board that
+    // is not the target, not already accepted, and not already queued. Resolved to a leve row id via
+    // the Leve sheet (scoped to this levemete) so AcceptTarget can select it by name. See
+    // docs/黄道文书-理符任务优化.md for the ordered tiers; ties keep the board's own order.
     private uint ResolveFiller(StepData step)
     {
         var targetName = Data.Sheets.LeveName(step.LeveId);
+        var bestId = 0u;
+        var bestRank = int.MaxValue;
+        var bestName = string.Empty;
         foreach (var name in LeveBoard.OfferedLeveNames())
         {
             if (string.Equals(name, targetName, StringComparison.Ordinal))
                 continue;
+            var rank = FillerPriority(name);
+            if (rank < 0)
+                continue; // empty name only; 647 still runs as the target
             var id = Data.Locations.LeveIdByNameAtLevemete(name, step.LevemeteDataId);
             if (id == 0 || GameState.IsLeveAccepted(id) || _toRun.Contains(id))
                 continue;
-            return id;
+            if (rank < bestRank)
+            {
+                bestRank = rank;
+                bestId = id;
+                bestName = name;
+            }
         }
-        return 0;
+        if (bestId != 0)
+            DebugLog.Info($"Leve target {step.LeveId} not offered; filler priority pick {bestId} " +
+                          $"'{bestName}' (tier {bestRank})");
+        return bestId;
+    }
+
+    // filler 的优先级分层（数字越小越先选），与 docs/黄道文书-理符任务优化.md 保持一致。
+    // -1 = 空名字。只按 LeveRunner 真能执行的机制排序；没有专用数据的条目（未收录的诱饵、
+    // 巡逻或防卫）和怀柔同列最后一层，避免提前接取后超时。
+    private static int FillerPriority(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return -1;
+
+        // 1. 普通战斗：讨伐 / 迎击 / 歼敌 / 索敌（全杀），以及具名目标。
+        if (name.Contains("讨伐任务", StringComparison.Ordinal)
+            || name.Contains("迎击指令", StringComparison.Ordinal)
+            || name.Contains("歼敌指令", StringComparison.Ordinal)
+            || name.Contains("索敌指令", StringComparison.Ordinal)
+            || Data.LeveNamedTargets.ForLeveName(name) != null)
+            return 1;
+
+        // 2. 巡逻：只有带路点数据的条目能跑。
+        if (Data.LeveDestinations.ForLeveName(name) != null)
+            return 2;
+
+        // 3. 焚书：羊皮纸对象名对所有焚书任务一致。
+        if (name.Contains("焚书任务", StringComparison.Ordinal))
+            return 3;
+
+        // 4. 防卫：需要护符名字数据。
+        if (Data.LeveProtection.ForLeveName(name) != null)
+            return 4;
+
+        // 5. 诱饵：只有 645/650/658 有诱饵链数据。
+        if (Data.LeveItemLures.ForLeveName(name) != null)
+            return 5;
+
+        // 6. 怀柔（高等级下目标易被提前打死）及无法归类的条目。
+        if (name.Contains("怀柔任务", StringComparison.Ordinal))
+            return 6;
+
+        // 7. 引导：最后兜底，尽量降低可达性；只有 647/654 有路点数据。
+        if (name.Contains("引导任务", StringComparison.Ordinal))
+            return 7;
+
+        return 6;
     }
 
     public void Stop(ExecutionContext ctx)
@@ -661,3 +757,4 @@ public sealed class UpgradeRelicExecutor : ITaskExecutor
             ctx.TextAdvance.Disable();
     }
 }
+

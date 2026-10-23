@@ -48,32 +48,26 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
         "且已完成「寻找英雄的武器」，然后在加尔赞（秋瓜浮村, 黑衣森林北部林区）处选择" +
         "「强化“上古武器·天极”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
-    // The held Zenith weapon's display name, captured at Start; the turn-in menu lists it (the
-    // weapon is unequipped, so the equipped-hand name would be wrong/empty).
-    private string _menuWeaponName = string.Empty;
-    // True when this executor unequipped the Zenith weapon (so Stop can restore it on an abort).
-    private bool _unequipped;
-
-    // This executor is a reused singleton (one per StepType), so per-run fields MUST be cleared each
-    // Start -- especially _unequipped, which is otherwise a one-way latch that would make OnStop
-    // re-equip a bag relic on a later, unrelated abort.
-    protected override void OnReset()
-    {
-        _menuWeaponName = string.Empty;
-        _unequipped = false;
-    }
-
     protected override string WeaponMenuName(ExecutionContext ctx) => _menuWeaponName;
+
+    // 交付的是天极（Zenith）形态的武器；它的 StageOf 是 Relic，所以用 IsZenithWeapon 精确匹配。
+    protected override RelicStage? TurnInStage => RelicStage.Relic;
+    protected override bool IsTurnInPiece(uint itemId) => IsActiveJobZenith(itemId);
+
+    private static bool IsPaladin => BaseRelicState.ActiveRelicJob() == RelicJob.Paladin;
 
     // Completion: the ACTIVE JOB's Atma-tier weapon is EQUIPPED. Checking only the tier would
     // accept another job's Atma weapon parked in the main hand (the reported "Warrior run upgraded
     // the Paladin swords"), so the item's job must match the class the player is on.
-    protected override bool IsUpgraded(ExecutionContext ctx) => IsActiveJobAtmaEquipped();
+    // Paladin: both Curtana and Holy Shield must be Atma-tier held (they land in the bags).
+    protected override bool IsUpgraded(ExecutionContext ctx)
+        => IsPaladin ? GameState.HeldRelicPieceCount(RelicStage.Atma) >= 2 : IsActiveJobAtmaEquipped();
 
     // Already have the Atma weapon (the trade happened, or a re-select mid-flow): equip it if it is
     // sitting unequipped and finish, WITHOUT travelling. Runs before BlockedReason because the
     // consumed atmas make the count 0, which would otherwise trip the <12 block.
-    protected override bool TryFinishEarly(ExecutionContext ctx) => EquipHeldAtmaWeapon();
+    protected override bool TryFinishEarly(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldAtmaWeapon();
 
     protected override string? BlockedReason(ExecutionContext ctx)
     {
@@ -91,43 +85,20 @@ public sealed class AtmaUpgradeExecutor : JalzahnUpgradeExecutorBase
         return null;
     }
 
-    // Before the trip: the weapon must be UNEQUIPPED to appear in Jalzahn's turn-in list. Capture
-    // the ACTIVE JOB's held Zenith weapon for the menu pick; if it is equipped, unequip it. The
-    // weapon list contains every job's Zenith relic, so an unfiltered pick can trade another job's
-    // weapon -- exactly what happened when a Warrior run upgraded Curtana and Holy Shield.
-    protected override void OnBeforeTrip(ExecutionContext ctx)
-    {
-        var equipped = GameState.EquippedWeaponItemId(0);
-        if (IsActiveJobZenith(equipped))
-        {
-            _menuWeaponName = GameState.ItemName(equipped);
-            // Remember the tier before it leaves the hands: stage is read off the EQUIPPED
-            // weapon, so for the length of this trip the live read is None -- which would widen
-            // Auto selection back to stages this character finished long ago. See RelicStageMemo.
-            RelicStageMemo.Note(RelicStage.Relic);
-            if (GameState.TryUnequipWeapon(0))
-                _unequipped = true;
-            else
-                RelicStageMemo.Clear(); // nothing moved; the live read is still authoritative
-            return;
-        }
-
-        if (GameState.TryFindHeldRelic(IsActiveJobZenith, includeEquipped: false,
-                out _, out _, out var id))
-            _menuWeaponName = GameState.ItemName(id);
-    }
-
     // Each Interact tick: if the trade produced an Atma weapon sitting unequipped, equip it so the
     // completion (Atma tier equipped) fires. Returns true when it did the equip.
-    protected override bool OnInteractTick(ExecutionContext ctx) => EquipHeldAtmaWeapon();
+    // Paladin must NOT equip after the first piece: the second piece is still Zenith, so completion
+    // has to wait and TryAdvanceToNextTurnIn drives the second turn-in.
+    protected override bool OnInteractTick(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldAtmaWeapon();
 
     protected override void OnStop(ExecutionContext ctx)
     {
         // If we unequipped the Zenith and the trade did not happen (aborted mid-flow), the character
-        // is left bare-handed; re-equip a held relic so the next Start reads the correct stage.
-        if (_unequipped && GameState.EquippedRelicItemId() == 0
-            && GameState.TryFindRelicInBags(out var c, out var s))
-            GameState.TryEquipFromBag(c, s);
+        // is left bare-handed; re-equip EVERY held Atma piece (Paladin: sword + shield), not just the
+        // first one found.
+        if (_unequipped)
+            MultiPieceRelic.EquipAll(IsActiveJobAtma);
     }
 
     // Equip an Atma-tier relic weapon for the ACTIVE JOB that is held but not currently in the

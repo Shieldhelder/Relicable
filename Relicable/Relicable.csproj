@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     Relicable 是 Dalamud 插件。本分支面向国服（XIVLauncherCN），因此不使用
@@ -27,9 +27,9 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- Bumped by 0.0.0.1 each change so the dev plugin shows the update.
          Release history lives in CHANGELOG.md, not in this file. -->
-    <Version>1.5.9.914</Version>
-    <AssemblyVersion>1.5.9.914</AssemblyVersion>
-    <FileVersion>1.5.9.914</FileVersion>
+    <Version>1.6.0.1</Version>
+    <AssemblyVersion>1.6.0.1</AssemblyVersion>
+    <FileVersion>1.6.0.1</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(DalamudLibPath)' == ''">
@@ -109,3 +109,5 @@
   </Target>
 
 </Project>
+
+

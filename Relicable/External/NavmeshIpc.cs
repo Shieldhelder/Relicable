@@ -29,6 +29,7 @@ public sealed class NavmeshIpc
     private readonly ICallGateSubscriber<bool> _isRunning;
     private readonly ICallGateSubscriber<Vector3, bool, float, Vector3?> _pointOnFloor;
     private readonly ICallGateSubscriber<Vector3, float, float, Vector3?> _nearestPoint;
+    private readonly ICallGateSubscriber<Vector3, float, float, Vector3?> _nearestPointReachable;
     private readonly ICallGateSubscriber<float> _buildProgress;
     private readonly ICallGateSubscriber<bool> _reload;
 
@@ -54,6 +55,7 @@ public sealed class NavmeshIpc
         _isRunning = pi.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
         _pointOnFloor = pi.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
         _nearestPoint = pi.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPoint");
+        _nearestPointReachable = pi.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable");
         _buildProgress = pi.GetIpcSubscriber<float>("vnavmesh.Nav.BuildProgress");
         _reload = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.Reload");
 
@@ -162,26 +164,40 @@ public sealed class NavmeshIpc
         catch { /* unavailable */ }
     }
 
-    // Nearest landable floor point on the navmesh near 'near'. Used to find a spot
-    // to descend to and dismount when the destination/flag sits over a cliff, water,
-    // or other non-landable terrain. allowUnlandable=false restricts to spots the
-    // character can actually stand on. Returns null if vnavmesh is unavailable or
-    // the mesh has no candidate within the search box.
-    public Vector3? PointOnFloor(Vector3 near, bool allowUnlandable, float halfExtentXZ)
+    // Highest navmesh floor at or below 'near' within the search box.
+    //
+    // vnavmesh's own parameter is `allowUnreachable`, NOT "allow unlandable": false uses
+    // FloodFillAwareFilter, which rejects polygons flagged FLAG_UNREACHABLE. That is the flag
+    // produced by the mesh's reachability flood fill, so it is the closest thing vnav has to
+    // "the player can actually get there". It still does not guarantee the game will let you
+    // dismount (a no-dismount volume is not a mesh concept) -- Mount asks
+    // UIState.GetIsAirDismountable for that. The old name here was misleading and hid the fact
+    // that the previous landing code happily accepted unreachable islands.
+    public Vector3? PointOnFloor(Vector3 near, bool allowUnreachable, float halfExtentXZ)
     {
         if (!_pointOnFloor.HasFunction)
             return null;
-        try { return _pointOnFloor.InvokeFunc(near, allowUnlandable, halfExtentXZ); }
+        try { return _pointOnFloor.InvokeFunc(near, allowUnreachable, halfExtentXZ); }
         catch { return null; }
     }
 
     // Nearest point on the navmesh within the given search box; a looser fallback
-    // than PointOnFloor when no strictly-landable floor point is found.
+    // than PointOnFloor when no floor point is found.
     public Vector3? NearestPoint(Vector3 near, float halfExtentXZ, float halfExtentY)
     {
         if (!_nearestPoint.HasFunction)
             return null;
         try { return _nearestPoint.InvokeFunc(near, halfExtentXZ, halfExtentY); }
+        catch { return null; }
+    }
+
+    // Nearest point on a REACHABLE navmesh polygon (vnavmesh Query.Mesh.NearestPointReachable).
+    // Used to find a landing pad that is not an isolated island / behind a closed navmesh link.
+    public Vector3? NearestPointReachable(Vector3 near, float halfExtentXZ, float halfExtentY)
+    {
+        if (!_nearestPointReachable.HasFunction)
+            return null;
+        try { return _nearestPointReachable.InvokeFunc(near, halfExtentXZ, halfExtentY); }
         catch { return null; }
     }
 

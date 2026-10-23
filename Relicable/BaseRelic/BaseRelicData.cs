@@ -55,6 +55,10 @@ public static class BaseRelicData
     public const uint RowenaTerritory = 156; // Mor Dhona (Revenant's Toll)
     public const float RowenaMapX = 21.9f;
     public const float RowenaMapY = 5.1f;
+    // Exact in-game position (read from the live object table 2026-10-23): she stands at
+    // (25.59, 29.0, -825.38). The authored map coord resolves ~8y away and its XZ snaps the
+    // approach onto the awning, so the generator/turn-in uses this instead.
+    public static readonly System.Numerics.Vector3 RowenaPosition = new(25.59f, 29.0f, -825.38f);
 
     // The per-job relic quest title, e.g. "复苏的上古武器（无锋剑柯塔纳）". Empty for None.
     public static string RelicQuestNameFor(RelicJob job)
@@ -132,7 +136,7 @@ public static class BaseRelicData
     public static readonly IReadOnlyList<PrereqQuest> GlobalPrerequisites = new[]
     {
         new PrereqQuest("古堡恶灵", "解锁邪教驻地无限城古堡（无限城的石板，第 4 部分）"),
-        new PrereqQuest("古神殿的阴影", "解锁 The Wanderer's Palace（武器部件，第 2 部分）"),
+        new PrereqQuest("古神殿的阴影", "解锁神灵圣域放浪神古神殿（武器部件，第 2 部分）"),
         new PrereqQuest("情感传递之力", "解锁魔晶石镶嵌（用于第 2 部分）"),
     };
 
@@ -635,15 +639,16 @@ public static class BaseRelicData
     private static MaterialReq[] Meld(string materiaName) => new[]
     {
         new MaterialReq(materiaName, 2, MaterialSource.Materia,
-            "镶嵌到职业武器上（需 'Waking the Spirit'）；在魔晶石镶嵌师处每次约 1,000 金币"),
+            "镶嵌到职业武器上（需 '情感传递之力'）；在魔晶石镶嵌师处每次约 1,000 金币"),
     };
 
     private static MaterialReq Node(string name, int qty)
         => new(name, qty, MaterialSource.UnspoiledNode, "从限时的未采集点采集");
 
     private static MaterialReq Wp(string name, int qty)
-        => new(name, qty, MaterialSource.WanderersPalace, "The Wanderer's Palace 的宝箱（Trauma Queen）");
+        => new(name, qty, MaterialSource.WanderersPalace, "神灵圣域放浪神古神殿的宝箱（古神殿的阴影）");
 
     private static MaterialReq Craft(string name, int qty)
         => new(name, qty, MaterialSource.OtherCraft, "职业武器制作材料");
 }
+

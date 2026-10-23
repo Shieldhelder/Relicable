@@ -42,14 +42,21 @@ public sealed class RetainerFetchRunner
     private const long RetrieveThrottleMs = 400;
     private const long RetrieveLandTimeoutMs = 5000;
 
-    // The retainer action-menu entry that opens the item-transfer window (Addon sheet row 2378).
-    // 国服菜单文本优先，英文原词兜底。
+    // The retainer action-menu entry that opens the item-transfer window. On the CN client this
+    // entry is 道具管理 ("item management"); the older 委托/取出物品 wording and the EN text are
+    // kept as fallbacks. Missing 道具管理 was why "从雇员取回" sat on the retainer menu forever
+    // with the status "正在打开雇员的存取物品窗口...".
     private static readonly string[] EntrustItemsNeedles =
-        { "委托或取出物品", "委托/取出物品", "取出物品", "Entrust or withdraw items" };
-    // The retainer action-menu entry that dismisses the retainer back to the bell list (Addon row 2383).
-    // Hiding the Retainer agent only closes the item window BACK TO this action menu, so leaving a
-    // retainer takes two steps -- hide, then Quit -- exactly as AutoRetainer's scheduler does.
-    private static readonly string[] QuitNeedles = { "退出", "离开", "Quit" };
+    {
+        "道具管理", "委托或取出物品", "委托/取出物品", "取出物品",
+        "Entrust or withdraw items", "Item Management",
+    };
+    // The retainer action-menu entry that dismisses the retainer back to the bell list. The CN
+    // client says 让雇员返回 ("send the retainer back"); the shorter forms are fallbacks. Hiding
+    // the Retainer agent only closes the item window BACK TO this action menu, so leaving a
+    // retainer takes two steps -- hide, then this entry -- exactly as AutoRetainer's scheduler does.
+    private static readonly string[] QuitNeedles =
+        { "让雇员返回", "退出", "离开", "Quit", "Dismiss" };
 
     private static bool SelectAny(string addonName, string[] needles)
     {
@@ -255,20 +262,32 @@ public sealed class RetainerFetchRunner
             return;
         }
 
-        // B) A retainer's action menu (SelectString) is open. If we have already emptied this retainer,
-        //    select "Quit" to go back to the bell list (hiding the item window in step A only returns
-        //    here, not to the list). Otherwise open its item window.
-        if (DialogueMenu.IsOpen("SelectString"))
+        // B) A retainer's action menu is open (SelectString, or SelectIconString on some clients).
+        //    If we have already emptied this retainer, select the "send retainer back" entry to go
+        //    back to the bell list (hiding the item window in step A only returns here, not to the
+        //    list). Otherwise open its item window via 道具管理.
+        var actionMenu = DialogueMenu.IsOpen("SelectString") ? "SelectString"
+            : DialogueMenu.IsOpen("SelectIconString") ? "SelectIconString"
+            : null;
+        if (actionMenu != null)
         {
             var who = ActiveRetainerName();
             if (who.Length > 0 && _pulledFrom.Contains(who))
             {
-                SelectAny("SelectString", QuitNeedles);
+                SelectAny(actionMenu, QuitNeedles);
                 Status = "该雇员已处理完毕；正在返回列表...";
                 return;
             }
-            SelectAny("SelectString", EntrustItemsNeedles);
-            Status = "正在打开雇员的存取物品窗口...";
+            if (SelectAny(actionMenu, EntrustItemsNeedles))
+            {
+                Status = "正在打开雇员的存取物品窗口...";
+            }
+            else
+            {
+                Status = $"未在雇员菜单中找到「道具管理」；菜单项：{string.Join(" | ", DialogueMenu.EntryTexts(actionMenu))}";
+                DebugLog.Warn($"{_label} fetch: retainer action menu has no item-management entry; " +
+                              $"entries: {string.Join(" | ", DialogueMenu.EntryTexts(actionMenu))}");
+            }
             return;
         }
 

@@ -805,7 +805,10 @@ public sealed class MainWindow : Window
                 Done(GameState.EquippedRelicStage() >= RelicStage.Novus);
                 break;
             case CompletionKind.NexusUpgraded:
-                Done(GameState.EquippedRelicStage() >= RelicStage.Nexus);
+                ImGui.TextColored(Grey,
+                    "在 加尔赞（林场水车）选择「强化“上古武器·新星”」：光之力 2000/2000 + 已卸下的新星武器。");
+                Done(GameState.HeldRelicPieceCount(RelicStage.Nexus) >=
+                     (BaseRelic.BaseRelicState.ActiveRelicJob() == Model.RelicJob.Paladin ? 2 : 1));
                 break;
             case CompletionKind.MahatmaGauge:
                 if (GameState.IsZetaFarmComplete())

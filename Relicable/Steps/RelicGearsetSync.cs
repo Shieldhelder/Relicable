@@ -89,12 +89,28 @@ internal static unsafe class RelicGearsetSync
         if (!OnlyHandsDiffer(items))
             return;
 
+        // 换装被游戏拒绝时（战斗/坐骑/跳跃），UpdateGearset 不会报错，旧代码却已经写下了
+        // _attempted latch，于是整轮都不会再试。先过游戏状态门禁，再写。
+        if (!GameState.CanChangeEquipment(out var why))
+        {
+            DebugLog.Verbose($"Gear set sync skipped: cannot change equipment ({why}).");
+            return;
+        }
+
         var key = (GameState.OwnerContentId(), index, worn);
         if (_attempted == key)
             return; // already attempted, and the game did not take it
         _attempted = key;
 
         module->UpdateGearset(index);
+        var after = module->GetGearset(index);
+        if (after != null && Normalise(after->Items[0].ItemId) != worn)
+        {
+            DebugLog.Warn($"Gear set '{entry->NameString}' did not accept the update to " +
+                          $"'{GameState.ItemName(worn)}'; leaving it for a later attempt.");
+            return;
+        }
+
         DebugLog.Info($"Gear set '{entry->NameString}' still named the previous relic; updated it to " +
                       $"'{GameState.ItemName(worn)}' so switching to it keeps equipping the current one.");
     }

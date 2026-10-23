@@ -1,4 +1,5 @@
 using System;
+using Relicable.BaseRelic;
 using Relicable.Model;
 
 namespace Relicable.Steps;
@@ -56,7 +57,7 @@ public sealed class EnsureRelicEquippedExecutor : ITaskExecutor
 
     public ExecutorStatus Update(StepData step, ExecutionContext ctx)
     {
-        if (RelicReady())
+        if (RelicReady() && PairComplete())
         {
             // A real relic is in hand again, so the live stage read is authoritative once more and
             // any stand-in noted by an unequip step must not linger.
@@ -68,6 +69,13 @@ public sealed class EnsureRelicEquippedExecutor : ITaskExecutor
         // the grace window on a retry loop that will never fire.
         if (!ctx.Config.AutoEquipRelicInDuty)
         {
+            // A relic that IS on but whose Paladin pair is only half on is not an error for the
+            // player's chosen setting -- accept it rather than failing a hunt over the shield.
+            if (RelicReady())
+            {
+                RelicStageMemo.Clear();
+                return ExecutorStatus.Complete;
+            }
             Diagnostics.DebugLog.Warn("Relic weapon is not equipped and auto-equip is off. Equip your " +
                                       "in-progress relic so the kills credit, then resume.");
             return ExecutorStatus.Failed;
@@ -84,10 +92,33 @@ public sealed class EnsureRelicEquippedExecutor : ITaskExecutor
                 ? "Could not equip your UNFINISHED relic weapon within " + EquipTimeoutMs / 1000 + "s. You are holding " +
                   "one, and it is the only weapon 'A Relic Reborn' credits kills to -- another tier of the same " +
                   "relic in hand will not count. "
-                : "Could not equip your relic weapon within " + EquipTimeoutMs / 1000 + "s: none was found in your " +
-                  "armoury or bags, or the equip did not take (wrong job for the weapon, or the slot was blocked). ") +
+                : PairIncomplete()
+                    ? "Equipped the main relic but the Paladin's second piece (shield) would not go on within " +
+                      EquipTimeoutMs / 1000 + "s. Its Light gauge only fills while it is equipped -- equip the " +
+                      "shield of the same tier manually, then resume. "
+                    : "Could not equip your relic weapon within " + EquipTimeoutMs / 1000 + "s: none was found in your " +
+                      "armoury or bags, or the equip did not take (wrong job for the weapon, or the slot was blocked). ") +
             "Equip it manually so the kills credit, then resume.");
         return ExecutorStatus.Failed;
+    }
+
+    // A relic is on, but not the whole Paladin pair. The second piece is a separate item with its
+    // own Light gauge, so half a pair silently farms only the sword.
+    private static bool PairIncomplete()
+        => RelicReady() && !PairComplete();
+
+    // True when every held piece of the equipped tier is on. Other jobs (and the Unfinished-form
+    // hunt, which is about that one weapon) are always "complete".
+    private static bool PairComplete()
+    {
+        if (BaseRelicState.ActiveRelicJob() != RelicJob.Paladin)
+            return true;
+        if (GameState.HoldsUnfinishedRelic())
+            return true;
+        var stage = GameState.EquippedRelicStage();
+        if (stage == RelicStage.None)
+            return false;
+        return MultiPieceRelic.EquippedPieceCount(stage) >= GameState.HeldRelicPieceCount(stage);
     }
 
     // One throttled attempt: find the held relic weapon this step needs and move it into the hand.
@@ -102,16 +133,34 @@ public sealed class EnsureRelicEquippedExecutor : ITaskExecutor
     {
         if (!ctx.Config.AutoEquipRelicInDuty)
             return;
-        if (RelicReady())
-            return;
         if (Environment.TickCount64 - _lastAttempt < RetryIntervalMs)
             return;
+
+        if (RelicReady())
+        {
+            // Paladin pair: top up the missing piece on a SEPARATE tick. Issuing both equips in the
+            // same tick got the second one refused while the first was still round-tripping (the
+            // reported "the sword went on but the shield stayed the stand-in").
+            if (!PairComplete())
+            {
+                _lastAttempt = Environment.TickCount64;
+                var stage = GameState.EquippedRelicStage();
+                var moved = MultiPieceRelic.EquipAll(stage);
+                Diagnostics.DebugLog.Info(
+                    $"Paladin pair: equipping the remaining {stage} piece(s) ({moved} move(s) issued).");
+            }
+            return;
+        }
         _lastAttempt = Environment.TickCount64;
 
         if (GameState.TryFindRelicInBags(out var container, out var slot))
         {
             Diagnostics.DebugLog.Info($"Relic not equipped; equipping it from {container} slot {slot}.");
             GameState.TryEquipFromBag(container, slot);
+            // The Paladin's second piece is deliberately NOT issued in this same tick: the game
+            // dropped the second equip while the first was still round-tripping (the reported
+            // "sword went on, shield stayed the stand-in"). The next tick's RelicReady()/PairComplete
+            // path tops it up once this one has landed.
         }
         else if (!_loggedWait)
         {

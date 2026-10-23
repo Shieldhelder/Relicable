@@ -189,7 +189,7 @@ public static class BaseRelicHuntGenerator
             // The object name is per-job data now: Ninja's Yoshimitsu object is a "Banded Chest",
             // so the old hard-coded "Treasure Coffer" could never match it by name -- and with no
             // DataId authored either, that step had nothing to find at all.
-            TargetName = coffer.IsAuthored ? coffer.ObjectName : "Treasure Coffer",
+            TargetName = coffer.IsAuthored ? coffer.ObjectName : "宝箱",
             // The DataId outranks the name in WorldObject.FindNearest, which is what separates this
             // job's coffer from the other job's identically-named one in the same stronghold.
             TargetDataId = coffer.DataId,
@@ -316,7 +316,7 @@ public static class BaseRelicHuntGenerator
     private static void AddRowenaTurnIn(List<RelicObjective> result, RelicJob job, int activeSeq, string label)
         => AddNpcTurnIn(result, job, activeSeq, label, "罗薇娜，丧灵钟",
             BaseRelicData.RowenaDataId, BaseRelicData.RowenaTerritory,
-            MapCoords.MapToWorld(BaseRelicData.RowenaTerritory, BaseRelicData.RowenaMapX, BaseRelicData.RowenaMapY));
+            BaseRelicData.RowenaPosition);
 
     private static void AddNpcTurnIn(List<RelicObjective> result, RelicJob job, int activeSeq, string label,
         string where, uint npcDataId, uint territory, System.Numerics.Vector3 position,
@@ -496,3 +496,4 @@ public static class BaseRelicHuntGenerator
         (9, "titan", "泰坦（歼灭战）", "泰坦歼灭战", false),
     };
 }
+

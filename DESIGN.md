@@ -1,5 +1,16 @@
 # Relicable: A Questionable-Style Automation Engine for the ARR Zodiac Relic
 
+> 本文档描述引擎设计。国服分支的术语、数据源、菜单和运行时差异见
+> [docs/cn/README.md](docs/cn/README.md)；代码是当前事实源。
+
+## 0. 国服分支差异
+
+- 运行时名称来自国服 Lumina（ChineseSimplified），数据工具使用 ffxiv-datamining-cn。
+- 任务/物品/副本/菜单按中文匹配；功能性名称见 [docs/cn/localization.md](docs/cn/localization.md)。
+- 传送、坐骑、飞行、理符完成后的导航交接有 CN 特定的状态保护，见
+  [docs/cn/verification.md](docs/cn/verification.md)。
+- 本分支优先本地构建；GitHub 分发暂时停用，见 [docs/cn/local-workflow.md](docs/cn/local-workflow.md)。
+
 ## 1. Purpose and Scope
 
 This document specifies Relicable: a data-driven automation engine for the

@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 
 namespace Relicable.Steps;
 
@@ -347,10 +348,10 @@ public sealed class KillTargetExecutor : ITaskExecutor
         {
             if (!Combat.Mount.IsGrounded())
             {
-                ctx.Navmesh.Stop();
+                // No per-tick Stop: the landing session issues one descent and owns it.
                 ctx.Rotation.Disable();
                 var landNear = haveTarget ? mobPos : Plugin.ObjectTable.LocalPlayer?.Position ?? mobPos;
-                Combat.Mount.LandAndDismount(ctx, landNear);
+                Combat.Mount.EnsureGrounded(ctx, landNear, out _);
                 return ExecutorStatus.InProgress;
             }
             // In combat with the relic mob out of melee range. If a separate ADD aggroed onto us
@@ -901,24 +902,21 @@ public sealed class KillTargetExecutor : ITaskExecutor
     private bool LandWithWatchdog(ExecutionContext ctx, Vector3 mobPos)
     {
         var now = System.Environment.TickCount64;
-        if (_landingSince == 0)
-            _landingSince = now;
-
-        if (now - _landingSince > LandTimeoutMs)
-        {
-            Log($"could not land near the mob within {LandTimeoutMs / 1000}s (no floor beneath it?); dismounting and trying another");
-            Combat.Mount.EnsureDismounted();
-            _stuckId = _travelLockId;
-            _stuckUntil = now + StuckCooldownMs;
-            _travelLockId = 0;
-            _landingSince = 0;
-            ctx.Navmesh.Stop();
-            return true;
-        }
+        _landingSince = now; // 兼容旧字段；真正的预算在 Mount.LandingSession
 
         ctx.Rotation.Disable();
-        Combat.Mount.LandAndDismount(ctx, mobPos);
-        return false;
+        var landing = Combat.Mount.EnsureGrounded(ctx, mobPos, out _);
+        if (landing != GroundingResult.Unreachable)
+            return false;
+
+        Log($"could not find a legal landing pad near the mob ({ctx.Landing.Reason}); " +
+            "blacklisting it and trying another instead of pressing dismount forever");
+        _stuckId = _travelLockId;
+        _stuckUntil = now + StuckCooldownMs;
+        _travelLockId = 0;
+        _landingSince = 0;
+        ctx.Navmesh.Stop();
+        return true;
     }
 
     // Debounced "is the shot blocked?" for the mob we are engaging, and the clock the escalations

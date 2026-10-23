@@ -38,10 +38,15 @@ internal static unsafe class Flight
     // (the test is horizontal, the caves span a range of heights).
     private static Vector3[]? _noFlyCenters;
 
+    // Debug-only: while set, no fly paths are issued and no mount is summoned (ground navigation).
+    // NpcFlowTestRunner sets it for Mor Dhona so the NPC tests walk the plaza instead of flying
+    // over the awnings; formal runs never set it.
+    public static bool GroundOnly { get; set; }
+
     // Zone/config gate only. Kept separate because some callers report it as "fly allowed here";
     // the actual MOVE gate below additionally requires us to be mounted (or already airborne).
     public static bool ZoneAllowsFlight(ExecutionContext ctx)
-        => ctx.Config.AllowFlight && CanFlyHere() && !InNoFlyArea();
+        => !GroundOnly && ctx.Config.AllowFlight && CanFlyHere() && !InNoFlyArea();
 
     // Gate for handing vnav a fly=true path. A grounded, UN-mounted character cannot follow a 3D
     // flight path; if a mount summon was interrupted (e.g. an add hit us), continuing to ask for
@@ -49,6 +54,7 @@ internal static unsafe class Flight
     // already-airborne characters may fly.
     public static bool Allowed(ExecutionContext ctx)
         => ZoneAllowsFlight(ctx)
+           && !ctx.Landing.Busy // a landing owns movement; do not issue a competing flight path
            && (Plugin.Condition[ConditionFlag.Mounted]
                || Plugin.Condition[ConditionFlag.InFlight]);
 
@@ -84,6 +90,11 @@ internal static unsafe class Flight
     // path rather than a ground path that has to be replaced a tick later.
     public static bool ShouldFly(ExecutionContext ctx, float distance)
     {
+        if (GroundOnly)
+            return false;
+        // The landing state machine is descending; do not hand vnav a competing 3D path.
+        if (ctx.Landing.Busy)
+            return false;
         if (Plugin.Condition[ConditionFlag.InFlight])
             return true;
         if (distance < MinFlyDistance || !ZoneAllowsFlight(ctx))
@@ -132,3 +143,4 @@ internal static unsafe class Flight
         return arr;
     }
 }
+

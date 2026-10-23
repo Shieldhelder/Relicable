@@ -154,6 +154,19 @@ public sealed class RelicController
     public RelicObjective? ActiveObjective => _objective;
     public int ActiveStepIndex => _stepIndex;
 
+    // The step the controller last started (kept after Stop, which only stops the executor and
+    // does not clear the objective), plus its registered executor. Used by the debug "rerun the
+    // real step" button so the test drives the SAME executor with the SAME StepData as a run.
+    public StepData? ActiveStep
+        => _objective is { } o && _stepIndex >= 0 && _stepIndex < o.Steps.Count ? o.Steps[_stepIndex] : null;
+
+    public ITaskExecutor? ExecutorFor(StepType type)
+        => _executors.TryGetValue(type, out var exec) ? exec : null;
+
+    // The full loaded objective list, for debug tooling that binds an NPC row to the REAL step the
+    // automation would run (no synthetic steps).
+    public IReadOnlyList<RelicObjective> Objectives => _objectives;
+
     // Non-empty while CBT is handling (or awaiting the enhancement for) the Atma stage; shown in
     // the main window so the delegation is visible.
     public string AtmaDelegationStatus => _atmaCbt.Status;
@@ -392,6 +405,11 @@ public sealed class RelicController
         _bravesFetchTried = false;
         _bravesDoneLogged = false;
         _bravesDeliveredLogged.Clear();
+        // Hand this run's dialogue to TextAdvance (subtitle skip + Request fill/hand-in) when the
+        // user allows it. The Request fill is the part Relicable cannot do reliably by itself: the
+        // game only auto-fills KEY items, so quest hand-overs made of normal items needed a human.
+        if (_ctx.Config.EnableTextAdvance)
+            _ctx.TextAdvance.AcquireExternalControl();
         DebugLog.Info("Start: entering SelectStage");
         return true;
     }
@@ -418,6 +436,8 @@ public sealed class RelicController
         StopReason = string.Empty;
         _activeExecutor?.Stop(_ctx);
         _activeExecutor = null;
+        // Give TextAdvance's dialogue control back; the player's own settings take over again.
+        _ctx.TextAdvance.ReleaseExternalControl();
         _ctx.Navmesh.Stop();
         _ctx.Rotation.Disable();
         // A deliberate Stop must also halt a handed-off AutoDuty run: the executor's
@@ -931,8 +951,19 @@ public sealed class RelicController
                         // their first book -- first relic included. It sent freshly-finished book runs
                         // back to G'Jusana to start over.
                         var equippedId = GameState.EquippedRelicItemId();
+                        // The Animus prep UNEQUIPS the Atma weapon, so by the time we re-plan
+                        // equippedId is the stand-in (e.g. 幻境利剑). The weapon that actually
+                        // carries the completed books is AnimusWrapWeaponId (persisted when the
+                        // book run finished); fall back to a held Atma relic, then equippedId.
+                        var noteWeaponId = AnimusWrapWeaponId != 0 && GameState.IsRelicWeaponId(AnimusWrapWeaponId)
+                            ? AnimusWrapWeaponId
+                            : GameState.TryFindHeldRelic(
+                                id => Data.RelicWeaponStages.StageOf(id) == RelicStage.Atma,
+                                includeEquipped: true, out _, out _, out var heldAtma)
+                                ? heldAtma
+                                : equippedId;
                         var (firstBook, _) = Data.AnimusBookData.NextBook(0);
-                        var refused = equippedId != 0 && equippedId == _animusUpgradeRefusedWeaponId;
+                        var refused = noteWeaponId != 0 && noteWeaponId == _animusUpgradeRefusedWeaponId;
 
                         if (refused && firstBook != 0 && Data.AnimusBookData.GJusanaNpcId != 0)
                         {
@@ -940,7 +971,7 @@ public sealed class RelicController
                             // it must be visible without the debug toggle -- but by now it is a
                             // CONCLUSION rather than a guess, because the enhancement was tried and the
                             // game declined it.
-                            DebugLog.Warn($"加尔赞 would not enhance 魂晶 weapon {equippedId}, so the complete note " +
+                            DebugLog.Warn($"加尔赞 would not enhance 魂晶 weapon {noteWeaponId}, so the complete note " +
                                           $"{activeNote} it carries belongs to a PREVIOUS relic. Starting this weapon's " +
                                           "own 黄道文书 run (buy book 1) from G'Jusana.");
                             pool = new List<RelicObjective> { BuildBuyBookObjective(activeNote, firstBook) };
@@ -959,10 +990,10 @@ public sealed class RelicController
                                 o.Completion.Kind == CompletionKind.AnimusUpgraded && !IsObjectiveComplete(o));
                             if (upgrade != null)
                             {
-                                _animusUpgradeTriedWeaponId = equippedId;
+                                _animusUpgradeTriedWeaponId = noteWeaponId;
                                 DebugLog.Info($"Relic Note {activeNote} (the last book) is complete on 魂晶 weapon " +
-                                              $"{equippedId}; running the 魂晶 -> 魂灵 enhancement at 加尔赞. " +
-                                              (AnimusWrapWeaponId == equippedId && equippedId != 0
+                                              $"{noteWeaponId}; running the 魂晶 -> 魂灵 enhancement at 加尔赞. " +
+                                              (AnimusWrapWeaponId == noteWeaponId && noteWeaponId != 0
                                                   ? "这些书属于当前武器。"
                                                   : "没有记录表明当前武器推进过这些书；如果加尔赞 " +
                                                     "拒绝，它们属于上一把古武，会改为购买第一卷。"));
@@ -2374,9 +2405,29 @@ public sealed class RelicController
                 if (_objective.Completion.Kind == CompletionKind.AnimusUpgraded
                     && _animusUpgradeTriedWeaponId != 0)
                 {
+                    // 前置条件失败（战斗/坐骑/坠落导致无法换装、或没有合法落点）不是加尔赞的
+                    // 回答，绝不能据此去买第 1 本书。停下来让玩家处理后继续。
+                    if (_activeExecutor is IPreconditionFailure { PreconditionFailed: true })
+                    {
+                        StopWith("无法更换装备或无法落地：角色可能仍在战斗、坐骑或下落状态。" +
+                                 "请脱离战斗/下坐骑后 /relic start；不要购买黄道文书。");
+                        return;
+                    }
+
                     _animusUpgradeFailures++;
                     if (_animusUpgradeFailures >= AnimusUpgradeFailuresBeforeBookRun)
                     {
+                        // 只有"记录明确指向另一把武器"时才允许走买书 1 的昂贵兜底。若这些书就是
+                        // 当前武器的（AnimusWrapWeaponId 与尝试的武器一致），连续失败更可能是
+                        // 菜单/确认问题，绝不能花 500 诗学 + 9 本书重来，直接停下让玩家处理。
+                        if (AnimusWrapWeaponId != 0 && AnimusWrapWeaponId == _animusUpgradeTriedWeaponId)
+                        {
+                            StopWith($"魂灵强化连续失败 {_animusUpgradeFailures} 次，但记录显示黄道文书属于" +
+                                     $"当前武器 {_animusUpgradeTriedWeaponId}。为避免误买第 1 本书，已停止。" +
+                                     "请手动在加尔赞处完成魂晶强化后 /relic start。");
+                            return;
+                        }
+
                         _animusUpgradeRefusedWeaponId = _animusUpgradeTriedWeaponId;
                         DebugLog.Warn($"The 魂晶 -> 魂灵 enhancement failed {_animusUpgradeFailures} times for weapon " +
                                       $"{_animusUpgradeTriedWeaponId}; taking that as 加尔赞 declining it, so the " +
@@ -2446,6 +2497,7 @@ public sealed class RelicController
 
         _activeExecutor = exec;
         _ctx.StepStartTicks = Environment.TickCount64;
+        _ctx.Landing.Reset();
 
         // Book-FATE wait window for this attempt: on the FIRST pass through a book's FATEs (this one
         // has not rotated off yet this run, so it is not in _fateCheckedTick) only glance briefly and
@@ -2459,6 +2511,13 @@ public sealed class RelicController
         DebugLog.Verbose($"Begin step {_stepIndex + 1}/{_objective.Steps.Count}: {step.Type}");
         exec.Start(step, _ctx);
     }
+
+    // 骑士是两件套：某个阶段"完成"要两件都持有（手上/兵装库/背包），而不是只看装备的那把。
+    // 必须与各 *UpgradeExecutor.IsUpgraded 的 Paladin 分支一致，否则会出现执行器完成、控制器
+    // 重选目标、每帧循环的卡死。
+    private static bool PaladinPairDone(RelicStage stage)
+        => BaseRelicState.ActiveRelicJob() == RelicJob.Paladin
+           && GameState.HeldRelicPieceCount(stage) >= 2;
 
     // Authoritative completion check, never a proxy event (DESIGN.md 5.4).
     // Slot kinds read RelicNote directly; verified against current CS.
@@ -2498,13 +2557,17 @@ public sealed class RelicController
             // re-visit pinned to the Nexus stage from re-farming Light on a Nexus weapon after the
             // upgrade -- Auto is already covered by the equipped-tier filter, but Manual mode skips it.
             CompletionKind.LightGauge =>
-                GameState.IsLightGaugeFull() || GameState.EquippedRelicStage() >= RelicStage.Nexus,
+                GameState.IsLightGaugeFull() || GameState.AllHeldNovusLightFull()
+                || GameState.EquippedRelicStage() >= RelicStage.Nexus,
             // The Zenith -> Atma enhancement is done once the equipped weapon proves the Atma tier
             // (job-agnostic; the 12 atmas are consumed by the trade, so never read the item count).
-            CompletionKind.AtmaUpgraded => GameState.EquippedRelicStage() >= RelicStage.Atma,
+            // 骑士两件套：两件都到手才算完成；其它职业仍看装备的武器。下同。
+            CompletionKind.AtmaUpgraded => PaladinPairDone(RelicStage.Atma) || GameState.EquippedRelicStage() >= RelicStage.Atma,
             // The Atma -> Animus enhancement is done once the equipped weapon proves the Animus tier
             // (job-agnostic; the 9 books are consumed by the trade, so never read the item count).
-            CompletionKind.AnimusUpgraded => GameState.EquippedRelicStage() >= RelicStage.Animus,
+            // 骑士是两件套（剑 + 盾），两件都变成魂灵才算完成；其它职业仍是"装备的武器到魂灵"。
+            // 必须与 AnimusUpgradeExecutor.IsUpgraded 一致，否则执行器完成、控制器又重选，死循环。
+            CompletionKind.AnimusUpgraded => PaladinPairDone(RelicStage.Animus) || GameState.EquippedRelicStage() >= RelicStage.Animus,
             // The Sphere Scroll is at its cap, from the game's own infused counter (recorded whenever
             // the scroll's window is open, so hand-melding counts). Also true once the weapon is
             // already Novus: the trade consumes the scroll, so there is nothing left to read and the
@@ -2513,16 +2576,22 @@ public sealed class RelicController
                 Novus.NovusScrollState.IsScrollFull(_ctx.Config) || GameState.EquippedRelicStage() >= RelicStage.Novus,
             // The Animus -> Novus enhancement is done once the equipped weapon proves the Novus tier
             // (job-agnostic; the Sphere Scroll is consumed by the trade, so never read an item count).
-            CompletionKind.NovusUpgraded => GameState.EquippedRelicStage() >= RelicStage.Novus,
+            CompletionKind.NovusUpgraded => PaladinPairDone(RelicStage.Novus) || GameState.EquippedRelicStage() >= RelicStage.Novus,
             // A Braves stage quest is in hand. Not IsQuestComplete: the four material quests are
             // repeatable and a completed one must be re-accepted for the next weapon.
             CompletionKind.BravesQuestAccepted => Steps.BravesAcceptExecutor.IsInHand(o.BravesQuest),
             // Nothing outstanding is on a retainer (or auto-withdraw is off, which makes this a no-op
             // rather than a stall). Live-read, so it re-arms if more materials are entrusted later.
             CompletionKind.BravesMaterialsFetched => Steps.FetchBravesMaterialsExecutor.Wanted(_ctx).Count == 0,
-            // The Novus -> Nexus upgrade is done once the equipped weapon proves the Nexus tier
-            // (job-agnostic, read from the weapon rather than a per-job item id).
-            CompletionKind.NexusUpgraded => GameState.EquippedRelicStage() >= RelicStage.Nexus,
+            // The Novus -> Nexus upgrade is done once a Nexus-tier weapon is HELD: Jalzahn enhances
+            // the weapon UNEQUIPPED and hands the Nexus back into the bags, so an equipped-only
+            // read would keep re-selecting the finished objective (the executor completes on held,
+            // and this must agree with it or the two loop each other). Paladin: sword + shield.
+            CompletionKind.NexusUpgraded =>
+                BaseRelicState.ActiveRelicJob() == RelicJob.Paladin
+                    ? GameState.HeldRelicPieceCount(RelicStage.Nexus) >= 2
+                    : GameState.HeldRelicPieceCount(RelicStage.Nexus) >= 1
+                      || GameState.EquippedRelicStage() >= RelicStage.Nexus,
             // The Furnace trade is done once a "<base> 天极" weapon is in the hands. The base and
             // Zenith forms are both RelicStage.Relic (the enum has no Zenith tier), so the stage read
             // cannot tell them apart -- the item id is the only thing that can.

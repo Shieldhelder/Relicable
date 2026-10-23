@@ -3,6 +3,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using Lumina.Excel.Sheets;
 using Relicable.Data;
+using Relicable.Steps.Combat;
 
 namespace Relicable.Steps;
 
@@ -14,6 +15,7 @@ public static class LocationNavigator
 {
     private const long TimeoutMs = 60_000; // give up if the teleport never lands
     private const long SettleMs = 1_500;   // let the zone settle after the loading screen
+    private const long MountWaitMs = 8_000; // bound the mount-before-fly wait (no-mount areas)
 
     // Set once by the plugin constructor so the flight gate can honour AllowFlight.
     public static Configuration? Config { get; set; }
@@ -21,6 +23,21 @@ public static class LocationNavigator
     private static uint _pendingTerritory;
     private static long _startTicks;
     private static long _arrivedTicks;
+    private static long _mountWaitStart;
+
+    // True while a click-to-travel is still waiting for the teleport/flag flight. The debug Stop
+    // button uses this to stay enabled while the character is moving.
+    public static bool IsActive => _pendingTerritory != 0;
+
+    // Cancel a pending click-to-travel and stop vnavmesh. Safe to call when nothing is pending.
+    public static void Stop()
+    {
+        _pendingTerritory = 0;
+        _startTicks = 0;
+        _arrivedTicks = 0;
+        _mountWaitStart = 0;
+        Plugin.Context.Navmesh.Stop();
+    }
 
     // Set the flag, teleport to the zone, and queue a fly-to-flag for once you arrive.
     public static void Go(uint territory, float mapX, float mapY)
@@ -32,6 +49,7 @@ public static class LocationNavigator
         _pendingTerritory = territory;
         _startTicks = Environment.TickCount64;
         _arrivedTicks = 0;
+        _mountWaitStart = 0;
     }
 
     // Same as Go, but from a WORLD position rather than map coordinates: AgentMap.SetFlagMapMarker
@@ -48,6 +66,7 @@ public static class LocationNavigator
         _pendingTerritory = territory;
         _startTicks = Environment.TickCount64;
         _arrivedTicks = 0;
+        _mountWaitStart = 0;
     }
 
     // Ticked each frame from the plugin update. Runs "/vnav flyflag" once, after arrival.
@@ -83,6 +102,26 @@ public static class LocationNavigator
         // not have and sends the character out of bounds -- the same hazard the
         // MoveCloseTo sites gate via Steps.Flight. CanFly is loaded by now (we are in
         // the target zone, past the settle window).
+        //
+        // Mount FIRST: /vnav flyflag never summons for you, so straight after a teleport the
+        // character was on foot and the "fly" either did nothing or degraded into a ground walk
+        // (the reported "walks after arriving"). Bounded, so a no-mount zone still moves.
+        if (!Plugin.Condition[ConditionFlag.Mounted]
+            && !Plugin.Condition[ConditionFlag.InFlight])
+        {
+            if (_mountWaitStart == 0)
+                _mountWaitStart = Environment.TickCount64;
+            if (Environment.TickCount64 - _mountWaitStart < MountWaitMs)
+            {
+                Combat.Mount.EnsureMountedForTravel(Config?.UseMount != false);
+                return;
+            }
+            Diagnostics.DebugLog.Warn(
+                $"Arrived in territory {_pendingTerritory} but could not mount within " +
+                $"{MountWaitMs / 1000}s; moving to the flag on foot.");
+        }
+        _mountWaitStart = 0;
+
         var fly = Config?.AllowFlight != false && Flight.CanFlyHere();
         var cmd = fly ? "/vnav flyflag" : "/vnav moveflag";
         Plugin.Commands.ProcessCommand(cmd);

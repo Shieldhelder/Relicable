@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using CSGameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace Relicable.Steps.Interaction;
@@ -31,7 +32,6 @@ internal sealed class NpcInteractor
     // Start landing once this close HORIZONTALLY to the NPC: you cannot interact while mounted
     // or airborne, and flying to a ground NPC otherwise hovers above it so the 3D distance never
     // reaches InteractRange -- the "flies too high above the levemete to accept" symptom.
-    private const float LandHorizontal = 8.0f;
     // Only mount/fly to close a gap longer than this; short hops stay on foot so a brief takeoff
     // cannot restart a land/fly oscillation on top of the NPC.
     private const float FlyMinDistance = 30.0f;
@@ -53,6 +53,10 @@ internal sealed class NpcInteractor
 
     public InteractionPhase Phase => _phase;
 
+    // 失败时给上层一个原因，尤其是"附近没有合法落点"——它属于前置条件失败，不能被当成
+    // NPC/菜单拒绝。
+    public string FailureReason { get; private set; } = string.Empty;
+
     public void Reset()
     {
         _phase = InteractionPhase.Locating;
@@ -62,6 +66,7 @@ internal sealed class NpcInteractor
         _landing = false;
         _resolvedApproach = null;
         _frontApproach = null;
+        FailureReason = string.Empty;
     }
 
     public InteractionPhase Tick(uint dataId, Vector3? approachPos, ExecutionContext ctx, bool approachFromPlayerSide = false)
@@ -94,6 +99,13 @@ internal sealed class NpcInteractor
             _startTicks = Environment.TickCount64;
             return _phase;
         }
+
+        // A quest hand-over window ("Request" / "JournalResult") is progress, not a hang: the player
+        // has to pick the items in it when they are NOT Key Items (the game only auto-fills those),
+        // and the executor above decides how long to wait. Do not let the generic interaction timer
+        // kill the step while that window is up.
+        if (DialogueMenu.IsOpen("Request") || DialogueMenu.IsOpen("JournalResult"))
+            _startTicks = Environment.TickCount64;
 
         if (Environment.TickCount64 - _startTicks > OverallTimeoutMs)
         {
@@ -177,14 +189,24 @@ internal sealed class NpcInteractor
                 var npcDist = Vector3.Distance(me, npc.Position);
                 var horizontal = Vector2.Distance(new(me.X, me.Z), new(npc.Position.X, npc.Position.Z));
 
-                // Land + dismount before interacting. Decide on HORIZONTAL distance, because while
-                // airborne the 3D distance stays large (altitude) and would keep us flying toward
-                // the NPC and fighting the descent -- "flies too high to accept". Sticky until
-                // grounded so an altitude wobble cannot flip back to flying.
-                if (!Combat.Mount.IsGrounded() && (_landing || horizontal <= LandHorizontal))
+                // Land + dismount before interacting. NO fixed horizontal threshold any more: a
+                // threshold either landed too early (on Jalzahn's awning) or never fired (the
+                // approach stops at 3y, so a 2y threshold left the character riding the mount right
+                // next to him). Wait for vnav to actually FINISH its path, then land if we are
+                // anywhere near the NPC; the landing pad itself is what rejects the awning.
+                var navArrived = !ctx.Navmesh.IsRunning() && !ctx.Navmesh.PathfindInProgress();
+                if (!Combat.Mount.IsGrounded() && (_landing || (navArrived && horizontal <= InteractRange + 4f)))
                 {
                     _landing = true;
-                    Combat.Mount.LandAndDismount(ctx, npc.Position);
+                    var landAt = LandingPoint(approachPos, npc.Position, me, ctx);
+                    var landing = Combat.Mount.EnsureGrounded(ctx, landAt, out _);
+                    if (landing == GroundingResult.Unreachable)
+                    {
+                        FailureReason = "附近没有允许下坐骑的落点（" + ctx.Landing.Reason + "）";
+                        DebugLog.Warn($"Interaction with {dataId}: {FailureReason}");
+                        ctx.Navmesh.Stop();
+                        return _phase = InteractionPhase.Failed;
+                    }
                     break;
                 }
                 _landing = false;
@@ -241,9 +263,21 @@ internal sealed class NpcInteractor
                 // otherwise we spam Interact against a mounted state and never open the dialogue.
                 if (!Combat.Mount.IsGrounded())
                 {
-                    Combat.Mount.EnsureDismounted();
+                    var meNow = Plugin.ObjectTable.LocalPlayer?.Position ?? npc.Position;
+                    var landAt = LandingPoint(approachPos, npc.Position, meNow, ctx);
+                    var landing = Combat.Mount.EnsureGrounded(ctx, landAt, out _);
+                    if (landing == GroundingResult.Unreachable)
+                    {
+                        FailureReason = "附近没有允许下坐骑的落点（" + ctx.Landing.Reason + "）";
+                        DebugLog.Warn($"Interaction with {dataId}: {FailureReason}");
+                        ctx.Navmesh.Stop();
+                        return _phase = InteractionPhase.Failed;
+                    }
                     break;
                 }
+                // 下坐骑后角色可能还在自由落体；此时交互会被游戏拒绝（"跳跃中无法进行该操作"）。
+                if (!Combat.Mount.IsSettled(ctx))
+                    break;
                 if (Environment.TickCount64 - _lastInteractTicks >= InteractCooldownMs)
                 {
                     _lastInteractTicks = Environment.TickCount64;
@@ -260,6 +294,24 @@ internal sealed class NpcInteractor
         }
 
         return _phase;
+    }
+
+    // 落点参考：优先使用作者/数据给出的 approach，但它必须离 NPC 有交互距离；否则用
+    // 玩家侧的 front 点。Mount 会在这附近再选一个游戏允许下坐骑、且可达的地面点。
+    private static Vector3 LandingPoint(Vector3? approachPos, Vector3 npc, Vector3 player, ExecutionContext ctx)
+    {
+        if (approachPos is { } ap)
+        {
+            var apHoriz = Vector2.Distance(new(ap.X, ap.Z), new(npc.X, npc.Z));
+            if (apHoriz is > 1.2f and < 6f)
+            {
+                var probe = ap.Y == 0f ? new Vector3(ap.X, 1024f, ap.Z) : ap;
+                var floor = ctx.Navmesh.PointOnFloor(probe, allowUnreachable: false, 3f);
+                if (floor is { } f)
+                    return f;
+            }
+        }
+        return FrontApproachPoint(npc, player);
     }
 
     // The front standing point for a counter/stall vendor: the caller's authored approach coordinate

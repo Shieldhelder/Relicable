@@ -108,6 +108,24 @@ public sealed class Targeting
             .FirstOrDefault();
     }
 
+    // Nearest hostile to an arbitrary world point. The 647 escort loop protects its NPC, which can
+    // be far from the player, and NearestHostile above is player-anchored: an attacker standing on
+    // the hound is missed when a different mob is closer to us.
+    public IGameObject? NearestHostileNear(Vector3 center, float radius, ulong excludeId = 0)
+    {
+        var maxSq = radius * radius;
+        return _provider.Objects
+            .Where(o => o.ObjectKind == ObjectKind.BattleNpc)
+            .Where(IsAttackable)
+            .Where(o => o.GameObjectId != excludeId)
+            .Where(o => o.IsHostile())
+            // Purple = engaged with another party. It is not attacking our NPC, so do not pull it.
+            .Where(o => o.GetNameplateKind() != NameplateKind.HostileEngagedOther)
+            .Where(o => Vector3.DistanceSquared(center, o.Position) <= maxSq)
+            .OrderBy(o => Vector3.DistanceSquared(center, o.Position))
+            .FirstOrDefault();
+    }
+
     // Nearest attackable enemy regardless of name/dataId. Used inside a FATE ring
     // where any hostile is a valid target (the ring membership is the filter).
     public bool EngageNearestHostile(bool fateBound)

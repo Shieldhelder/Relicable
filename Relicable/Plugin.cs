@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Game;
+using Dalamud.Game.Chat;
+using Dalamud.Game.Text;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -34,11 +36,28 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IBuddyList Buddies { get; private set; } = null!;
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
 
     // Shared Lifestream IPC wrapper. Teleporter is static and reached from both step executors and
     // the window click helpers, neither of which shares an ExecutionContext, so the world teleport
     // path is exposed here instead of only through ExecutionContext.
     public static LifestreamIpc Lifestream { get; private set; } = null!;
+
+    // The single ExecutionContext, exposed for the debug tooling that runs outside the controller
+    // (FatePadTestRunner needs the same navmesh/landing path the executors use).
+    public static Relicable.Model.ExecutionContext Context { get; private set; } = null!;
+
+    private static Plugin? _instance;
+
+    // True while the automation owns the character. Debug tools that issue teleports/navigation
+    // must refuse to start in this state; both would drive the same LandingSession.
+    public static bool AutomationRunning
+        => _instance is { } p
+           && p._controller is { } c
+           && c.Current is not (RelicController.State.Idle or RelicController.State.Stopped);
+
+    // Debug tooling (rerun the last real step) needs the controller's retained objective/step.
+    public static RelicController Controller => _instance!._controller;
 
     private readonly Configuration _config;
     private readonly RelicController _controller;
@@ -61,6 +80,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
+        _instance = this;
+
         // Initialize ECommons before anything uses Svc / AddonMaster (the leve
         // accept + initiate flow, ported from Battlevest, relies on it).
         ECommonsMain.Init(PluginInterface, this);
@@ -92,6 +113,9 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         Diagnostics.DebugLog.Enabled = _config.EnableDebugLog;
+        // Diagnostic bundle (config -> 诊断 -> 双击按钮): the background packer may not touch Dalamud
+        // APIs, so hand it the config directory once, on the main thread.
+        Diagnostics.DiagnosticsPack.ProvideConfigDir(PluginInterface.ConfigDirectory.FullName);
         Steps.LocationNavigator.Config = _config; // flight gate for the click-to-fly flow
         _prereqChecker = new BaseRelic.PrerequisiteChecker(_config);
 
@@ -156,6 +180,7 @@ public sealed class Plugin : IDalamudPlugin
             MateriaPlanner = planner,
             BravesPlanner = bravesPlanner,
         };
+        Context = ctx;
 
         // Objective data: static files (Atma, Novus, upgrades) from Data/relics,
         // plus Animus entries generated from the RelicNote Excel sheet.
@@ -267,6 +292,7 @@ public sealed class Plugin : IDalamudPlugin
         Steps.RetainerWithdraw.ProbeSignature();
 
         Framework.Update += OnUpdate;
+        ChatGui.ChatMessage += OnChatMessage;
     }
 
     private static List<Model.RelicObjective> LoadObjectives()
@@ -372,6 +398,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnUpdate(IFramework framework)
     {
+        // Consume a finished diagnostic bundle even at the title screen (the zip is written off-thread).
+        Diagnostics.DiagnosticsPack.PollResult();
+
         if (!ClientState.IsLoggedIn)
             return;
 
@@ -405,7 +434,56 @@ public sealed class Plugin : IDalamudPlugin
         // because bags fill up across every stage, not during one step -- and, like the leve
         // handler, it self-gates rather than being tied to the run state.
         Steps.AutoDiscard.Tick();
+        // Debug-only FATE staging-point walk; refuses to start while the controller runs.
+        Steps.FatePadTestRunner.Tick();
+        // Debug-only real NPC flow (teleport step + interaction executor).
+        Steps.NpcFlowTestRunner.Tick();
+        // Debug-only: rerun the last real step through its real executor.
+        Steps.StepFlowTestRunner.Tick();
         _controller.Tick();
+    }
+
+    // Leve completion is announced in the System Messages channel as
+    // `理符任务“<name>”完成。`. The scoreboard and the accepted-list/BoundByDuty checks lag behind
+    // this line, so LeveRunner uses it to stop fighting immediately and hold in place.
+    private static void OnChatMessage(IHandleableChatMessage msg)
+    {
+        if (msg.LogKind != XivChatType.SystemMessage)
+            return;
+
+        var text = msg.Message.TextValue;
+        if (string.IsNullOrEmpty(text))
+            return;
+
+        if (text.Contains("理符任务") && text.Contains("完成"))
+        {
+            var name = ExtractLeveName(text);
+            if (name.Length > 0)
+                Steps.Interaction.LeveRunner.NoteChatCompletion(name);
+            return;
+        }
+
+        // 647 escort feedback: the game's explicit beckon ack / already-moving line and the route
+        // progress. LeveRunner forwards them only while a tuned escort is active, so 654 and every
+        // other leve ignore them.
+        if (text.Contains("开始向")
+            || text.Contains("没有任何反应")
+            || text.Contains("到目的地为止的行程")
+            || text.Contains("带到了目的地"))
+            Steps.Interaction.LeveRunner.NoteEscortFeedback(text);
+    }
+
+
+    private static string ExtractLeveName(string text)
+    {
+        var start = text.IndexOf('“');
+        var end = start >= 0 ? text.IndexOf('”', start + 1) : -1;
+        if (start < 0 || end <= start + 1)
+        {
+            start = text.IndexOf('「');
+            end = start >= 0 ? text.IndexOf('」', start + 1) : -1;
+        }
+        return start >= 0 && end > start + 1 ? text.Substring(start + 1, end - start - 1).Trim() : string.Empty;
     }
 
     private void OnCommand(string command, string args)
@@ -547,6 +625,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnUpdate;
+        ChatGui.ChatMessage -= OnChatMessage;
         PluginInterface.UiBuilder.Draw -= _windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= _configWindow.Toggle;
@@ -583,3 +662,4 @@ public sealed class Plugin : IDalamudPlugin
             => Commands.ProcessCommand(command);
     }
 }
+

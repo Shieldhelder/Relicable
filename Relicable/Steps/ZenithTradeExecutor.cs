@@ -9,6 +9,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using Relicable.Data;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using Relicable.Steps.Interaction;
 using static ECommons.GenericHelpers;
 
@@ -133,7 +134,7 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         foreach (var (slot, _) in ZenithData.PendingTrades())
         {
             RelicStageMemo.Note(RelicStage.Relic);
-            if (GameState.TryUnequipWeapon(slot))
+            if (GameState.TryUnequipWeapon(slot, out _) is GameState.UnequipResult.Applied or GameState.UnequipResult.Requested)
                 _unequipped = true;
             else
                 RelicStageMemo.Clear(); // nothing moved; the live read is still authoritative
@@ -303,7 +304,13 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         if (!Combat.Mount.IsGrounded() && (_landing || horiz <= LandHorizontal))
         {
             _landing = true;
-            Combat.Mount.LandAndDismount(ctx, furnace.Position);
+            var landing = Combat.Mount.EnsureGrounded(ctx, furnace.Position, out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"Zenith trade: no legal landing pad near the furnace " +
+                              $"({ctx.Landing.Reason}).");
+                return ExecutorStatus.Failed;
+            }
             return ExecutorStatus.InProgress;
         }
         _landing = false;
@@ -325,9 +332,17 @@ public sealed class ZenithTradeExecutor : ITaskExecutor
         ctx.Navmesh.Stop();
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.EnsureDismounted(); // interaction is a no-op while mounted or airborne
+            var landing = Combat.Mount.EnsureGrounded(ctx, furnace.Position, out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"Zenith trade: no legal landing pad near the furnace " +
+                              $"({ctx.Landing.Reason}).");
+                return ExecutorStatus.Failed;
+            }
             return ExecutorStatus.InProgress;
         }
+        if (!Combat.Mount.IsSettled(ctx))
+            return ExecutorStatus.InProgress;
         if (now - _lastInteract >= InteractCooldownMs)
         {
             _lastInteract = now;

@@ -252,6 +252,19 @@ public static class BraveBookPositions
     {
         // The Big Bagoly Theory (543), Eastern Thanalan -- vnav player position at the ring.
         [543] = new(435.709f, -64.581f, 206.361f),
+        // 雷雨呼唤者——布朗格 (589), Outer La Noscea (U'Ghamaro Mines). The authored map spot stages on
+        // the ledge the character could not land/dismount on; this is the in-game reachable ground the
+        // player stood on (2026-10-23 09:25), used verbatim as the staging target instead.
+        [589] = new(190.514f, 64.611f, -249.383f),
+        // 鸟人军采伐所强攻战 (633), North Shroud. Read live from the FATE table (2026-10-23 11:58):
+        // center (-98.26, -13.17, -114.44), radius 90.3y. The previous point (40.78, -109.74) was
+        // ~139y east of the center -- outside the ring, which is why the FATE was never "active" at
+        // the staging spot.
+        // SPECIAL-COORDINATE CASE: this entry is not a normal map-coordinate conversion -- it is the
+        // live FATE centre, kept verbatim and paired with DirectStagingFates. Any future point that
+        // cannot be trusted to the map/mesh conversion should be recorded the same way (exact live
+        // position + the DirectStagingFates id), never by adjusting the map coordinate.
+        [633] = new(-98.26f, -13.17f, -114.44f),
     };
 
     // FATEs whose completion hinges on a named objective object rather than whichever hostile is
@@ -262,6 +275,14 @@ public static class BraveBookPositions
     {
         [633] = "起风珠",
     };
+
+    // Special staging points, handled VERBATIM: fly straight to the authored world position and
+    // dismount in place -- no LandableFloorForMapPoint snap and no landing-pad search. This is the
+    // standard way to handle any future special point: add the FATE id here plus its exact
+    // FatesWorld position.
+    public static readonly HashSet<uint> DirectStagingFates = new() { 633 };
+
+    public static bool UseDirectStaging(uint fateId) => DirectStagingFates.Contains(fateId);
 
     public static string? PriorityTargetForFate(uint fateId)
         => FatePriorityTarget.TryGetValue(fateId, out var name) ? name : null;
@@ -312,3 +333,4 @@ public static class BraveBookPositions
         return result;
     }
 }
+

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using ECommons.Automation.UIInput;
 using ECommons.UIHelpers.AddonMasterImplementations;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using static ECommons.GenericHelpers;
@@ -27,6 +29,15 @@ internal static unsafe class DialogueMenu
     // (the box just stays open). 0 = Yes.
     public static bool ConfirmYes()
     {
+        // Prefer ECommons' AddonMaster: it clicks the real Yes button (and can force-enable a
+        // button the game left disabled), which is what Questionable/AutoDiscard use. The old raw
+        // callback works for most prompts but left Jalzahn's turn-in confirmation sitting open.
+        if (TryGetAddonMaster<AddonMaster.SelectYesno>("SelectYesno", out var master) && master.IsAddonReady)
+        {
+            master.Yes();
+            return true;
+        }
+
         var addon = GetVisible("SelectYesno");
         if (addon == null)
             return false;
@@ -35,6 +46,15 @@ internal static unsafe class DialogueMenu
         values[0].Int = 0; // Yes
         addon->FireCallback(1, values, true);
         return true;
+    }
+
+    // The prompt text of the visible SelectYesno, for diagnostics (the list addons' text is
+    // already logged, but a bare "SelectYesno open" tells us nothing about what was confirmed).
+    public static string YesNoText()
+    {
+        if (TryGetAddonMaster<AddonMaster.SelectYesno>("SelectYesno", out var master) && master.IsAddonReady)
+            return master.Text ?? string.Empty;
+        return string.Empty;
     }
 
     // Click "Hand Over" on the quest item-delivery window (the "Request" addon), the window a quest
@@ -82,6 +102,12 @@ internal static unsafe class DialogueMenu
     // Caveat: this assumes the Nth string AtkValue corresponds to callback index N,
     // which holds for SelectString and the leve SelectIconString lists. If a future
     // addon interleaves non-entry strings, prefer Select(index) with a known index.
+    // Raw-ordinal fallback: fire the callback with the STRING ordinal (including a leading prompt
+    // line) rather than the AddonMaster entry index. Some CN list addons (Jalzahn's weapon picker)
+    // ignore the entry-index callback; this is tried only after the normal pick fails to advance.
+    public static bool SelectByTextRaw(string addonName, string needle)
+        => SelectByText(addonName, needle);
+
     public static bool SelectByText(string addonName, string needle)
     {
         var addon = GetVisible(addonName);
@@ -184,6 +210,89 @@ internal static unsafe class DialogueMenu
         return result;
     }
 
+    // Click "开始强化" on Jalzahn's RelicSphereUpgrade preview window -- the last step of an
+    // Animus -> Novus enhancement, opened right after the weapon is picked on SelectString. It is
+    // NOT a list addon: there is no callback index to fire, just two real buttons. Read from the
+    // addon's ULD, whose node ids are language-neutral: 6 = 开始强化, 7 = 取消, 8 = 关闭.
+    // Clicking the confirm node's own event is what a mouse does; the window closes itself once
+    // the server accepts, and the Novus weapon is delivered into the bags.
+    public static bool ConfirmSphereUpgrade()
+    {
+        var addon = GetVisible("RelicSphereUpgrade");
+        if (addon == null)
+            return false;
+        var node = addon->GetComponentNodeById(6);
+        var button = node == null ? null : node->GetAsAtkComponentButton();
+        if (button == null || !button->IsEnabled || !button->AtkResNode->IsVisible())
+            return false;
+        button->ClickAddonButton(addon);
+        return true;
+    }
+
+    // Select the first SelectString / SelectIconString entry whose REAL entry text matches, firing
+    // that entry's own callback index. Prefer this over ListEntries()+ordinal arithmetic: the raw
+    // string list starts with the prompt/header ("请选择武器"), which is NOT a selectable option; a
+    // caller that counts it lands one entry too low and selects "取消" (Remon's mahatma attach did
+    // exactly that and closed the menu). AddonMaster's Entries are the actual entries, prompt-free.
+    public static bool SelectListEntry(Func<string, bool> predicate)
+    {
+        if (TryGetAddonMaster<AddonMaster.SelectString>("SelectString", out var s) && s.IsAddonReady)
+        {
+            foreach (var e in s.Entries)
+                if (predicate(e.Text ?? string.Empty))
+                {
+                    e.Select();
+                    return true;
+                }
+        }
+        if (TryGetAddonMaster<AddonMaster.SelectIconString>("SelectIconString", out var ic) && ic.IsAddonReady)
+        {
+            foreach (var e in ic.Entries)
+                if (predicate(e.Text ?? string.Empty))
+                {
+                    e.Select();
+                    return true;
+                }
+        }
+        return false;
+    }
+
+    // True when any REAL entry (prompt excluded) matches. Used to recognise a picker we must not
+    // fall through blindly (e.g. Remon's zodiac-sign list, where only the "exchangeable" row is valid
+    // and every row carries the word 圣魂).
+    public static bool AnyListEntry(Func<string, bool> predicate)
+    {
+        if (TryGetAddonMaster<AddonMaster.SelectString>("SelectString", out var s) && s.IsAddonReady)
+        {
+            foreach (var e in s.Entries)
+                if (predicate(e.Text ?? string.Empty))
+                    return true;
+        }
+        if (TryGetAddonMaster<AddonMaster.SelectIconString>("SelectIconString", out var ic) && ic.IsAddonReady)
+        {
+            foreach (var e in ic.Entries)
+                if (predicate(e.Text ?? string.Empty))
+                    return true;
+        }
+        return false;
+    }
+
+    // Click through a plain Talk/subtitle box. Only while no selectable addon is on screen: a list
+    // or confirm owns its own callback, and clicking Talk underneath one would dismiss the
+    // conversation. Needed because a multi-page NPC speech (Jalzahn's after an enhancement) can
+    // outlive a fixed stuck timer while TextAdvance is off, slow, or busy.
+    public static bool ClickTalkIfIdle()
+    {
+        if (IsOpen("SelectString") || IsOpen("SelectIconString") || IsOpen("SelectYesno")
+            || IsOpen("SelectOk") || IsOpen("Request") || IsOpen("RelicSphereUpgrade"))
+            return false;
+        var addon = GetVisible("Talk");
+        if (addon == null)
+            return false;
+        new AddonMaster.Talk(addon).Click();
+        return true;
+    }
+
     private static void FireSelect(AtkUnitBase* addon, int index)
     {
         var values = stackalloc AtkValue[1];
@@ -244,6 +353,9 @@ internal static unsafe class DialogueMenu
         "SelectString", "SelectIconString", "SelectYesno", "SelectOk",
         "ShopExchangeCurrency", "ShopExchangeItem", "Shop", "InclusionShop",
         "ShopCardDialog", "FreeShop", "Talk", "JournalResult", "Request",
+        // Jalzahn's enhancement preview (Animus -> Novus): a real button window, not a list. It
+        // opens after the weapon is picked on SelectString and nothing else advances it.
+        "RelicSphereUpgrade",
     };
 
     // True if any known menu/dialog/shop addon is currently visible.
@@ -269,6 +381,8 @@ internal static unsafe class DialogueMenu
             if (n is "SelectString" or "SelectIconString")
                 foreach (var e in ListEntries(n))
                     sb.Append(e.Label).Append('|');
+            else if (n == "SelectYesno")
+                sb.Append(YesNoText()).Append('|');
         }
         return sb.ToString();
     }
@@ -290,6 +404,30 @@ internal static unsafe class DialogueMenu
                     ? string.Join(" | ", entries.ConvertAll(e => e.Index + ":" + e.Label))
                     : "(no string entries)";
                 Plugin.Log.Information($"Relicable: [{context}] '{n}' -> {joined}");
+            }
+            else if (n == "SelectYesno")
+            {
+                Plugin.Log.Information($"Relicable: [{context}] 'SelectYesno' -> '{YesNoText()}'");
+            }
+            else if (n == "Request")
+            {
+                var addon = GetVisible("Request");
+                var parts = new List<string>();
+                if (addon != null)
+                {
+                    for (var i = 0; i < addon->AtkValuesCount; i++)
+                    {
+                        ref var v = ref addon->AtkValues[i];
+                        if (IsString(v.Type))
+                        {
+                            var s = v.String.ToString();
+                            if (!string.IsNullOrEmpty(s))
+                                parts.Add(s);
+                        }
+                    }
+                }
+                Plugin.Log.Information($"Relicable: [{context}] 'Request' -> " +
+                                       (parts.Count == 0 ? "(no string values)" : string.Join(" | ", parts)));
             }
             else
             {

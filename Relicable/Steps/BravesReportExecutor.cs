@@ -29,7 +29,11 @@ namespace Relicable.Steps;
 public sealed class BravesReportExecutor : ITaskExecutor
 {
     private const long AdvanceGraceMs = 4000;    // after the dialog ends, wait for the sequence to change
-    private const long HandOverStuckMs = 8000;   // Request open but Hand Over never enables -> missing items
+    // Request open but Hand Over never enables. Long enough for the player to place the requested
+    // items in the window by hand: the game only AUTO-fills Key Items, so a quest asking for normal
+    // items (Bombard Core / Sacred Spring Water / the vendor item) leaves the button disabled until
+    // they are picked. The executor still clicks Hand Over the moment it enables.
+    private const long HandOverStuckMs = 60000;
     private const long ActionCooldownMs = 400;
 
     public StepType Handles => StepType.BravesReport;
@@ -165,10 +169,10 @@ public sealed class BravesReportExecutor : ITaskExecutor
                 // have not gathered (vendor/crafted/seals). Stop with guidance rather than wait forever.
                 if (_handOverBlockedSince != 0 && Environment.TickCount64 - _handOverBlockedSince > HandOverStuckMs)
                 {
-                    DebugLog.Warn($"Braves report ({_quest}): {NpcName()} will not accept the hand-over -- the quest also " +
-                                  "needs items the engine does not farm (the Bombard Core, Sacred Spring Water, the " +
-                                  "100k-gil vendor item, and the two crafted items). Gather those (see /relic braves), " +
-                                  "then /relic start.");
+                    DebugLog.Warn($"Braves report ({_quest}): {NpcName()}'s hand-over window stayed disabled for " +
+                                  $"{HandOverStuckMs / 1000}s. If the requested items are in your bags, pick them " +
+                                  "in the window by hand (the game only auto-fills Key Items) and run /relic start " +
+                                  "again; otherwise gather what is still missing (see /relic braves).");
                     return ExecutorStatus.Failed;
                 }
 
@@ -218,6 +222,18 @@ public sealed class BravesReportExecutor : ITaskExecutor
             else if (_handOverBlockedSince == 0)
             {
                 _handOverBlockedSince = Environment.TickCount64;
+                if (!DialogueMenu.IsOpen("Inventory"))
+                {
+                    // No item picker visible: the requested items are simply not in the bags.
+                    DebugLog.Info($"Braves report ({_quest}): hand-over window open but 递交 is disabled -- " +
+                                  "the requested items are not all in your bags yet.");
+                }
+                else
+                {
+                    DebugLog.Info($"Braves report ({_quest}): hand-over window open but 递交 is disabled. This " +
+                                  "request asks for normal items, so pick them in the window by hand; the plugin " +
+                                  "clicks 递交 as soon as it enables.");
+                }
             }
             return true;
         }
@@ -231,6 +247,15 @@ public sealed class BravesReportExecutor : ITaskExecutor
                 jr.Complete();
                 DebugLog.Info($"Braves report ({_quest}): confirming the quest advance.");
             }
+            return true;
+        }
+
+        // Drive the subtitle ourselves. This used to be TextAdvance's job, but the user can turn that
+        // OFF (it surfaced here as a silent failure), and then a plain Talk parks the whole report
+        // with no visible error. Only clicks when no Request/JournalResult/list owns the screen.
+        if (!throttled && DialogueMenu.ClickTalkIfIdle())
+        {
+            _lastAction = Environment.TickCount64;
             return true;
         }
 

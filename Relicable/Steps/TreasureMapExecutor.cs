@@ -8,6 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using Relicable.Data;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using Relicable.Steps.Interaction;
 using CSGameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -276,9 +277,17 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                 // dismount) so we are grounded on the spot before digging.
                 if (!Combat.Mount.IsGrounded())
                 {
-                    Combat.Mount.LandAndDismount(ctx, Plugin.ObjectTable.LocalPlayer?.Position ?? default);
+                    var landing = Combat.Mount.EnsureGrounded(
+                        ctx, Plugin.ObjectTable.LocalPlayer?.Position ?? default, out _);
+                    if (landing == GroundingResult.Unreachable)
+                    {
+                        DebugLog.Warn($"TreasureMap: no legal landing pad ({ctx.Landing.Reason}).");
+                        return ExecutorStatus.Failed;
+                    }
                     break;
                 }
+                if (!Combat.Mount.IsSettled(ctx))
+                    break;
                 if (FindCoffer() is not null)
                 {
                     DebugLog.Info("TreasureMap: coffer found");

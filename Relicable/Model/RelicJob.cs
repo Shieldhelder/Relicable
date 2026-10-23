@@ -81,16 +81,16 @@ public static class RelicJobs
     // Human-readable name for the UI and logs.
     public static string DisplayName(RelicJob job) => job switch
     {
-        RelicJob.Paladin => "Paladin",
-        RelicJob.Warrior => "Warrior",
-        RelicJob.Dragoon => "Dragoon",
-        RelicJob.Monk => "Monk",
-        RelicJob.Ninja => "Ninja",
-        RelicJob.Bard => "Bard",
-        RelicJob.BlackMage => "Black Mage",
-        RelicJob.Summoner => "Summoner",
-        RelicJob.WhiteMage => "White Mage",
-        RelicJob.Scholar => "Scholar",
-        _ => "Unknown",
+        RelicJob.Paladin => "骑士",
+        RelicJob.Warrior => "战士",
+        RelicJob.Dragoon => "龙骑士",
+        RelicJob.Monk => "武僧",
+        RelicJob.Ninja => "忍者",
+        RelicJob.Bard => "诗人",
+        RelicJob.BlackMage => "黑魔法师",
+        RelicJob.Summoner => "召唤师",
+        RelicJob.WhiteMage => "白魔法师",
+        RelicJob.Scholar => "学者",
+        _ => "未知",
     };
 }

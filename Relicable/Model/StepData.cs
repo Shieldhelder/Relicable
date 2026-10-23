@@ -17,6 +17,11 @@ public sealed class StepData
     public float StopDistance { get; set; } = 3.0f;
     public bool Fly { get; set; }
 
+    // Debug-only (never emitted by the generators): run this step even when its own "nothing to
+    // do" guard would complete immediately, so the debug button can exercise the real executor
+    // (travel + dialogue) in a state where the step is not currently needed.
+    public bool DebugForce { get; set; }
+
     // Travel
     public uint AetheryteId { get; set; }
     public uint AethernetShardId { get; set; }
@@ -140,3 +145,4 @@ public sealed class StepData
     public string? ConditionKey { get; set; }
     public int TimeoutSeconds { get; set; } = 120;
 }
+

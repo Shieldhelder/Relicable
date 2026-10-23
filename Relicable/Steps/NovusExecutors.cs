@@ -125,7 +125,7 @@ public sealed class MeldNovusRouteExecutor : ITaskExecutor
     private int _attachAttempts;
     private bool _progressed;
 
-    private readonly record struct WorkLine(uint ItemId, MateriaType Type, int Grade, int Melds);
+    private readonly record struct WorkLine(uint ItemId, MateriaType Type, int Grade, int Melds, string Scroll);
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -142,11 +142,17 @@ public sealed class MeldNovusRouteExecutor : ITaskExecutor
             planner.EnsurePrices();
             var route = planner.ComputeRoute();
             foreach (var scroll in route.Scrolls)
-            foreach (var line in scroll.Lines)
             {
-                var id = MateriaCatalog.ItemId(line.Type, line.Grade);
-                if (id != 0 && line.SuccessfulMelds > 0)
-                    _work.Add(new WorkLine(id, line.Type, line.Grade, line.SuccessfulMelds));
+                // Skip a scroll the authoritative counter already calls full (e.g. 圣剑 53/53 while
+                // the profile was left at 标准), so the route starts on the remaining scroll.
+                if (Novus.NovusScrollState.IsScrollFull(ctx.Config, scroll.ScrollName))
+                    continue;
+                foreach (var line in scroll.Lines)
+                {
+                    var id = MateriaCatalog.ItemId(line.Type, line.Grade);
+                    if (id != 0 && line.SuccessfulMelds > 0)
+                        _work.Add(new WorkLine(id, line.Type, line.Grade, line.SuccessfulMelds, scroll.ScrollName));
+                }
             }
         }
 
@@ -188,12 +194,17 @@ public sealed class MeldNovusRouteExecutor : ITaskExecutor
         // next line's item (which may share an id across the two Paladin scrolls).
         if (consumed >= line.Melds)
         {
+            var prevScroll = line.Scroll;
             _lineIndex++;
             if (_lineIndex >= _work.Count)
             {
                 DebugLog.Info("Novus route complete (all planned melds consumed)");
                 return ExecutorStatus.Complete;
             }
+            // Paladin: the next line may belong to the other scroll; close the current window so
+            // the reopen below uses the right scroll item.
+            if (!string.Equals(_work[_lineIndex].Scroll, prevScroll, StringComparison.Ordinal))
+                RelicMeld.CloseScroll();
             _lineBaseline = GameState.InventoryCount(_work[_lineIndex].ItemId);
             return ExecutorStatus.InProgress;
         }
@@ -234,14 +245,48 @@ public sealed class MeldNovusRouteExecutor : ITaskExecutor
                 // the no-progress guard trips instead of waiting out the long timeout.
                 if (RelicMeld.TryConfirmYesNo())
                     return ExecutorStatus.InProgress;
+                var spec = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(ctx.Config))
+                    .FirstOrDefault(s => s.Name == line.Scroll);
                 if (!RelicMeld.IsScrollOpen())
                 {
-                    if (!RelicMeld.TryOpenScroll())
+                    if (!RelicMeld.TryOpenScroll(spec?.ItemNameNeedles))
                         _attachAttempts++;
                 }
                 else
                 {
-                    RelicMeld.TryAttachOne(line.ItemId, line.Type, line.Grade);
+                    if (spec != null && RelicMeld.TryReadInfuseTotal(out var openCur, out var openMax))
+                    {
+                        // Wrong scroll open (Paladin's other piece): close it and reopen the right one.
+                        if (openMax != spec.TotalPoints)
+                        {
+                            RelicMeld.CloseScroll();
+                            return ExecutorStatus.InProgress;
+                        }
+                        // The open scroll is already full (e.g. the planner over-planned it from stale
+                        // per-stat progress): record it and skip the rest of its lines instead of
+                        // hammering a capped scroll until the no-progress guard trips.
+                        if (openMax > 0 && openCur >= openMax)
+                        {
+                            Novus.NovusScrollState.Record(ctx.Config, spec.Name, openCur, openMax);
+                            Plugin.PluginInterface.SavePluginConfig(ctx.Config);
+                            RelicMeld.CloseScroll();
+                            while (_lineIndex < _work.Count
+                                   && string.Equals(_work[_lineIndex].Scroll, spec.Name, StringComparison.Ordinal))
+                                _lineIndex++;
+                            if (_lineIndex < _work.Count)
+                                _lineBaseline = GameState.InventoryCount(_work[_lineIndex].ItemId);
+                            DebugLog.Info($"Novus route: '{spec.Name}' is already full ({openCur}/{openMax}); skipping to the next scroll.");
+                            return ExecutorStatus.InProgress;
+                        }
+                    }
+                    if (!RelicMeld.TryAttachOne(line.ItemId, line.Type, line.Grade))
+                    {
+                        // The planned line can disagree with the open scroll's live state (the
+                        // per-stat read is a SEAM; e.g. Curtana read 46 vs its 53 counter). The
+                        // game's own window only offers valid, selectable materia for THIS scroll,
+                        // so use that as a progress fallback instead of stalling on the route.
+                        RelicMeld.TryInfuseHeldSelectable();
+                    }
                     _attachAttempts++;
                 }
             }

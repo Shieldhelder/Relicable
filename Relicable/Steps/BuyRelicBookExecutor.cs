@@ -36,7 +36,7 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
 
     public StepType Handles => StepType.BuyRelicBook;
 
-    private enum Phase { WaitExit, Teleport, Interact, Blocked }
+    private enum Phase { Equip, WaitExit, Teleport, Interact, Blocked }
 
     private readonly AetheryteTeleportExecutor _teleport = new();
     private readonly NpcInteractor _npc = new();
@@ -50,6 +50,8 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
     private long _doneDeadline;
     private long _lastMenuAction;
     private long _menuSince;
+    private long _equipStartedAt;
+    private long _lastEquipAttempt;
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -89,6 +91,17 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
         if (BoundByDuty())
         {
             _phase = Phase.WaitExit;
+            return;
+        }
+
+        // G'Jusana only exchanges the book when the ATMA ("上古武器·魂晶") weapon for this job is
+        // equipped ("装备上“上古武器·魂晶”和古·茱萨娜对话，才可以交换"). The Animus enhancement step
+        // before this one unequips that weapon for Jalzahn, so put it back on before travelling.
+        if (!GameState.EquippedAtmaWeapon())
+        {
+            _phase = Phase.Equip;
+            _equipStartedAt = Environment.TickCount64;
+            _lastEquipAttempt = 0;
             return;
         }
 
@@ -134,7 +147,43 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
             case Phase.WaitExit:
                 if (BoundByDuty())
                     return ExecutorStatus.InProgress;
+                if (!GameState.EquippedAtmaWeapon())
+                {
+                    _phase = Phase.Equip;
+                    _equipStartedAt = Environment.TickCount64;
+                    _lastEquipAttempt = 0;
+                    return ExecutorStatus.InProgress;
+                }
                 StartTrip(ctx);
+                return ExecutorStatus.InProgress;
+
+            case Phase.Equip:
+                // G'Jusana needs the ATMA weapon on (see Start). Equip it, then travel.
+                if (GameState.EquippedAtmaWeapon())
+                {
+                    StartTrip(ctx);
+                    return ExecutorStatus.InProgress;
+                }
+                if (Environment.TickCount64 - _equipStartedAt > 15000)
+                {
+                    DebugLog.Warn("Buy relic book: could not equip the Atma (魂晶) weapon for this job " +
+                                  "within 15s. G'Jusana only exchanges the book for the equipped Atma weapon -- " +
+                                  "equip it manually (and be out of combat/duty), then /relic start.");
+                    return ExecutorStatus.Failed;
+                }
+                if (GameState.CanChangeEquipment(out _)
+                    && Environment.TickCount64 - _lastEquipAttempt >= 1000)
+                {
+                    _lastEquipAttempt = Environment.TickCount64;
+                    if (!GameState.TryEquipHeldAtma())
+                    {
+                        DebugLog.Warn("Buy relic book: no Atma (魂晶) weapon for this job is in the bags or " +
+                                      "armoury, so the corresponding 黄道文书 cannot be exchanged. Obtain it " +
+                                      "at Jalzahn first.");
+                        return ExecutorStatus.Failed;
+                    }
+                    DebugLog.Info("Buy relic book: equipped the Atma (魂晶) weapon for the exchange.");
+                }
                 return ExecutorStatus.InProgress;
 
             case Phase.Teleport:
@@ -286,6 +335,10 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
         // book name carries the Sky/Nether family for the off-hand relic are unconfirmed in-game.
         if (TryGetAddonMaster<AddonMaster.SelectString>("SelectString", out var split) && split.IsAddonReady)
         {
+            // PLD only: 7 "sword" books = the seven 天 volumes, 2 "shield" books = 火狱 and 水狱
+            // (per the CN book table / G'Jusana's own dialogue). So a "狱" volume belongs to the
+            // SHIELD branch, and the 天 volumes belong to the sword branch -- the bare "狱" match
+            // is correct here; do NOT narrow it to 狱火/狱风.
             var wantShield = _targetName.Contains("nether", StringComparison.OrdinalIgnoreCase)
                              || _targetName.Contains("狱", StringComparison.OrdinalIgnoreCase);
             var wantSword = _targetName.Contains("sky", StringComparison.OrdinalIgnoreCase)
@@ -326,8 +379,26 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
         // singular "Book of <name>" -- so running both in order handles whichever one is up.
         if (TryGetAddonMaster<AddonMaster.SelectString>("SelectString", out var m) && m.IsAddonReady)
         {
-            // The element group the target belongs to: "Book of Skyfall I" -> "The Books of Fall".
-            // Match the group's element word against the target book name.
+            // The element group the target belongs to. CN group rows are the STAT groups
+            // (火天/水天/风天/土天 with progress), while the third volume of each group is named
+            // differently (book 3 is «火狱文书», not «火天文书»), so the target NAME alone cannot
+            // select the group. Map the BOOK NUMBER to its group instead:
+            //   1-3 -> 火天, 4-6 -> 水天, 7-8 -> 风天, 9 -> 土天.
+            var group = GroupForBook(_targetBook);
+            if (group.Length > 0)
+            {
+                foreach (var e in m.Entries)
+                {
+                    var element = ExtractGroupElement(e.Text ?? string.Empty);
+                    if (element.Length > 0 && element.Contains(group, StringComparison.OrdinalIgnoreCase))
+                    {
+                        e.Select();
+                        return;
+                    }
+                }
+            }
+
+            // Fallback: match the group's element word against the target book name (EN names).
             foreach (var e in m.Entries)
             {
                 var element = ExtractGroupElement(e.Text ?? string.Empty);
@@ -362,6 +433,17 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
                 }
         }
     }
+
+    // The CN menu groups are stat groups, while the third volume of each group is named
+    // differently (book 3 is «火狱文书»). Derive the group from the BOOK NUMBER, not the name.
+    private static string GroupForBook(uint book) => book switch
+    {
+        1 or 2 or 3 => "火天",
+        4 or 5 or 6 => "水天",
+        7 or 8 => "风天",
+        9 => "土天",
+        _ => string.Empty,
+    };
 
     // "The Books of Fall (Raises Vitality). Completed: 0 of 3" -> "Fall". Empty when the line is not
     // a "The Books of <Element>" group entry (e.g. the prompt or "Nothing").
@@ -461,3 +543,4 @@ public sealed class BuyRelicBookExecutor : ITaskExecutor
             ctx.TextAdvance.Disable();
     }
 }
+

@@ -1,4 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Game;
+using Relicable.BaseRelic;
 using Relicable.Data;
 using Relicable.Model;
 using Relicable.Novus;
@@ -36,11 +37,11 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
 
     protected override RelicStage TargetStage => RelicStage.Novus;
 
-    // Deliberately EMPTY, mirroring the Atma and Animus flows: a broad "novus" sub needle would match
-    // Jalzahn's sibling main-menu line "Relic Weapon Novus Enhancement" (the Novus -> Nexus branch)
-    // before the turn-in weapon pick is tried, and walk into the wrong upgrade. The weapon pick (by
-    // the held Animus weapon's name) covers the turn-in submenu, so no sub needle is needed.
-    protected override string[] SubMenuNeedles => System.Array.Empty<string>();
+    // Stage-2: after the weapon pick, Jalzahn asks which Sphere Scroll to hand over. That submenu
+    // is not the weapon list, so a scroll needle is needed; without it the conversation ended with
+    // "没有出现新星武器" even though both scrolls were full. Kept away from the sibling "novus
+    // enhancement" main-menu wording.
+    protected override string[] SubMenuNeedles => new[] { "天球书卷", "sphere scroll" };
 
     // Jalzahn's main menu -> the Animus enhancement branch (CustomTalk 721069). Full phrase so it
     // cannot substring-match the "Zenith/Atma/Novus Enhancement" siblings (none of them contain
@@ -54,32 +55,25 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
         "然后在加尔赞（林场水车, 黑衣森林北部林区——传送到秋瓜浮村）处选择" +
         "「强化“上古武器·魂灵”」并选择要交还的武器。若仍失败，请手动完成（见上方记录的菜单项）。";
 
-    // The held Animus weapon's display name, captured at Start; the turn-in menu lists it (the weapon
-    // is unequipped by then, so the equipped-hand name would be empty).
-    private string _menuWeaponName = string.Empty;
-    // True when this executor unequipped the Animus weapon (so Stop can restore it on an abort).
-    private bool _unequipped;
-
-    // This executor is a reused singleton (one per StepType), so per-run fields MUST be cleared each
-    // Start -- especially _unequipped, which is otherwise a one-way latch that would make OnStop
-    // re-equip a bag relic on a later, unrelated abort.
-    protected override void OnReset()
-    {
-        _menuWeaponName = string.Empty;
-        _unequipped = false;
-    }
-
     protected override string WeaponMenuName(ExecutionContext ctx) => _menuWeaponName;
+
+    // 交付的是魂灵（Animus）形态的武器。
+    protected override RelicStage? TurnInStage => RelicStage.Animus;
+
+    private static bool IsPaladin => BaseRelicState.ActiveRelicJob() == RelicJob.Paladin;
 
     // Completion: a Novus-tier weapon is EQUIPPED, so the engine's stage read advances to Novus and
     // the run proceeds to the Nexus Light farm. OnInteractTick / TryFinishEarly equip the freshly
     // traded weapon (it lands unequipped).
+    // Paladin: both Curtana and Holy Shield must be Novus-tier held (they land in the bags).
     protected override bool IsUpgraded(ExecutionContext ctx)
-        => GameState.EquippedRelicStage() >= RelicStage.Novus;
+        => IsPaladin ? GameState.HeldRelicPieceCount(RelicStage.Novus) >= 2
+                     : GameState.EquippedRelicStage() >= RelicStage.Novus;
 
     // Already have the Novus weapon (the trade happened, or a re-select mid-flow): equip it if it is
     // sitting unequipped and finish, WITHOUT travelling. Runs before BlockedReason.
-    protected override bool TryFinishEarly(ExecutionContext ctx) => EquipHeldNovusWeapon();
+    protected override bool TryFinishEarly(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldNovusWeapon();
 
     protected override string? BlockedReason(ExecutionContext ctx)
     {
@@ -103,32 +97,12 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
         return null;
     }
 
-    // Before the trip: the weapon must be UNEQUIPPED to appear in Jalzahn's turn-in list. Capture the
-    // held Animus weapon's name for the menu pick; if it is equipped, unequip it (this keeps the same
-    // job -- the soul crystal, not the weapon, determines the class).
-    protected override void OnBeforeTrip(ExecutionContext ctx)
-    {
-        if (GameState.TryFindHeldRelic(id => RelicWeaponStages.StageOf(id) == RelicStage.Animus,
-                includeEquipped: true, out var container, out var slot, out var id))
-        {
-            _menuWeaponName = GameState.ItemName(id);
-            if (container == InventoryType.EquippedItems)
-            {
-                // Remember the tier before it leaves the hands: stage is read off the EQUIPPED weapon,
-                // so for the length of this trip the live read is None -- which would widen Auto
-                // selection back to stages this character finished long ago. See RelicStageMemo.
-                RelicStageMemo.Note(RelicStage.Animus);
-                if (GameState.TryUnequipWeapon(slot))
-                    _unequipped = true;
-                else
-                    RelicStageMemo.Clear(); // nothing moved; the live read is still authoritative
-            }
-        }
-    }
-
     // Each Interact tick: if the trade produced a Novus weapon sitting unequipped, equip it so the
     // completion (Novus tier equipped) fires. Returns true when it did the equip.
-    protected override bool OnInteractTick(ExecutionContext ctx) => EquipHeldNovusWeapon();
+    // Paladin must NOT equip after the first piece: the second piece is still Animus, so completion
+    // has to wait and TryAdvanceToNextTurnIn drives the second turn-in.
+    protected override bool OnInteractTick(ExecutionContext ctx)
+        => IsPaladin ? false : EquipHeldNovusWeapon();
 
     protected override void OnStop(ExecutionContext ctx)
     {
@@ -149,11 +123,10 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
                     "'Relic Weapon Animus Enhancement' at 加尔赞 again for it.");
         }
 
-        // If we unequipped the Animus weapon and the trade did not happen (aborted mid-flow), the
-        // character is left bare-handed; re-equip a held relic so the next Start reads the right stage.
-        if (_unequipped && GameState.EquippedRelicItemId() == 0
-            && GameState.TryFindRelicInBags(out var c, out var s))
-            GameState.TryEquipFromBag(c, s);
+        // Re-equip EVERY held Novus piece (Paladin: sword + shield) after an abort; the old code put
+        // only the first one back.
+        if (_unequipped)
+            MultiPieceRelic.EquipAll(IsNovusWeapon);
     }
 
     // Holy Shield Novus (7872) anywhere -- hands, armoury, or bags.

@@ -1,8 +1,10 @@
+using System.Linq;
 using System.Numerics;
 using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.ClientState.Objects.Types; // IGameObject (the FATE start NPC)
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using CSFateContext = FFXIVClientStructs.FFXIV.Client.Game.Fate.FateContext;
 using CSTargetSystem = FFXIVClientStructs.FFXIV.Client.Game.Control.TargetSystem;
 using CSGameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -146,6 +148,9 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         _workingPrereq = false;
         _prereqDone = false;
         _syncGuard.Reset();
+        // Player-configured FATE exclusions (hard-to-complete FATEs): refresh from the live config on
+        // every step start so an edit takes effect on the next objective.
+        Fates.SetExclusions(ctx.Config.FateExclusionList);
         // NPC-initiated ("speak to begin") boss FATEs show a Talk / Yes-No on the start interaction;
         // let TextAdvance carry it. Enabled as a global "keep it on" like the leve accept flow; it only
         // affects dialogue, so it is inert during the FATE fight.
@@ -266,6 +271,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 && System.Environment.TickCount64 - _startTick >= rotateSeconds * 1000L)
             {
                 ctx.Navmesh.Stop();
+                Combat.Mount.AllowMountInsideFateOnce();
                 DebugLog.Info($"FATE {step.FateId} not active after {rotateSeconds}s; rotating to the next objective");
                 return ExecutorStatus.Rotate;
             }
@@ -298,6 +304,26 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                     _flaggedFor = spawn;
             }
 
+            // Direct-staging FATEs (BraveBookPositions.DirectStagingFates; 633 is the first): the
+            // authored point is used VERBATIM -- fly straight to it, then dismount in place (no
+            // floor snap, no landing-pad search).
+            if (Data.BraveBookPositions.UseDirectStaging(step.FateId) && stagePos is { } direct)
+            {
+                var me633 = Plugin.ObjectTable.LocalPlayer?.Position ?? direct;
+                var d633 = Vector3.Distance(me633, direct);
+                if (d633 > 3f)
+                {
+                    Combat.Mount.EnsureMounted(ctx, d633);
+                    ctx.Navmesh.MoveCloseTo(direct, Flight.ZoneAllowsFlight(ctx), 2f);
+                }
+                else
+                {
+                    Combat.Mount.EnsureDismounted();
+                    WaitLog($"At 633 staging point; waiting for FATE to spawn ({ctx.CurrentObjective?.DisplayName})");
+                }
+                return ExecutorStatus.InProgress;
+            }
+
             var dest = stagePos is { } fp
                 ? ctx.Navmesh.LandableFloorForMapPoint(fp)
                 : (Vector3?)null;
@@ -323,8 +349,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                     // hovering above the floor, where a plain dismount leaves it stuck airborne (the
                     // "brought somewhere it can't dismount" case). LandAndDismount routes down to a
                     // landable floor point first.
-                    ctx.Navmesh.Stop();
-                    Combat.Mount.LandAndDismount(ctx, t);
+                    // landing session owns the path; do not Stop it every tick
+                    Combat.Mount.EnsureGrounded(ctx, t, out _);
                     WaitLog($"At location; waiting for FATE to spawn ({ctx.CurrentObjective?.DisplayName})");
                 }
             }
@@ -396,6 +422,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             // completing simply re-picks the next nearest active FATE.
             if (step.FateId != 0 && !participated)
             {
+                Combat.Mount.AllowMountInsideFateOnce();
                 DebugLog.Info($"FATE {fate.FateId} was already finished on arrival (progress {fate.Progress}); " +
                     "never participated so no credit -- rotating to the next incomplete book FATE.");
                 return ExecutorStatus.Rotate;
@@ -407,6 +434,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             // we held, fall through and Complete -- the objective now reads done and drops out of the pool.)
             if (step.FateId != 0 && !_wasInside && !FateSlotCredited(step, ctx))
             {
+                Combat.Mount.AllowMountInsideFateOnce();
                 DebugLog.Info($"FATE {fate.FateId} finished (progress {fate.Progress}); we cleared it but the " +
                     $"book slot has not credited within {FateCreditSettleMs / 1000}s -- rotating to the next " +
                     "incomplete book FATE.");
@@ -559,7 +587,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             _landingSince = 0;
         if (landing)
         {
-            ctx.Navmesh.Stop();
+            // Do NOT Stop() here: the landing session issues one descent path and owns it. A
+            // per-tick Stop clears vnav's edge-trigger and re-queues a path every frame.
             ctx.Rotation.Disable();
             LandWithWatchdog(ctx, goal, goalMob);
             return ExecutorStatus.InProgress;
@@ -645,6 +674,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 // escape the spawn-wait window uses).
                 if (step.FateId != 0)
                 {
+                    Combat.Mount.AllowMountInsideFateOnce();
                     DebugLog.Warn($"FATE {fate.FateId}: could not path to the ring within " +
                         $"{ApproachStallMs / 1000}s (stuck at {dist:0}y); rotating to another objective.");
                     return ExecutorStatus.Rotate;
@@ -654,6 +684,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 // let NearestActive pick the next nearest one. Safe here only because !_participated.
                 _stuckFateId = fate.FateId;
                 _stuckFateUntil = System.Environment.TickCount64 + ApproachStuckMs;
+                Combat.Mount.AllowMountInsideFateOnce();
                 DebugLog.Warn($"FATE {fate.FateId}: could not path to the ring within " +
                     $"{ApproachStallMs / 1000}s (stuck at {dist:0}y); trying the next nearest FATE.");
                 return ExecutorStatus.InProgress;
@@ -671,14 +702,15 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         // Arrived: the approach succeeded, so drop its progress tracker (the next one starts clean).
         ResetApproachTracker();
 
-        // In range. Stop and get fully grounded before fighting.
-        ctx.Navmesh.Stop();
+        // In range. Get fully grounded before fighting. The landing session owns the descent path,
+        // so do not stop it from here.
         if (!Combat.Mount.IsGrounded())
         {
             ctx.Rotation.Disable();
             LandWithWatchdog(ctx, goal, goalMob);
             return ExecutorStatus.InProgress;
         }
+        ctx.Navmesh.Stop();
 
         // Do NOT hand off to the rotation until we are BOTH physically inside the ring AND level-synced.
         // Until both hold, the backend has nothing it will act on -- RSR's PlayerFateId is 0 so
@@ -814,26 +846,30 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
     private void LandWithWatchdog(ExecutionContext ctx, Vector3 goal, Dalamud.Game.ClientState.Objects.Types.IGameObject? enemy)
     {
         var now = System.Environment.TickCount64;
-        if (_landingSince == 0)
-            _landingSince = now;
+        _landingSince = now; // 兼容旧字段，真正的计时在 Mount.LandingSession 里
 
-        if (now - _landingSince > FateLandTimeoutMs)
-        {
-            DebugLog.Warn($"FATE: could not land near the goal within {FateLandTimeoutMs / 1000}s " +
-                "(no floor beneath it?); dismounting and trying another target.");
-            Combat.Mount.EnsureDismounted();
-            _landingSince = 0;
-            ctx.Navmesh.Stop();
-            ResetApproachTracker();
-            if (enemy != null)
-            {
-                _stuckMobId = enemy.GameObjectId;
-                _stuckMobUntil = now + ApproachStuckMs;
-            }
+        var landing = Combat.Mount.EnsureGrounded(ctx, goal, out _);
+        if (landing != GroundingResult.Unreachable)
             return;
-        }
 
-        Combat.Mount.LandAndDismount(ctx, goal);
+        DebugLog.Warn($"FATE: no legal landing pad near the goal ({ctx.Landing.Reason}); " +
+                      "trying another target/mob instead of pressing dismount forever.");
+        _landingSince = 0;
+        ctx.Navmesh.Stop();
+        ResetApproachTracker();
+        if (enemy != null)
+        {
+            _stuckMobId = enemy.GameObjectId;
+            _stuckMobUntil = now + ApproachStuckMs;
+        }
+        else if (GameState.CurrentFateId() is var fid && fid != 0)
+        {
+            // Ring centre (no mob): blacklist this FATE so the next tick can pick another,
+            // instead of re-entering an Unreachable landing every frame.
+            _stuckFateId = fid;
+            _stuckFateUntil = now + ApproachStuckMs;
+            Combat.Mount.AllowMountInsideFateOnce();
+        }
     }
 
     // Approach progress tracking. Returns true when we have gone ApproachStallMs without getting
@@ -953,8 +989,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             }
             else
             {
-                ctx.Navmesh.Stop();
-                Combat.Mount.LandAndDismount(ctx, to);
+                Combat.Mount.EnsureGrounded(ctx, to, out _);
             }
             WaitLog($"FATE {fate.FateId} preparing; waiting for its start NPC to load");
             return ExecutorStatus.InProgress;
@@ -970,8 +1005,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         // same altitude trap the mob approach hit. LandAndDismount routes down to a landable floor by it.
         if (!Combat.Mount.IsGrounded() && horiz <= FateInteractRange + 6f)
         {
-            ctx.Navmesh.Stop();
-            Combat.Mount.LandAndDismount(ctx, npc.Position);
+            Combat.Mount.EnsureGrounded(ctx, npc.Position, out _);
             return ExecutorStatus.InProgress;
         }
 
@@ -988,13 +1022,13 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             return ExecutorStatus.InProgress;
         }
 
-        // In range: stop, ground, then interact (throttled). Confirm a Yes-No if TextAdvance did not.
-        ctx.Navmesh.Stop();
+        // In range: ground, then interact (throttled). Confirm a Yes-No if TextAdvance did not.
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.LandAndDismount(ctx, npc.Position);
+            Combat.Mount.EnsureGrounded(ctx, npc.Position, out _);
             return ExecutorStatus.InProgress;
         }
+        ctx.Navmesh.Stop();
         if (Interaction.DialogueMenu.ConfirmYes())
             return ExecutorStatus.InProgress;
         if (System.Environment.TickCount64 - _startInteractThrottle > 2000)
@@ -1051,6 +1085,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             if (rotateSeconds > 0 && System.Environment.TickCount64 - _startTick >= rotateSeconds * 1000L)
             {
                 ctx.Navmesh.Stop();
+                Combat.Mount.AllowMountInsideFateOnce();
                 DebugLog.Info($"FATE-spawn NPC '{npcName}' not present after {rotateSeconds}s; rotating to the next objective");
                 return ExecutorStatus.Rotate;
             }
@@ -1064,8 +1099,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 }
                 else
                 {
-                    ctx.Navmesh.Stop();
-                    Combat.Mount.LandAndDismount(ctx, to);
+                    Combat.Mount.EnsureGrounded(ctx, to, out _);
                     WaitLog($"At the FATE-spawn spot; waiting for '{npcName}' to appear (FATE {prereqFateId})");
                 }
             }
@@ -1085,8 +1119,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         var horiz = Vector2.Distance(new Vector2(me.X, me.Z), new Vector2(npc.Position.X, npc.Position.Z));
         if (!Combat.Mount.IsGrounded() && horiz <= FateInteractRange + 6f)
         {
-            ctx.Navmesh.Stop();
-            Combat.Mount.LandAndDismount(ctx, npc.Position);
+            Combat.Mount.EnsureGrounded(ctx, npc.Position, out _);
             return ExecutorStatus.InProgress;
         }
         if (dist > FateInteractRange)
@@ -1095,12 +1128,12 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             ctx.Navmesh.MoveCloseTo(npc.Position, Flight.ShouldFly(ctx, dist), FateInteractRange - 1f);
             return ExecutorStatus.InProgress;
         }
-        ctx.Navmesh.Stop();
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.LandAndDismount(ctx, npc.Position);
+            Combat.Mount.EnsureGrounded(ctx, npc.Position, out _);
             return ExecutorStatus.InProgress;
         }
+        ctx.Navmesh.Stop();
         // Accept her proposal (a Yes/No) if TextAdvance did not carry it; else fire the talk. Accepting
         // spawns the FATE, which the normal prereq flow then engages next tick.
         if (Interaction.DialogueMenu.ConfirmYes())
@@ -1183,6 +1216,36 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
 // FATE lookup over Dalamud's IFateTable.
 internal static class Fates
 {
+    // Player-configured exclusions (hard-to-complete FATEs), substring match, case-insensitive.
+    // Set from Configuration.FateExclusionList at every step start.
+    private static string[] _excluded = System.Array.Empty<string>();
+
+    public static void SetExclusions(string? list)
+    {
+        if (string.IsNullOrWhiteSpace(list))
+        {
+            _excluded = System.Array.Empty<string>();
+            return;
+        }
+        _excluded = list
+            .Split(new[] { '|', '\r', '\n', ',', ';', '，', '；' },
+                   System.StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .ToArray();
+    }
+
+    private static bool IsExcluded(IFate fate)
+    {
+        if (_excluded.Length == 0)
+            return false;
+        var name = fate.Name?.ToString() ?? string.Empty;
+        foreach (var needle in _excluded)
+            if (name.Contains(needle, System.StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     public static IFate? ById(ushort fateId)
     {
         foreach (var f in Plugin.FateTable)
@@ -1204,11 +1267,18 @@ internal static class Fates
         {
             if (avoidId != 0 && f.FateId == avoidId)
                 continue;
-            // Atma's "any active FATE" mode is for combat credit. Collection FATEs (hand an item
-            // to an ObjectiveNpc) do not progress the atma farm and would park the run in a
-            // hand-in loop, so skip them when choosing a destination.
-            if (IsCollectionFate(f))
+            // Atma's "any active FATE" mode is for combat credit. Skip:
+            //   * collection FATEs (hand an item to an ObjectiveNpc; they park the run in a hand-in
+            //     loop), and
+            //   * the player's own exclusion list (FATEs they find too hard to complete).
+            // If the character is standing IN such a FATE, allow one mount for the run-away: the
+            // normal FATE gate would otherwise make it walk the whole way out.
+            if (IsCollectionFate(f) || IsExcluded(f))
+            {
+                if (GameState.CurrentFateId() == f.FateId)
+                    Combat.Mount.AllowMountInsideFateOnce();
                 continue;
+            }
             // Running FATEs, PLUS not-yet-started NPC-initiated ones: a "speak to begin" boss FATE has a
             // MotivationNpc and sits in Preparing until interacted with, so including it here lets the
             // Atma "any FATE in zone" mode walk over and START it (DriveFateStart) instead of treating
@@ -1251,3 +1321,4 @@ internal static class Fates
         return id != 0 && id != 0xE0000000;
     }
 }
+

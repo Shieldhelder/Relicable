@@ -63,8 +63,11 @@ internal static class CombatAssist
         // Nothing can be cast while mounted or airborne, so get down first.
         if (!Mount.IsGrounded())
         {
-            ctx.Navmesh.Stop();
-            Mount.LandAndDismount(ctx, Plugin.ObjectTable.LocalPlayer?.Position ?? default);
+            var landing = Mount.EnsureGrounded(
+                ctx, Plugin.ObjectTable.LocalPlayer?.Position ?? default, out _);
+            if (landing == GroundingResult.Unreachable)
+                DebugLog.Warn($"Combat assist: no legal landing pad ({ctx.Landing.Reason}); " +
+                              "cannot fight back yet.");
             return true;
         }
 

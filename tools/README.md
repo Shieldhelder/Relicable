@@ -1,10 +1,11 @@
 # Relicable data tooling
 
-Offline tools that treat the FFXIV game sheets (via the read-only
-[XIVAPI v2](https://v2.xivapi.com) "Boilmaster" API) as the source of truth for
-the *derivable* Zodiac data — the Animus (Trials of the Braves) leve tables and
-the base-relic quest metadata — so those stop being hand-typed and drift is
-caught at build time instead of failing silently in-game.
+Tools for the CN branch. The **structure** comes from the read-only
+[XIVAPI v2](https://v2.xivapi.com) API; the **names** come from
+[ffxiv-datamining-cn](https://github.com/thewakingsands/ffxiv-datamining-cn).
+The derivable Zodiac data — Animus leve tables and base-relic quest metadata —
+stops being hand-typed, and drift is caught at build time instead of failing
+silently in-game.
 
 Built on a vendored copy of the [OmegaJackie/XIVAPI-GUI](https://github.com/OmegaJackie/XIVAPI-GUI)
 client (`xivapi_client.py`) so the tooling is self-contained — no need to clone
@@ -39,11 +40,9 @@ python tools/gen_leve_tables.py            # write the .cs
 python tools/gen_leve_tables.py --stdout   # preview
 ```
 
-> The generated file is currently **reference + validation data**. The
-> hand-authored `Data/Leve*.cs` tables remain the runtime source of truth.
-> Wiring `LeveRunner` to dispatch off `BookLeves.Rule` (keyed by leve id, name as
-> fallback) is the planned rule-dispatch refactor — it retires the hand-typed
-> tables and the English-name-key localisation fragility in one move.
+> The generated file is **reference + validation data**. The hand-authored
+> `Data/Leve*.cs` tables remain the runtime source of truth. The CN name map is
+> preserved on regeneration; validate it with `validate_leve_tables.py --check`.
 
 ### `validate_leve_tables.py` — validate
 Checks the authored data against live game data. Catches the two recurring
@@ -69,7 +68,7 @@ python tools/validate_leve_tables.py --check   # also fail if the generated .cs 
 ### `gen_quest_tables.py` — base-relic quest data
 拉取十把 ARR `复苏的上古武器（<武器>）` 锻造任务 and writes, under
 `tools/generated/` (**never** the shipped `Relicable/Data`, so a half-authored
-skeleton can't load at runtime):
+skeleton can't load at runtime). Every file there is generated; do not hand-edit:
 
 | Artifact | Contents |
 |---|---|

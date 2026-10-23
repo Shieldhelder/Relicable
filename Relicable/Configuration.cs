@@ -191,6 +191,11 @@ public sealed class Configuration : IPluginConfiguration
     // (wait indefinitely at the first FATE, the old behaviour).
     public int FateRotateSeconds { get; set; } = 120;
 
+    // FATEs the player refuses to run. PIPE-separated keyword list (e.g. "仙人掌|吉田直树"), matched
+    // as a case-insensitive substring of the FATE name. Skipped by the Atma "any active FATE" picker;
+    // if the character is standing in one, the run-away is allowed to mount once.
+    public string FateExclusionList { get; set; } = string.Empty;
+
     // Opportunistic FATE grab, in priority order:
     //
     //   1. A book FATE that is up RIGHT NOW in the zone the character is STANDING IN. Taking it

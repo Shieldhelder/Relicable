@@ -27,6 +27,8 @@ it do the wrong thing.
 
 ## Status
 
+当前国服分支版本：1.6.0.1。
+
 Relicable is under active development and free for anyone to install and use. Expect steps
 that stall, objectives that need a nudge, and behaviour that changes between builds. Bug
 reports with a debug log attached are genuinely useful - see [Reporting bugs](#reporting-bugs).
@@ -44,27 +46,37 @@ reports with a debug log attached are genuinely useful - see [Reporting bugs](#r
 | **Braves** (iLvl 125) | Plans the material quests and runs their dungeons. The shopping list is priced live from Universalis and can pull any material — one item, one group, or the whole list — out of your retainers. |
 | **Zeta** | Reads the 12-Mahatma tracker off the equipped weapon and runs the farm-and-attach loop. |
 
-## Installing
+## 国服本地安装（优先）
 
-### From the plugin repository (recommended)
+GitHub 账号当前处于封禁状态，仓库安装/自动更新暂不可用；本地开发以构建产物为准。
+
+1. 安装 Windows、.NET 10 SDK 和国服 Dalamud 开发环境。
+2. 在仓库根目录运行 `.\build.ps1`。
+3. 构建产物在 `Relicable/bin/Debug`；`%APPDATA%\XIVLauncherCN\addon\Hooks\dev`
+   只是编译引用库路径。
+4. Dev Plugin Locations 由用户自行在 Dalamud 设置中配置为 `Relicable/bin/Debug`，然后启用 **Relicable**，运行 `/relic`。
+5. 重新构建后，在插件安装器中关闭再启用一次，让新 DLL 生效。
+
+完整本地流程见 [docs/cn/local-workflow.md](docs/cn/local-workflow.md)，构建细节见
+[BUILDING.md](BUILDING.md)。
+
+## Installing (GitHub repository — after account restoration)
+
+The GitHub repository install path is kept for when the account suspension is lifted. It is not
+currently usable.
 
 1. In game, run `/xlsettings` → **Experimental**.
 2. Under **Custom Plugin Repositories**, add:
 
    ```
-   https://raw.githubusercontent.com/OmegaJackie/Relicable/main/repo.json
+   https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/pluginmaster.json
    ```
 
 3. **Save**, then open `/xlplugins` and install **Relicable**.
 4. Run `/relic` to open the main window.
 
-Relicable is marked testing-exclusive, so you may need **Get plugin testing builds** enabled in
-`/xlsettings` → Experimental.
-
-### From source
-
-See [BUILDING.md](BUILDING.md). You will need Windows, the .NET 10 SDK, and a working Dalamud
-development setup.
+The repository entry currently has no download link while the account is suspended. For local
+development use the section above.
 
 ## Companion plugins
 
@@ -121,10 +133,13 @@ already passed, switch stage selection to **Manual** in the main window.
 
 ## Reporting bugs
 
-Bugs and feature requests both go through
-[GitHub Issues](https://github.com/OmegaJackie/Relicable/issues) — pick
-[Bug report](https://github.com/OmegaJackie/Relicable/issues/new?template=bug_report.yml) or
-[Feature request](https://github.com/OmegaJackie/Relicable/issues/new?template=feature_request.yml).
+GitHub Issues is unavailable while the account is suspended. For now, keep the debug log and
+reproduction steps locally; the issue templates remain in the repository for when it is restored.
+
+When GitHub is available, bugs and feature requests go through
+[GitHub Issues](https://github.com/Shieldhelder/Relicable/issues) — pick
+[Bug report](https://github.com/Shieldhelder/Relicable/issues/new?template=bug_report.yml) or
+[Feature request](https://github.com/Shieldhelder/Relicable/issues/new?template=feature_request.yml).
 
 The bug template asks for the things that actually determine whether a report is
 actionable:
@@ -152,16 +167,16 @@ disagreeing with live game state and the log is the only record of what it saw.
 
 ## License
 
-Relicable is Copyright (C) 2026 OmegaJackie and licensed under [AGPL-3.0](LICENSE). If you run a
+Relicable is Copyright (C) 2026 OmegaJackie; CN localization fork maintained by Shieldhelder and licensed under [AGPL-3.0](LICENSE). If you run a
 modified version as a network service, you must publish your source. Third-party components and
 their notices are listed in [NOTICE.md](NOTICE.md).
 
 ---
 
 ## 国服中文本地化分支说明（追加）
+本仓库是 Relicable 的国服中文本地化分支。
 
-本仓库是 `Shieldhelder/Relicable` 的国服中文本地化分支。
+- 请不要向上游提交ISSUE.
+- 原仓库：https://github.com/OmegaJackie/Relicable，AGPL-3.0；本地化与分发维护：Shieldhelder。
 
-- 插件分发地址（Dalamud 自定义插件仓库）：`https://raw.githubusercontent.com/Shieldhelder/DalamudPlugins/refs/heads/main/pluginmaster.json`
-- 问题反馈：`https://github.com/Shieldhelder/Relicable/issues`
-- 原仓库：`https://github.com/OmegaJackie/Relicable`，AGPL-3.0；本地化与分发维护：Shieldhelder。
+

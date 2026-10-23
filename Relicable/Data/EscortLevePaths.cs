@@ -21,8 +21,23 @@ namespace Relicable.Data;
 // Vector3 (Y = height) exactly as vnavmesh reports them.
 public static class EscortLevePaths
 {
+    // 647-only sequential-beckon tuning. Null on every other route, so the legacy RunEscort loop
+    // (and 654) is untouched. Thresholds are in yalms/milliseconds and were chosen from the
+    // 2026-10-24 live run: the hound trails at ~10y, which used to bounce the old hard 10y branch.
+    public sealed record EscortTuning(
+        float WaitDistance = 12f,
+        float ApproachDistance = 8f,
+        float NpcThreatRadius = 15f,
+        float NpcRescueRadius = 50f,
+        long SettleMs = 750,
+        long AckTimeoutMs = 2500,
+        Vector3? Destination = null);
+
     // One escort route: the NPC to target-and-beckon, and the points to walk in order.
-    public sealed record EscortRoute(string EscortNpcName, IReadOnlyList<Vector3> Waypoints);
+    public sealed record EscortRoute(
+        string EscortNpcName,
+        IReadOnlyList<Vector3> Waypoints,
+        EscortTuning? Tuning = null);
 
     public static readonly IReadOnlyDictionary<string, EscortRoute> Routes =
         new Dictionary<string, EscortRoute>(StringComparer.OrdinalIgnoreCase)
@@ -42,7 +57,8 @@ public static class EscortLevePaths
                     new Vector3( 5.807f,  2.000f, 347.862f),
                     new Vector3(12.536f,  3.706f, 369.652f),
                     new Vector3(22.879f,  3.985f, 391.557f),
-                }),
+                },
+                Tuning: new EscortTuning()),
 
             // Guide the lost "雪足山鼠" across the wintry plains of Whitebrim (Coerthas). Leve
             // 654 "引导任务：贵族的宠物" is a retrieve/escort leve: target the mouse and /beckon it to

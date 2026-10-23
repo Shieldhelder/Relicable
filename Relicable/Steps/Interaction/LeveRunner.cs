@@ -35,6 +35,15 @@ internal sealed unsafe class LeveRunner
 {
     private enum Phase { Resolve, Travel, Initiate, Fight, Terminal }
 
+    // 647-only sequential escort steps. One action at a time: beckon -> await the game's ack /
+    // movement -> move only while the hound is actually moving -> settle back to Idle.
+    private enum EscortStep { Idle, AwaitingAck, Moving }
+
+    // 647 destination handling: stand at the assumed circle centre, and leave it only to bring the
+    // hound back into beckon range.
+    private enum EscortDestStep { Approach, Hold, Regroup }
+
+
     // Outcome of one item-lure attempt (RunItemLure): Approaching = walking to the bell; Waiting =
     // at the bell, throttled after a use (letting the cast resolve); Fired = the item was used;
     // CannotUse = at the bell but the game will not let us use the item right now (needs more
@@ -60,7 +69,12 @@ internal sealed unsafe class LeveRunner
     // target whose CENTRE never comes within 4y at all needs (a large-hitbox mob, or the leve-868
     // charge sitting above its floor anchor); that case used to re-send Disable() forever while it
     // hit us.
-    private const long TimeoutMs = 300_000;
+    // Pre-start cap (travel to the anchor + initiate). Generous: a long haul can take minutes.
+    private const long StartTimeoutMs = 240_000;
+    // Post-start cap: the game itself runs the leve for 5 minutes and then drops BoundByDuty, so
+    // this is only a safety net for a stuck bound state -- 6.5 min covers the 5-minute timer plus
+    // the completion/teleport/menu grace. Normal leves end via the BoundByDuty drop, not this.
+    private const long RunTimeoutMs = 390_000;
 
     // ---- Item-lure leves (e.g. "Don't Forget to Cry") ----
     // Close to within this of the prime-location object (the "balor's bell") before using the key
@@ -145,6 +159,7 @@ internal sealed unsafe class LeveRunner
     private uint _leveId;
     private Phase _phase = Phase.Terminal;
     private long _startTicks;
+    private long _boundTicks; // first time BoundByDuty was seen: the game's own 5-minute clock anchor
     private long _actionThrottle;
     private long _completeDeadline;
     private long _lastCompletionStop;
@@ -192,6 +207,23 @@ internal sealed unsafe class LeveRunner
     // we move again. This latch makes the escort's stops one-shot.
     private bool _escortStopped;
     private int _escortGoalIndex = -1; // the waypoint we are currently walking to (for the leg beckon)
+    // 647-only state (EscortTuning). Kept separate from the legacy escort fields above so 654 and
+    // future routes keep the old loop untouched.
+    private bool _escortWaitingForHound; // moving-hound hysteresis: waiting until it catches up
+    private bool _escortRegrouping;      // stopped-hound hysteresis: walking back until close
+    private EscortStep _escortStep;
+    private EscortDestStep _escortDestStep;
+    private long _escortStepAt;
+    private Vector3 _houndLastPos;
+    private long _houndPosSampleAt;
+    private long _houndLastMoveAt;
+    private bool _houndMoving;
+    private bool _sawEscortHound;
+    private long _houndMissingSince;
+    private int _escortProgress = -1;
+    // The runner currently driving a tuned escort; Plugin forwards the game's escort chat lines here.
+    private static LeveRunner? _activeEscortRunner;
+
     private bool _anchorSnapped;   // the leve anchor has been resolved onto the walkable floor
     private float _travelBest;     // closest we have got to it, and when (travel stall guard)
     private long _travelProgressAt;
@@ -205,6 +237,7 @@ internal sealed unsafe class LeveRunner
         _leveId = leveId;
         _phase = Phase.Resolve;
         _startTicks = Environment.TickCount64;
+        _boundTicks = 0;
         _actionThrottle = 0;
         _completeDeadline = 0;
         _lastCompletionStop = 0;
@@ -233,11 +266,27 @@ internal sealed unsafe class LeveRunner
         _houndWaitSince = 0;
         _escortStopped = false;
         _escortGoalIndex = -1;
+        _escortStep = EscortStep.Idle;
+        _escortStepAt = 0;
+        _escortDestStep = EscortDestStep.Approach;
+        _escortWaitingForHound = false;
+        _escortRegrouping = false;
+        _houndLastPos = default;
+        _houndPosSampleAt = 0;
+        _houndLastMoveAt = 0;
+        _houndMoving = false;
+        _sawEscortHound = false;
+        _houndMissingSince = 0;
+        _escortProgress = -1;
+        if (ReferenceEquals(_activeEscortRunner, this))
+            _activeEscortRunner = null;
+
         _engagedLeveId = 0;
         _engagingLeve = false;
         _defendArmedId = 0;
         _lastParchmentRead = 0;
         _lastDestinationRead = 0;
+        _objectiveDone = false;
     }
 
     // True while we are committed to a leve objective inside the hysteresis band (see
@@ -248,15 +297,122 @@ internal sealed unsafe class LeveRunner
     // mode is re-sent only when the aggressor changes and never per tick.
     private ulong _defendArmedId;
 
+    // Set when the chat line `理符任务“<name>”完成。` matched this leve: stop fighting/moving and
+    // hold in place. Completion is still decided by the leve ending / collect, never by chat.
+    private bool _objectiveDone;
+
+    // Chat completion signal forwarded by Plugin (the earliest reliable "objective done" event;
+    // the scoreboard and accepted-list/BoundByDuty signals lag behind it).
+    private static string _chatCompletedName = string.Empty;
+    private static long _chatCompletedAt;
+
+    public static void NoteChatCompletion(string leveName)
+    {
+        if (string.IsNullOrWhiteSpace(leveName))
+            return;
+        _chatCompletedName = leveName.Trim();
+        _chatCompletedAt = Environment.TickCount64;
+    }
+
+    // Escort feedback lines are forwarded by Plugin. Only a tuned escort (647) registers itself as
+    // the active runner, so 654 and every non-escort leve ignore these strings.
+    public static void NoteEscortFeedback(string text)
+        => _activeEscortRunner?.HandleEscortFeedback(text);
+
+    private void HandleEscortFeedback(string text)
+    {
+        if (string.IsNullOrEmpty(text) || _escort?.Tuning == null)
+            return;
+        var now = Environment.TickCount64;
+        var houndName = _escort.EscortNpcName;
+
+        // The game's "delivered" line is a completed objective for 647, even before the leve's own
+        // completion line arrives. Hold exactly like NoteChatCompletion: no fight, no nav; the
+        // accepted-list / levemete collect still decides when the run is really over.
+        // Substring match (NOT full-string / regex): the NPC display name can vary, so anchoring on
+        // the stable "成功将 ... 带到了目的地" wording is deliberate. This handler only runs for the
+        // active tuned 647 escort, so it cannot swallow another leve's message.
+        if (text.Contains("成功将", StringComparison.Ordinal)
+            && text.Contains("带到了目的地", StringComparison.Ordinal))
+        {
+            if (!_objectiveDone)
+            {
+                _objectiveDone = true;
+                DebugLog.Info($"Escort 647: delivered ('{text}'); holding for settlement.");
+            }
+            return;
+        }
+        if (_objectiveDone)
+            return;
+
+        if (text.Contains("开始向", StringComparison.Ordinal)
+            && text.Contains("的方向移动", StringComparison.Ordinal))
+        {
+            if (!text.Contains(houndName, StringComparison.Ordinal))
+                return;
+            _houndMoving = true;
+            _houndLastMoveAt = now;
+            _houndPosSampleAt = 0; // force a fresh position sample after the ack
+            _escortStep = EscortStep.Moving;
+            _escortStepAt = now;
+            DebugLog.Info($"Escort 647: '{houndName}' accepted the beckon and started moving");
+            return;
+        }
+
+        if (text.Contains("没有任何反应", StringComparison.Ordinal)
+            && text.Contains("正在移动", StringComparison.Ordinal))
+        {
+            if (!text.Contains(houndName, StringComparison.Ordinal))
+                return;
+            _houndMoving = true;
+            _houndLastMoveAt = now;
+            if (_escortStep == EscortStep.AwaitingAck)
+            {
+                _escortStep = EscortStep.Moving;
+                _escortStepAt = now;
+            }
+            DebugLog.Verbose($"Escort 647: '{houndName}' is already moving; suppressing /beckon");
+            return;
+        }
+
+        if (text.Contains("到目的地为止的行程", StringComparison.Ordinal))
+        {
+            var pct = ParseProgress(text);
+            if (pct >= 0)
+            {
+                _escortProgress = pct;
+                DebugLog.Info($"Escort 647: route progress {pct}%");
+            }
+        }
+    }
+
+    private static int ParseProgress(string text)
+    {
+        var pct = text.IndexOf('%');
+        if (pct <= 0)
+            return -1;
+        var start = pct - 1;
+        while (start >= 0 && char.IsDigit(text[start]))
+            start--;
+        if (start == pct - 1)
+            return -1;
+        return int.TryParse(text.AsSpan(start + 1, pct - start - 1), out var value) ? value : -1;
+    }
+
+
     // Returns true when the accepted leve is finished (completed or given up).
     public bool Tick(ExecutionContext ctx)
     {
         if (_phase == Phase.Terminal)
             return true;
 
-        if (Environment.TickCount64 - _startTicks > TimeoutMs)
+        var timeoutSince = _sawBound ? _boundTicks : _startTicks;
+        var timeoutLimit = _sawBound ? RunTimeoutMs : StartTimeoutMs;
+        if (Environment.TickCount64 - timeoutSince > timeoutLimit)
         {
-            DebugLog.Warn($"Leve {_leveId}: run timed out");
+            DebugLog.Warn($"Leve {_leveId}: run timed out " +
+                          $"(phase={_phase} bound={_sawBound} since={(_sawBound ? "start" : "dequeue")} " +
+                          $"limit={timeoutLimit / 1000}s)");
             return Finish(ctx);
         }
 
@@ -271,8 +427,11 @@ internal sealed unsafe class LeveRunner
         // Track that we entered the in-leve state. A battle leve sets BoundByDuty from Initiate until
         // it ends, so this is a ROBUST completion anchor independent of the accepted-list bookkeeping.
         var bound = Plugin.Condition[ConditionFlag.BoundByDuty];
-        if (bound)
+        if (bound && !_sawBound)
+        {
             _sawBound = true;
+            _boundTicks = Environment.TickCount64; // the game's 5-minute leve clock starts here
+        }
 
         // Diagnostic heartbeat (every 5s). NOT gated on _sawBound any more: a leve that gets stuck
         // BEFORE it binds -- e.g. spamming the journal in Phase.Initiate and never starting -- was
@@ -352,6 +511,27 @@ internal sealed unsafe class LeveRunner
             return Finish(ctx);
         }
 
+        // Chat says the objective is done (some leves keep you bound until their timer runs
+        // out). Stop the fight/nav polling immediately and hold in place; the leve-ended checks
+        // above and the collect phase remain the only source of completion.
+        if (!_objectiveDone && _sawBound && _chatCompletedName.Length > 0
+            && Environment.TickCount64 - _chatCompletedAt < 120_000)
+        {
+            var expected = Sheets.LeveName(_leveId);
+            if (expected.Length > 0 && string.Equals(expected, _chatCompletedName, StringComparison.Ordinal))
+            {
+                _objectiveDone = true;
+                _chatCompletedName = string.Empty;
+                DebugLog.Info($"Leve {_leveId}: chat reports completion; stopping fight/nav and holding in place.");
+            }
+        }
+        if (_objectiveDone)
+        {
+            ctx.Navmesh.Stop();
+            ctx.Rotation.Disable();
+            return false;
+        }
+
         switch (_phase)
         {
             case Phase.Resolve:
@@ -373,7 +553,13 @@ internal sealed unsafe class LeveRunner
                 // loop; matched by the leve's name against the authored route table.
                 _escort = Data.EscortLevePaths.ForLeveName(leveName);
                 if (_escort != null)
+                {
                     DebugLog.Verbose($"Leve {_leveId}: escort route ({_escort.Waypoints.Count} points, NPC '{_escort.EscortNpcName}')");
+                    // Only the tuned route (647) consumes the game's escort chat lines; 654's legacy
+                    // loop must not register, so its strings cannot affect any state.
+                    _activeEscortRunner = _escort.Tuning != null ? this : null;
+                }
+
                 // Assassination leves: one named enemy's death completes the leve, guarded by optional
                 // adds; prefer it over the nearest objective so respawning adds cannot stall the run.
                 _targetName = Data.LeveNamedTargets.ForLeveName(leveName);
@@ -460,7 +646,10 @@ internal sealed unsafe class LeveRunner
                 if (!Combat.Mount.IsGrounded())
                 {
                     ctx.Rotation.Disable();
-                    Combat.Mount.LandAndDismount(ctx, _pos);
+                    var landing = Combat.Mount.EnsureGrounded(ctx, _pos, out _);
+                    if (landing == GroundingResult.Unreachable)
+                        DebugLog.Warn($"Leve {_leveId}: no legal landing pad ({ctx.Landing.Reason}); " +
+                                      "cannot initiate.");
                     break;
                 }
                 TryInitiate();
@@ -498,7 +687,10 @@ internal sealed unsafe class LeveRunner
                 if (!Combat.Mount.IsGrounded())
                 {
                     ctx.Rotation.Disable();
-                    Combat.Mount.LandAndDismount(ctx, _pos);
+                    var landing = Combat.Mount.EnsureGrounded(ctx, _pos, out _);
+                    if (landing == GroundingResult.Unreachable)
+                        DebugLog.Warn($"Leve {_leveId}: no legal landing pad ({ctx.Landing.Reason}); " +
+                                      "cannot initiate.");
                     break;
                 }
                 // The leve objective enemies are far below a high-level player, so they never aggro.
@@ -877,9 +1069,11 @@ internal sealed unsafe class LeveRunner
         ctx.Navmesh.Stop();
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.EnsureDismounted();
+            Combat.Mount.EnsureGrounded(ctx, parchment.Position, out _);
             return;
         }
+        if (!Combat.Mount.IsSettled(ctx))
+            return;
         InteractObject(parchment);
         _lastParchmentRead = Environment.TickCount64;
         DebugLog.Verbose($"Leve {_leveId}: read a Parchment to summon the next wave");
@@ -939,8 +1133,311 @@ internal sealed unsafe class LeveRunner
         CombatAssist.Engage(ctx);
     }
 
+    // ---- 647: sequential escort (EscortTuning) ----
+    // One action at a time. The old loop walked the route and beckoned in the same tick, which
+    // bounced on the 10y threshold and produced forced /beckon spam. Here:
+    //   Idle -> beckon (within range) -> AwaitingAck -> Moving -> settle -> Idle
+    // An NPC attacker overrides all of it: stop the route and go help, from whatever distance.
+    private void RunEscortTuned(ExecutionContext ctx, Data.EscortLevePaths.EscortRoute route)
+    {
+        var tuning = route.Tuning!;
+        var now = Environment.TickCount64;
+        var me = Plugin.ObjectTable.LocalPlayer?.Position ?? _pos;
+
+        var hound = ctx.Targeting.FindNamed(route.EscortNpcName);
+        if (hound == null)
+        {
+            if (_sawEscortHound)
+            {
+                // A one-tick object-table gap must not kill the run; only a sustained disappearance
+                // (or the explicit IsDead check below) does.
+                if (_houndMissingSince == 0)
+                    _houndMissingSince = now;
+                if (now - _houndMissingSince >= 2000)
+                {
+                    DebugLog.Warn($"Escort 647: '{route.EscortNpcName}' disappeared; ending the run.");
+                    Finish(ctx);
+                    return;
+                }
+                StopEscort(ctx, resetGoal: false);
+                KeepNavStopped(ctx);
+                return;
+            }
+            if (!_warnedNoHound)
+            {
+                DebugLog.Warn($"Escort 647: '{route.EscortNpcName}' not found near the player; waiting for it to load");
+                _warnedNoHound = true;
+            }
+            StopEscort(ctx, resetGoal: false);
+            KeepNavStopped(ctx);
+            return;
+        }
+        _warnedNoHound = false;
+        _sawEscortHound = true;
+        _houndMissingSince = 0;
+
+        if (hound.IsDead)
+        {
+            DebugLog.Warn($"Escort 647: '{route.EscortNpcName}' died; ending the run.");
+            Finish(ctx);
+            return;
+        }
+
+        UpdateHoundMovement(hound, now, tuning);
+
+        var meId = Plugin.ObjectTable.LocalPlayer?.GameObjectId ?? 0;
+        var attacker = FindHoundAttacker(ctx, hound, meId, tuning);
+        if (attacker != null)
+        {
+            // Protection always wins over the route/beckon sequence, even when the player is far.
+            // EngageLeveObjective closes the distance itself; the hound's movement is ignored
+            // until the attacker is gone.
+            _escortStep = EscortStep.Idle;
+            _resumeBeckon = false;
+            _escortWaitingForHound = false;
+            _escortRegrouping = false;
+            StopEscort(ctx, resetGoal: false);
+            EngageLeveObjective(ctx, attacker);
+            return;
+        }
+
+        // A mob on the PLAYER (not the hound) still has to be fought here: the tuned path no longer
+        // calls the legacy loop's DefendSelf fallback below it. The hound waits; the movement state
+        // is re-sampled after combat.
+        if (Combat.CombatAssist.DefendSelf(ctx, ref _defendArmedId))
+        {
+            _escortStep = EscortStep.Idle;
+            _resumeBeckon = false;
+            _escortWaitingForHound = false;
+            _escortRegrouping = false;
+            StopEscort(ctx, resetGoal: false);
+            return;
+        }
+
+        var gap = Vector3.Distance(me, hound.Position);
+        var atRouteEnd = _wpIndex >= route.Waypoints.Count
+                         || (_wpIndex == route.Waypoints.Count - 1 && Reached(me, route, _wpIndex));
+
+        if (atRouteEnd)
+        {
+            RunEscortDestination(ctx, route, hound, me, gap, now, tuning);
+            return;
+        }
+
+        // Moving hound: never /beckon (the game rejects it). Keep the route only while it keeps up.
+        // This is hysteretic: start waiting above WaitDistance, resume only after it closes to
+        // ApproachDistance. A single 12y threshold made the hound sit exactly on it, and every
+        // stop/start re-issued vnav (the reported twitch). At the authored route's end the hound is
+        // still heading for its real destination, so always follow it there instead of waiting.
+        if (_houndMoving)
+        {
+            if (!atRouteEnd)
+            {
+                if (_escortWaitingForHound)
+                {
+                    if (gap > tuning.ApproachDistance)
+                    {
+                        StopEscort(ctx, resetGoal: false);
+                        return;
+                    }
+                    _escortWaitingForHound = false;
+                }
+                else if (gap > tuning.WaitDistance)
+                {
+                    _escortWaitingForHound = true;
+                    StopEscort(ctx, resetGoal: false);
+                    return;
+                }
+            }
+            _escortStep = EscortStep.Moving;
+            MoveEscortRouteTuned(ctx, route, me);
+            return;
+        }
+
+        // Hound is stopped: clear the moving-hound wait, then regroup with its own hysteresis
+        // (start walking back past 10y, stop once within ApproachDistance) so the walk-back does
+        // not flip back to the route on the next tick.
+        _escortWaitingForHound = false;
+        if (_escortRegrouping)
+        {
+            if (gap > tuning.ApproachDistance)
+            {
+                StopEscort(ctx, resetGoal: false);
+                ctx.Navmesh.MoveCloseTo(hound.Position, false, tuning.ApproachDistance);
+                return;
+            }
+            _escortRegrouping = false;
+        }
+        else if (gap > EscortBeckonRange)
+        {
+            _escortRegrouping = true;
+            _escortStep = EscortStep.Idle;
+            StopEscort(ctx, resetGoal: false);
+            ctx.Navmesh.MoveCloseTo(hound.Position, false, tuning.ApproachDistance);
+            return;
+        }
+
+        // Still waiting for the ack? Stop once and hold. Do NOT call KeepNavStopped here: the
+        // path was already stopped, and re-stopping from a 250ms heartbeat is needless vnav churn.
+        if (_escortStep == EscortStep.AwaitingAck && now - _escortStepAt <= tuning.AckTimeoutMs)
+        {
+            StopEscort(ctx, resetGoal: false);
+            return;
+        }
+
+        // Idle (or the ack timed out): one beckon, then wait for the game's response. Same rule:
+        // one stop, no per-tick vnav heartbeat.
+        if (Beckon(ctx, hound, force: false))
+        {
+            _escortStep = EscortStep.AwaitingAck;
+            _escortStepAt = now;
+        }
+        StopEscort(ctx, resetGoal: false);
+    }
+
+    // End of the authored route. The last waypoint is the assumed centre of the green destination
+    // circle (EscortTuning.Destination can override it once the exact centre is known). The player
+    // must be inside; the hound only has to be beckoned in. Do NOT follow the hound here: following
+    // puts the player behind it and beckoning then pulls it back out of the circle.
+    private void RunEscortDestination(ExecutionContext ctx, Data.EscortLevePaths.EscortRoute route,
+        IGameObject hound, Vector3 me, float gap, long now, Data.EscortLevePaths.EscortTuning tuning)
+    {
+        var dest = tuning.Destination ?? route.Waypoints[^1];
+        var atDest = Vector3.Distance(me, dest) <= 1.5f;
+
+        // Leave the centre only long enough to get the hound inside beckon range, then walk back in.
+        if (_escortDestStep == EscortDestStep.Regroup)
+        {
+            if (gap > tuning.ApproachDistance)
+            {
+                StopEscort(ctx, resetGoal: false);
+                ctx.Navmesh.MoveCloseTo(hound.Position, false, tuning.ApproachDistance);
+                return;
+            }
+            // Moving hound: no beckon; go back to the centre and let it follow/enter.
+            if (!_houndMoving && Beckon(ctx, hound, force: false))
+            {
+                _escortStep = EscortStep.AwaitingAck;
+                _escortStepAt = now;
+            }
+            _escortDestStep = EscortDestStep.Approach;
+            StopEscort(ctx, resetGoal: false);
+            ctx.Navmesh.MoveCloseTo(dest, false, 1.0f);
+            return;
+        }
+
+        if (!atDest)
+        {
+            _escortDestStep = EscortDestStep.Approach;
+            StopEscort(ctx, resetGoal: false);
+            ctx.Navmesh.MoveCloseTo(dest, false, 1.0f);
+            return;
+        }
+
+        // At the centre: hold there. The player is inside the circle by construction.
+        _escortDestStep = EscortDestStep.Hold;
+        StopEscort(ctx, resetGoal: false);
+
+        if (_houndMoving)
+            return; // it is coming toward us/into the circle; never beckon while moving
+
+        if (gap <= EscortBeckonRange)
+        {
+            if (_escortStep == EscortStep.AwaitingAck && now - _escortStepAt <= tuning.AckTimeoutMs)
+                return;
+            if (Beckon(ctx, hound, force: false))
+            {
+                _escortStep = EscortStep.AwaitingAck;
+                _escortStepAt = now;
+            }
+            return;
+        }
+
+        // Hound is outside beckon range: step toward it, beckon, then return to the centre.
+        _escortDestStep = EscortDestStep.Regroup;
+        ctx.Navmesh.MoveCloseTo(hound.Position, false, tuning.ApproachDistance);
+    }
+
+    private void UpdateHoundMovement(IGameObject hound, long now,
+        Data.EscortLevePaths.EscortTuning tuning)
+    {
+        var pos = hound.Position;
+        if (_houndPosSampleAt == 0)
+        {
+            _houndLastPos = pos;
+            _houndPosSampleAt = now;
+            _houndLastMoveAt = now;
+            return;
+        }
+        if (now - _houndPosSampleAt < 200)
+            return; // sample at 5 Hz; a frame-level jitter is not "moving"
+
+        var moved = Vector3.DistanceSquared(pos, _houndLastPos) > 0.01f; // ~0.1y
+        _houndLastPos = pos;
+        _houndPosSampleAt = now;
+        if (moved)
+        {
+            _houndMoving = true;
+            _houndLastMoveAt = now;
+            if (_escortStep == EscortStep.AwaitingAck)
+            {
+                _escortStep = EscortStep.Moving;
+                _escortStepAt = now;
+            }
+        }
+        else if (now - _houndLastMoveAt >= tuning.SettleMs)
+        {
+            if (_houndMoving)
+                DebugLog.Verbose($"Escort 647: hound settled (progress {_escortProgress}%)");
+            _houndMoving = false;
+            if (_escortStep == EscortStep.Moving)
+                _escortStep = EscortStep.Idle;
+        }
+    }
+
+    private static IGameObject? FindHoundAttacker(ExecutionContext ctx, IGameObject hound, ulong meId,
+        Data.EscortLevePaths.EscortTuning tuning)
+    {
+        // A mob already targeting the hound is found even when it is far from the player. Fall back
+        // to any hostile standing on the NPC, which catches a mob still pathing in (TargetObjectId
+        // not set yet).
+        var targeted = ctx.Targeting.FindNearestAggressor(meId, 0, hound.GameObjectId);
+        if (targeted != null
+            && Vector3.Distance(hound.Position, targeted.Position) <= tuning.NpcRescueRadius)
+            return targeted;
+        return ctx.Targeting.NearestHostileNear(hound.Position, tuning.NpcThreatRadius);
+    }
+
+    private void MoveEscortRouteTuned(ExecutionContext ctx,
+        Data.EscortLevePaths.EscortRoute route, Vector3 me)
+    {
+        while (_wpIndex < route.Waypoints.Count && Reached(me, route, _wpIndex))
+            _wpIndex++;
+
+        if (_wpIndex >= route.Waypoints.Count)
+        {
+            // RunEscortDestination owns the final circle; hold here for this tick so the next Update
+            // can move to the centre instead of following the hound out of it.
+            StopEscort(ctx, resetGoal: false);
+            return;
+        }
+
+        var goalIndex = _wpIndex;
+        for (var i = _wpIndex + 1; i < route.Waypoints.Count; i++)
+        {
+            if (Vector3.Distance(me, route.Waypoints[i]) > EscortLookahead)
+                break;
+            goalIndex = i;
+        }
+
+        _escortGoalIndex = goalIndex; // diagnostics only; the tuned path never force-beckons here
+        _escortStopped = false;
+        ctx.Navmesh.MoveCloseTo(route.Waypoints[goalIndex], false, EscortArrive - 1.0f);
+    }
+
     // Escort-leve objective loop: guide the leve's NPC (the "Mine Hound") along the
     // authored route while clearing ambushes. Each tick, in priority order:
+
     //   1. A hostile is close      -> target + fight it (the hound waits; re-beckon after).
     //   2. The hound is lagging    -> stop, target + /beckon it, let it catch up.
     //   3. Otherwise               -> keep it following (/beckon on a timer) and walk to
@@ -953,8 +1450,17 @@ internal sealed unsafe class LeveRunner
     // targeted /beckon is what makes the hound advance (cadence in BeckonThrottleMs).
     private void RunEscort(ExecutionContext ctx)
     {
-        var me = Plugin.ObjectTable.LocalPlayer?.Position ?? _pos;
         var route = _escort!;
+        // 647 uses the sequential state machine below; the legacy loop stays byte-for-byte for
+        // 654 and any other authored route without EscortTuning.
+        if (route.Tuning != null)
+        {
+            RunEscortTuned(ctx, route);
+            return;
+        }
+
+        var me = Plugin.ObjectTable.LocalPlayer?.Position ?? _pos;
+
 
         // 1) Clear anything hostile near us or the hound before dragging it onward. Director-owned
         //    ambushers are found by the leve marker; a plain overworld roadblock (e.g. the 49级 石蜥蜴
@@ -1125,14 +1631,19 @@ internal sealed unsafe class LeveRunner
     // Stop moving ONCE. NavmeshIpc.Stop() fires the IPC and clears its cached destination on every
     // call, so a per-tick stop both spams vnav and guarantees a full re-path on the next move --
     // which is what a stop/go oscillation turns into on screen.
-    private void StopEscort(ExecutionContext ctx)
+    private void StopEscort(ExecutionContext ctx, bool resetGoal = true)
     {
+        // A transient pause (waiting/regrouping) is not a new route leg. The legacy loop wants the
+        // reset so its next move force-beckons; the tuned 647 path passes false and beckons only
+        // through its explicit Idle -> AwaitingAck sequence.
+        if (resetGoal)
+            _escortGoalIndex = -1;
         if (_escortStopped)
             return;
         _escortStopped = true;
-        _escortGoalIndex = -1; // the next move is a fresh leg, so it re-beckons
         ctx.Navmesh.Stop();
     }
+
 
     // Resolve the leve anchor onto real walkable ground, once the zone navmesh can answer.
     //
@@ -1205,19 +1716,28 @@ internal sealed unsafe class LeveRunner
     // the animation with no chat line. Sent through the game chat box (ECommons.Chat), NOT
     // ctx.Commands: Dalamud's ICommandManager.ProcessCommand only dispatches Dalamud-
     // registered commands and would silently drop a game emote like /beckon.
-    private void Beckon(ExecutionContext ctx, IGameObject hound, bool force)
+    private bool Beckon(ExecutionContext ctx, IGameObject hound, bool force)
     {
         var me = Plugin.ObjectTable.LocalPlayer?.Position;
         if (me == null || Vector3.Distance(me.Value, hound.Position) > EscortBeckonRange)
-            return; // out of emote range: RunEscort walks back first
+            return false; // out of emote range: RunEscort walks back first
         var now = Environment.TickCount64;
         if (!force && now - _beckonThrottle < BeckonThrottleMs)
-            return;
+            return false;
         _beckonThrottle = now;
         ctx.Targeting.SetTarget(hound);
-        try { Chat.ExecuteCommand("/beckon motion"); }
-        catch (Exception ex) { DebugLog.Warn($"Escort: /beckon failed: {ex.Message}"); }
+        try
+        {
+            Chat.ExecuteCommand("/beckon motion");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Warn($"Escort: /beckon failed: {ex.Message}");
+            return false;
+        }
     }
+
 
     // Port of Battlevest Utils.Initiate: open the journal detail for this leve, click
     // Initiate, then confirm the GuildLeveDifficulty window (button id 7). Throttled so
@@ -1310,9 +1830,14 @@ internal sealed unsafe class LeveRunner
     private bool Finish(ExecutionContext ctx)
     {
         _phase = Phase.Terminal;
+        if (ReferenceEquals(_activeEscortRunner, this))
+            _activeEscortRunner = null;
         ctx.Navmesh.Stop();
         ctx.Rotation.Disable();
         CombatAssist.Disengage(ctx);
         return true;
     }
+
 }
+
+

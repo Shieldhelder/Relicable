@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Relicable.Data;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 using Relicable.Steps.Interaction;
 
 namespace Relicable.Steps;
@@ -231,7 +232,13 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
         if (!Combat.Mount.IsGrounded() && (_landing || horiz <= LandHorizontal))
         {
             _landing = true;
-            Combat.Mount.LandAndDismount(ctx, bell.Position);
+            var landing = Combat.Mount.EnsureGrounded(ctx, bell.Position, out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"Braves auto-fetch: no legal landing pad near the bell " +
+                              $"({ctx.Landing.Reason}).");
+                return ExecutorStatus.Failed;
+            }
             return ExecutorStatus.InProgress;
         }
         _landing = false;
@@ -248,9 +255,17 @@ public sealed class FetchBravesMaterialsExecutor : ITaskExecutor
         ctx.Navmesh.Stop();
         if (!Combat.Mount.IsGrounded())
         {
-            Combat.Mount.EnsureDismounted(); // a residual mount makes the interact a silent no-op
+            var landing = Combat.Mount.EnsureGrounded(ctx, bell.Position, out _);
+            if (landing == GroundingResult.Unreachable)
+            {
+                DebugLog.Warn($"Braves auto-fetch: no legal landing pad near the bell " +
+                              $"({ctx.Landing.Reason}).");
+                return ExecutorStatus.Failed;
+            }
             return ExecutorStatus.InProgress;
         }
+        if (!Combat.Mount.IsSettled(ctx))
+            return ExecutorStatus.InProgress;
         if (now - _lastInteract >= InteractCooldownMs)
         {
             _lastInteract = now;

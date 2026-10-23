@@ -273,8 +273,10 @@ internal sealed class AggroWatchdog
         // Nothing can be cast while mounted or airborne, so get down first.
         if (!Mount.IsGrounded())
         {
-            ctx.Navmesh.Stop();
-            Mount.LandAndDismount(ctx, here);
+            var landing = Mount.EnsureGrounded(ctx, here, out _);
+            if (landing == GroundingResult.Unreachable)
+                DebugLog.Warn($"Aggro watchdog: no legal landing pad ({ctx.Landing.Reason}); " +
+                              "cannot fight back yet.");
             _status = "有敌人仇恨了我们却无人处理 — 正在降落反击。";
             return true;
         }

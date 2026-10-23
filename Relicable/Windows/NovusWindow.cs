@@ -161,7 +161,7 @@ public sealed class NovusWindow : Window
 
             // Per scroll: Paladin has TWO (Curtana + Holy Shield), each tracked separately; every other
             // job has one. Each stat's cap is per-scroll, and edits bind to that scroll's own progress.
-            var scrolls = MateriaCatalog.GetScrolls(_config.NovusWeapon);
+            var scrolls = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config));
             foreach (var scroll in scrolls)
             {
                 if (scrolls.Count > 1)
@@ -523,7 +523,7 @@ public sealed class NovusWindow : Window
     // inputs): standard 44, Piety 31, Paladin Curtana 31, etc.
     private int StatCap(MateriaType t)
     {
-        var scrolls = MateriaCatalog.GetScrolls(_config.NovusWeapon);
+        var scrolls = MateriaCatalog.GetScrolls(MateriaCatalog.ResolveProfile(_config));
         return scrolls.Count > 0 ? scrolls[0].Cap(t) : 44;
     }
 

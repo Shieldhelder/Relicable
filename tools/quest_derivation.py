@@ -504,6 +504,7 @@ def render_skeleton(q: RelicQuest) -> str:
 
 def render_checklist(derived: Derived) -> str:
     lines = [
+        "<!-- 自动生成，请勿手改；重新生成：python tools/gen_quest_tables.py -->",
         "# 黄道上古武器任务缺口清单",
         "",
         "由 `tools/gen_quest_tables.py` 生成。这里列出 XIVAPI v2 无法提供的、关于十把",
@@ -658,6 +659,7 @@ def render_stage_skeleton(q: StageQuest) -> str:
 
 def render_stage_checklist(derived: Derived) -> str:
     lines = [
+        "<!-- 自动生成，请勿手改；重新生成：python tools/gen_quest_tables.py -->",
         "# 黄道阶段开启任务缺口清单",
         "",
         "由 `tools/gen_quest_tables.py` 生成。一次性的阶段开启任务",
@@ -729,6 +731,7 @@ def render_capture_worksheet(weapon: str, masked_id: Optional[int],
               "WhiteMage": "白魔法师", "Summoner": "召唤师", "Scholar": "学者"}
     jobname = job_cn.get(job["job"], job["job"]) if job else "?"
     lines = [
+        "<!-- 自动生成，请勿手改；重新生成：python tools/gen_quest_tables.py --worksheet ... -->",
         f"# 复苏的上古武器（{weapon}）—— 实时捕获表（{jobname}）",
         "",
         "你现在正在做这个任务。逐序列试炼流程是 XIVAPI 唯一无法提供的内容",

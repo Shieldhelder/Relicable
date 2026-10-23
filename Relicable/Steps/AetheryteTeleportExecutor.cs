@@ -5,6 +5,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Relicable.Diagnostics;
 using Relicable.Model;
+using Relicable.Steps.Combat;
 
 namespace Relicable.Steps;
 
@@ -48,10 +49,6 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     // Settle delay after the world becomes safe before touching Telepo. UpdateAetheryteList faults
     // if the aetheryte list is not yet populated (e.g. the first frames after a duty-leave load).
     private const long SafeSettleMs = 500;
-    // Landing is a pre-teleport chore, not an attempt. If the character cannot get grounded
-    // (dive flag stuck, no floor under the current position, dismount refused), fail the step
-    // instead of hanging the whole run in InProgress.
-    private const long AirborneGiveUpMs = 10000;
     // Lifestream/Teleport refuses to start immediately after dismount; mirror ATH's settle.
     private const long PostDismountMs = 600;
     // After the loading screen clears, wait one more settle window before handing the next step
@@ -77,7 +74,6 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
     private ulong _defendArmedId;
     private long _blockedSince; // when the action-status refusal started (0 = not refused)
     private long _blockedLog;
-    private long _airborneSince; // when landing started (0 = not landing)
     private long _teleportNotBefore; // post-dismount settle deadline
 
     public void Start(StepData step, ExecutionContext ctx)
@@ -95,7 +91,6 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         _defendArmedId = 0;
         _blockedSince = 0;
         _blockedLog = 0;
-        _airborneSince = 0;
         _teleportNotBefore = 0;
         // Resolving the destination calls Telepo.UpdateAetheryteList, which faults if the world is
         // still loading -- observed crashing the client when fired straight after a duty leave. So
@@ -123,6 +118,10 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
                 && Teleporter.InTerritory(hereTerritory))
             {
                 DebugLog.Verbose($"Teleport: already in territory {hereTerritory}; skipping without dismounting");
+                // A previous landing session (the pre-cast dismount) must not stay "active": it
+                // blocks EnsureMounted for the whole post-teleport leg, which is why the character
+                // walked instead of mounting/flying after arriving.
+                Combat.Mount.ResetLanding(ctx);
                 return ExecutorStatus.Complete;
             }
         }
@@ -131,35 +130,9 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
             _safeSince = 0;
         }
 
-        // LANDING COMES BEFORE THE NAVMESH STOP. While mounted/in flight/diving the teleport cast
-        // cannot start anyway, and stopping the descent path every tick made LandAndDismount issue
-        // a new one immediately: stop -> issue -> stop -> issue, with the character never losing
-        // height. Let the descent path run; only the grounded branch below stops a path (for the
-        // pre-cast cleanup).
-        if (Teleporter.NeedsLanding())
-        {
-            if (_airborneSince == 0)
-                _airborneSince = now;
-            if (now - _airborneSince > AirborneGiveUpMs)
-            {
-                var me = Plugin.ObjectTable.LocalPlayer?.Position;
-                DebugLog.Warn($"Teleport: could not land within {AirborneGiveUpMs / 1000}s " +
-                              $"(mounted={Plugin.Condition[ConditionFlag.Mounted]} " +
-                              $"inFlight={Plugin.Condition[ConditionFlag.InFlight]} " +
-                              $"diving={Plugin.Condition[ConditionFlag.Diving]} " +
-                              $"jumping={Plugin.Condition[ConditionFlag.Jumping]} " +
-                              $"pos={me} dismountStatus={Teleporter.DismountActionStatus()}). Failing the step.");
-                return ExecutorStatus.Failed;
-            }
-
-            var landingAt = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
-            Combat.Mount.LandAndDismount(ctx, landingAt);
-            _teleportNotBefore = now + PostDismountMs;
-            return ExecutorStatus.InProgress;
-        }
-        _airborneSince = 0;
-
-        // Wait out the dismount animation lock (ATH does the same before asking Lifestream).
+        // NO pre-teleport landing/dismount: the game accepts the cast while mounted (and while
+        // airborne) and dismisses the mount itself. Requiring a landing pad here deadlocked the
+        // step on ledges/caves with no reachable pad (U'Ghamaro) even though the teleport works.
         if (now < _teleportNotBefore)
             return ExecutorStatus.InProgress;
 
@@ -229,6 +202,9 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
             if (Environment.TickCount64 - _arrivedSince < ArrivalSettleMs)
                 return ExecutorStatus.InProgress;
             DebugLog.Verbose($"Teleport: arrived in territory {_destTerritory}");
+            // Clear the landing session left over from the pre-cast dismount; otherwise
+            // EnsureMounted sees it as active and the whole next leg is walked.
+            Combat.Mount.ResetLanding(ctx);
             return ExecutorStatus.Complete;
         }
 
@@ -262,18 +238,6 @@ public sealed class AetheryteTeleportExecutor : ITaskExecutor
         var since = now - _lastAttemptTicks;
         if (since < (_castSeen ? InterruptRetryMs : NoCastRetryMs))
             return ExecutorStatus.InProgress;
-
-        // Airborne: the game will not start the cast at all, and Telepo still reports the request as
-        // issued, so this is invisible without the check. Land first (mounted ON THE GROUND is fine,
-        // hence not Mount.IsGrounded, which would also insist on dismounting). Does not consume an
-        // attempt -- we have not tried to teleport yet.
-        if (Teleporter.Airborne())
-        {
-            var here = Plugin.ObjectTable.LocalPlayer?.Position ?? default;
-            DebugLog.Verbose("Teleport: airborne, landing before casting");
-            Combat.Mount.LandAndDismount(ctx, here);
-            return ExecutorStatus.InProgress;
-        }
 
         // Mid-conversation / cutscene: the cast is refused. Wait it out rather than burning attempts
         // on a state that resolves itself.
@@ -539,3 +503,4 @@ internal static unsafe class Teleporter
            && !Plugin.Condition[ConditionFlag.BetweenAreas]
            && !Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent];
 }
+

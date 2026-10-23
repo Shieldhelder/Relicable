@@ -25,6 +25,10 @@ public sealed class ExecutionContext
     public required External.ICommandHelper Commands { get; init; }
     public required Configuration Config { get; init; }
 
+    // 共享的"落地/下坐骑"状态机。控制器每次换步骤或 Stop 时重置；同一时刻只有一个步骤在跑，
+    // 所以不需要每个执行器各存一份。
+    public LandingSession Landing { get; } = new();
+
     // Novus materia planner (held + retainer materia, Universalis prices, cheapest
     // route). Optional so non-Novus executors and tests need not supply it.
     public Novus.MateriaPlanner? MateriaPlanner { get; init; }
