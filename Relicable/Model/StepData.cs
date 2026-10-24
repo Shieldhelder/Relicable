@@ -14,6 +14,9 @@ public sealed class StepData
 
     // Navigation
     public Vector3? Position { get; set; }
+    // Ground route to use before Position for targets behind a cave/level transition (U'Ghamaro
+    // and future authored areas). Followed with vnavmesh Path.MoveTo(fly=false), one-shot.
+    public List<Vector3>? ApproachPath { get; set; }
     public float StopDistance { get; set; } = 3.0f;
     public bool Fly { get; set; }
 

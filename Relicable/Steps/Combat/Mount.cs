@@ -233,6 +233,19 @@ internal static unsafe class Mount
         && !Plugin.Condition[ConditionFlag.Mounting71]
         && !Plugin.Condition[ConditionFlag.MountOrOrnamentTransition];
 
+    // Mounted but not flying/jumping: the state a ground Path.MoveTo can start from without
+    // dismounting. IsGrounded() deliberately excludes mounted characters, so it must not be used
+    // for this check (EnsureGrounded would press Dismount).
+    public static bool IsLandedMounted()
+        => Plugin.Condition[ConditionFlag.Mounted]
+        && !Plugin.Condition[ConditionFlag.InFlight]
+        && !Plugin.Condition[ConditionFlag.Diving]
+        && !Plugin.Condition[ConditionFlag.Jumping]
+        && !Plugin.Condition[ConditionFlag.Mounting]
+        && !Plugin.Condition[ConditionFlag.Mounting71]
+        && !Plugin.Condition[ConditionFlag.MountOrOrnamentTransition];
+
+
     // Stronger than IsGrounded: also requires the character to have stopped moving vertically.
     // A dismount in mid-air leaves the player FALLING without necessarily setting Jumping, which is
     // exactly how "跳跃中无法进行该操作" was produced at 23:34:49 in the reported run. Sampling Y

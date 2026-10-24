@@ -108,6 +108,9 @@ public static class RelicNoteDataGenerator
                     Count = 3,
                     TargetName = monsterName,
                     Position = monsterPos,
+                    // Cave/level-transition targets: a short ground route that gets the player
+                    // into detection range before the live mob is sent by the server.
+                    ApproachPath = ApproachAreas.PathFor(monsterTerritory, monsterPos),
                 });
 
                 result.Add(new RelicObjective

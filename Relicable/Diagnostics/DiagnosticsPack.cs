@@ -129,6 +129,15 @@ internal static class DiagnosticsPack
                         continue;
                     CopyOne(file, Path.Combine(tempRoot, "app", name), manifest);
                 }
+
+                // The movement trace lives next to the config, not inside Relicable.json. Flush
+                // pending entries before copying so the bundle contains the latest lines.
+                DiagnosticsTrace.Flush();
+                var tracePath = DiagnosticsTrace.TraceFilePath;
+                if (!string.IsNullOrEmpty(tracePath) && File.Exists(tracePath))
+                    CopyOne(tracePath, Path.Combine(tempRoot, "app", "logs", "relicable-trace.log"), manifest);
+                else
+                    manifest.Add(("跳过(无trace文件)", -1, -1, "app/logs/relicable-trace.log", string.Empty));
             }
             else
             {

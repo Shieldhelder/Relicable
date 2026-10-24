@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Relicable.External.Ipc;
@@ -27,6 +29,7 @@ public sealed class NavmeshIpc
     private readonly ICallGateSubscriber<bool> _pathfindInProgress;
     private readonly ICallGateSubscriber<object> _stop;
     private readonly ICallGateSubscriber<bool> _isRunning;
+    private readonly ICallGateSubscriber<List<Vector3>, bool, object> _pathMoveTo;
     private readonly ICallGateSubscriber<Vector3, bool, float, Vector3?> _pointOnFloor;
     private readonly ICallGateSubscriber<Vector3, float, float, Vector3?> _nearestPoint;
     private readonly ICallGateSubscriber<Vector3, float, float, Vector3?> _nearestPointReachable;
@@ -53,6 +56,7 @@ public sealed class NavmeshIpc
         _pathfindInProgress = pi.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
         _stop = pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
         _isRunning = pi.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
+        _pathMoveTo = pi.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
         _pointOnFloor = pi.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
         _nearestPoint = pi.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPoint");
         _nearestPointReachable = pi.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable");
@@ -152,6 +156,7 @@ public sealed class NavmeshIpc
             _pathfindCache.Invalidate();
             _runningCache.Invalidate();
             Diagnostics.DebugLog.Verbose($"vnav -> MoveCloseTo {dest:0.0} fly={fly} range={range:0.0}");
+            TraceMove("MoveCloseTo", dest, fly, $"range={range:0.0} changed={changed}");
         }
         catch { /* unavailable; retry next tick */ }
     }
@@ -160,8 +165,32 @@ public sealed class NavmeshIpc
     {
         if (!_moveTo.HasFunction)
             return;
-        try { _moveTo.InvokeFunc(dest, fly); }
+        try
+        {
+            _moveTo.InvokeFunc(dest, fly);
+            TraceMove("MoveTo", dest, fly, "no-range");
+        }
         catch { /* unavailable */ }
+    }
+
+    // One-shot direct waypoint list (vnavmesh Path.MoveTo). This does NOT pathfind: the caller must
+    // provide a safe ground polyline. Wait for pending SimpleMove first; Path.Stop does not cancel a
+    // pending SimpleMove pathfind, so wait for PathfindInProgress to clear before calling this.
+    public bool MovePath(IReadOnlyList<Vector3> path, bool fly)
+    {
+        if (path.Count == 0 || !_pathMoveTo.HasAction)
+            return false;
+        var list = new List<Vector3>(path);
+        try
+        {
+            _pathMoveTo.InvokeAction(list, fly);
+            TraceMove("MovePath", list[^1], fly, $"waypoints={list.Count}");
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     // Highest navmesh floor at or below 'near' within the search box.
@@ -256,13 +285,39 @@ public sealed class NavmeshIpc
 
     public void Stop()
     {
+        var hadActive = _lastMove != null || IsRunning() || PathfindInProgress();
         _lastMove = null;
         if (!_stop.HasAction)
             return;
-        try { _stop.InvokeAction(); }
+        try
+        {
+            _stop.InvokeAction();
+            if (hadActive)
+                TraceMove("Stop", null, false, "stop");
+        }
         catch { /* unavailable */ }
         _runningCache.Invalidate();
         _pathfindCache.Invalidate();
+    }
+
+    // Debug-only movement decision trace. Records the request exactly as it was handed to vnav;
+    // reading it back from the plugin config directory shows whether a destination was reissued,
+    // whether a ground/fly flag flipped, and whether a Stop left a pending path alive.
+    private void TraceMove(string caller, Vector3? dest, bool fly, string note)
+    {
+        if (!Diagnostics.DebugLog.On)
+            return;
+        var me = Plugin.ObjectTable.LocalPlayer?.Position;
+        Diagnostics.DiagnosticsTrace.Record(
+            caller, me, dest,
+            me is { } p && dest is { } d ? Vector3.Distance(p, d) : 0f,
+            fly,
+            Plugin.Condition[ConditionFlag.Mounted],
+            Plugin.Condition[ConditionFlag.InFlight],
+            PathfindInProgress(),
+            IsRunning(),
+            string.Empty,
+            note);
     }
 
     private static bool Safe(ICallGateSubscriber<bool> gate, bool fallback)

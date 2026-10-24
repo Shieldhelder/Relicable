@@ -82,6 +82,9 @@ public sealed class KillTargetExecutor : ITaskExecutor
     private ulong _stuckId;
     private long _stuckUntil;
 
+    // Cave/level-transition approach (StepData.ApproachPath), shared with the debug runner.
+    private readonly ApproachPathDriver _approach = new();
+
     // Debounced line-of-sight state for the mob we are engaging, plus the escalation clocks.
     // Keyed on the target id so switching mobs (or retargeting to an add) starts clean.
     private bool _losBlocked;
@@ -207,6 +210,7 @@ public sealed class KillTargetExecutor : ITaskExecutor
         _lockProgressAt = 0;
         _stuckId = 0;
         _stuckUntil = 0;
+        _approach.Reset();
         ResetLineOfSight();
         _engageStopped = false;
         ResetSearch();
@@ -310,6 +314,13 @@ public sealed class KillTargetExecutor : ITaskExecutor
             // relic mob) -- marking here would fight that (this tick's target is the relic mob, which
             // the engage branch may retarget off), churning the /enemysign command every frame.
             ResetSearch();
+            // The server sent the target: no need to keep walking the cave approach. One-shot state
+            // prevents it from restarting after target A dies and target B is not loaded yet.
+            if (step.ApproachPath is { Count: > 0 } && !_approach.Done)
+            {
+                _approach.MarkDone(ctx, "KillTarget");
+                Log("target acquired; skipping the cave approach");
+            }
         }
         else
         {
@@ -733,6 +744,20 @@ public sealed class KillTargetExecutor : ITaskExecutor
         {
             var me = Plugin.ObjectTable.LocalPlayer?.Position ?? t;
 
+            // Cave/level-transition targets: walk the authored ground polyline before the normal
+            // spawn search. One-shot per step; target acquisition above clears it as well.
+            if (step.ApproachPath is { Count: > 0 } approach && !_approach.Done)
+            {
+                if (!_approach.Tick(ctx, approach, me, "KillTarget"))
+                    return ExecutorStatus.InProgress;
+                if (_approach.Failed)
+                {
+                    Log($"approach failed: {_approach.Failure}");
+                    return ExecutorStatus.Failed;
+                }
+                me = Plugin.ObjectTable.LocalPlayer?.Position ?? t;
+            }
+
             // An ACTIVE outward search owns movement. The search deliberately walks AWAY
             // from the anchor, so the d > 5f travel gate below must not recapture the
             // character the moment it leaves the anchor: that called ResetSearch, dragged
@@ -759,6 +784,13 @@ public sealed class KillTargetExecutor : ITaskExecutor
                 Combat.Mount.EnsureMounted(ctx, d);
                 // Honor AllowFlight: the destination now resolves to a real floor point
                 // (FloorForMapPoint), so flight no longer routes toward an out-of-bounds Y=0.
+                if (Diagnostics.DebugLog.On)
+                    Diagnostics.DiagnosticsTrace.Record(
+                        "KillTarget.noTarget", me, t, d, Flight.Allowed(ctx),
+                        Plugin.Condition[ConditionFlag.Mounted],
+                        Plugin.Condition[ConditionFlag.InFlight],
+                        ctx.Navmesh.PathfindInProgress(), ctx.Navmesh.IsRunning(),
+                        string.Empty, "travel-to-spawn");
                 ctx.Navmesh.MoveCloseTo(t, Flight.Allowed(ctx), 3f);
             }
             else
@@ -890,6 +922,13 @@ public sealed class KillTargetExecutor : ITaskExecutor
             return;
         }
         Combat.Mount.EnsureMounted(ctx, Vector3.Distance(me, s));
+        if (Diagnostics.DebugLog.On)
+            Diagnostics.DiagnosticsTrace.Record(
+                "KillTarget.search", me, s, Vector3.Distance(me, s), Flight.Allowed(ctx),
+                Plugin.Condition[ConditionFlag.Mounted],
+                Plugin.Condition[ConditionFlag.InFlight],
+                ctx.Navmesh.PathfindInProgress(), ctx.Navmesh.IsRunning(),
+                string.Empty, $"search {_searchIdx + 1}/{SearchOffsets.Length}");
         ctx.Navmesh.MoveCloseTo(s, Flight.Allowed(ctx), 3f);
         Log($"no target at anchor; searching outward ({_searchIdx + 1}/{SearchOffsets.Length})");
     }

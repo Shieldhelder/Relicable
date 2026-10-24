@@ -98,6 +98,58 @@ public sealed class ConfigWindow : Window
         // (FATE list, NPC list, diagnostics) reachable regardless of the window height.
         ImGui.BeginChild("debugscroll", new Vector2(0, 0), false);
 
+        var approachRunning = Steps.ApproachPathTestRunner.IsRunning;
+        var formalRunning = Steps.KillTargetFormalTestRunner.IsRunning;
+        ImGui.TextDisabled("拉外进洞测试（423 精英巡逻员）");
+        ImGui.TextWrapped("不需要第7本进度：传送到拉外 → 正常寻路/骑乘飞向 P1 → " +
+                          "Path.MoveTo(P1-P3, ground) → 等落地状态 → 探测/拉取目标。");
+        ImGui.BeginDisabled(Plugin.AutomationRunning || approachRunning || formalRunning
+            || Steps.FatePadTestRunner.IsRunning || Steps.NpcFlowTestRunner.IsRunning
+            || Steps.StepFlowTestRunner.IsRunning);
+        if (ImGui.Button("拉外 + 拉怪##approachpull"))
+            Steps.ApproachPathTestRunner.Start(engage: true);
+        ImGui.SameLine();
+        if (ImGui.Button("拉外只导航##approachnav"))
+            Steps.ApproachPathTestRunner.Start(engage: false);
+        ImGui.SameLine();
+        if (ImGui.Button("非拉外对照（416）##approachcontrol"))
+            Steps.ApproachPathTestRunner.StartControl();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!approachRunning);
+        if (ImGui.Button("停止拉外测试##approachstop"))
+            Steps.ApproachPathTestRunner.Stop();
+        ImGui.EndDisabled();
+        if (Steps.ApproachPathTestRunner.Status.Length > 0)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, approachRunning ? Yellow : Grey);
+            ImGui.TextWrapped(Steps.ApproachPathTestRunner.Status);
+            ImGui.PopStyleColor();
+        }
+
+        ImGui.Separator();
+        ImGui.TextDisabled("正式 KillTarget 测试（423 精英巡逻员）");
+        ImGui.TextWrapped("不依赖第7本进度：使用正式 KillTargetExecutor + 合成不可完成 threshold，验证 " +
+                          "ApproachPath、TryAcquireKillTarget、landing/engage 全流程。");
+        ImGui.BeginDisabled(Plugin.AutomationRunning || formalRunning || approachRunning
+            || Steps.FatePadTestRunner.IsRunning || Steps.NpcFlowTestRunner.IsRunning
+            || Steps.StepFlowTestRunner.IsRunning);
+        if (ImGui.Button("运行正式 KillTarget##formalkill"))
+            Steps.KillTargetFormalTestRunner.Start();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!formalRunning);
+        if (ImGui.Button("停止正式测试##formalkillstop"))
+            Steps.KillTargetFormalTestRunner.Stop();
+        ImGui.EndDisabled();
+        if (Steps.KillTargetFormalTestRunner.Status.Length > 0)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, formalRunning ? Yellow : Grey);
+            ImGui.TextWrapped(Steps.KillTargetFormalTestRunner.Status);
+            ImGui.PopStyleColor();
+        }
+
+        ImGui.Separator();
         ImGui.TextDisabled("重跑最后一步（真实执行器）");
         var stepRunning = Steps.StepFlowTestRunner.IsRunning;
         var activeStep = Plugin.Controller.ActiveStep;
@@ -130,7 +182,7 @@ public sealed class ConfigWindow : Window
         var running = Steps.FatePadTestRunner.IsRunning;
         var npcRunning = Steps.NpcFlowTestRunner.IsRunning;
         var navActive = Steps.LocationNavigator.IsActive;
-        var busy = running || npcRunning || stepRunning || navActive;
+        var busy = running || npcRunning || approachRunning || formalRunning || stepRunning || navActive;
         var results = Steps.FatePadTestRunner.Results;
         ImGui.BeginDisabled(!busy);
         if (ImGui.Button("停止##debugstop"))
@@ -138,6 +190,8 @@ public sealed class ConfigWindow : Window
             Steps.FatePadTestRunner.Stop();
             Steps.NpcFlowTestRunner.Stop();
             Steps.StepFlowTestRunner.Stop();
+            Steps.ApproachPathTestRunner.Stop();
+            Steps.KillTargetFormalTestRunner.Stop();
             Steps.LocationNavigator.Stop();
         }
         ImGui.EndDisabled();

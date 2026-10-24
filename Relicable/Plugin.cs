@@ -116,6 +116,8 @@ public sealed class Plugin : IDalamudPlugin
         // Diagnostic bundle (config -> 诊断 -> 双击按钮): the background packer may not touch Dalamud
         // APIs, so hand it the config directory once, on the main thread.
         Diagnostics.DiagnosticsPack.ProvideConfigDir(PluginInterface.ConfigDirectory.FullName);
+        Diagnostics.DiagnosticsTrace.ProvideConfigDir(PluginInterface.ConfigDirectory.FullName);
+
         Steps.LocationNavigator.Config = _config; // flight gate for the click-to-fly flow
         _prereqChecker = new BaseRelic.PrerequisiteChecker(_config);
 
@@ -440,7 +442,12 @@ public sealed class Plugin : IDalamudPlugin
         Steps.NpcFlowTestRunner.Tick();
         // Debug-only: rerun the last real step through its real executor.
         Steps.StepFlowTestRunner.Tick();
+        // Debug-only: U'Ghamaro ApproachPath (423), independent of book progress.
+        Steps.ApproachPathTestRunner.Tick();
+        // Debug-only: formal KillTargetExecutor end-to-end test for 423.
+        Steps.KillTargetFormalTestRunner.Tick();
         _controller.Tick();
+
     }
 
     // Leve completion is announced in the System Messages channel as
@@ -652,8 +659,10 @@ public sealed class Plugin : IDalamudPlugin
         Steps.AutoDiscard.Release();
         _universalis.Dispose();
         _bravesUniversalis.Dispose();
+        Diagnostics.DiagnosticsTrace.Shutdown();
         PluginInterface.SavePluginConfig(_config);
         ECommonsMain.Dispose();
+
     }
 
     private sealed class CommandHelper : ICommandHelper
