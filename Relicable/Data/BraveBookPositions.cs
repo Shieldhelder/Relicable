@@ -256,6 +256,9 @@ public static class BraveBookPositions
         // the ledge the character could not land/dismount on; this is the in-game reachable ground the
         // player stood on (2026-10-23 09:25), used verbatim as the staging target instead.
         [589] = new(190.514f, 64.611f, -249.383f),
+        // 遗迹的亡灵骑士——代达罗斯 (632), North Shroud. User-provided exact world position
+        // (2026-10-24), used instead of the rounded map-coordinate conversion.
+        [632] = new(25.227815628052f, -0.27169281244278f, -82.245361328125f),
         // 鸟人军采伐所强攻战 (633), North Shroud. Read live from the FATE table (2026-10-23 11:58):
         // center (-98.26, -13.17, -114.44), radius 90.3y. The previous point (40.78, -109.74) was
         // ~139y east of the center -- outside the ring, which is why the FATE was never "active" at
@@ -279,8 +282,10 @@ public static class BraveBookPositions
     // Special staging points, handled VERBATIM: fly straight to the authored world position and
     // dismount in place -- no LandableFloorForMapPoint snap and no landing-pad search. This is the
     // standard way to handle any future special point: add the FATE id here plus its exact
-    // FatesWorld position.
-    public static readonly HashSet<uint> DirectStagingFates = new() { 633 };
+    // FatesWorld position. 632 (代达罗斯) uses the user-provided exact point; 633 (鸟人军采伐所) uses
+    // the live FATE centre.
+    public static readonly HashSet<uint> DirectStagingFates = new() { 632, 633 };
+
 
     public static bool UseDirectStaging(uint fateId) => DirectStagingFates.Contains(fateId);
 

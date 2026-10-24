@@ -298,31 +298,39 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 ? Data.BraveBookPositions.FateWorld(step.PrerequisiteFateId)
                 : step.Position;
 
+            // Direct-staging FATEs use the CURRENT authored world position, not the generated
+            // Step.Position: the latter is snapshotted when objectives are built and can still hold
+            // an older coordinate until the plugin reloads.
+            if (Data.BraveBookPositions.UseDirectStaging(step.FateId)
+                && Data.BraveBookPositions.FateWorld(step.FateId) is { } exact)
+                stagePos = exact;
+
             if (stagePos is { } spawn && _flaggedFor != spawn)
             {
                 if (MapFlag.Set(spawn))
                     _flaggedFor = spawn;
             }
 
-            // Direct-staging FATEs (BraveBookPositions.DirectStagingFates; 633 is the first): the
-            // authored point is used VERBATIM -- fly straight to it, then dismount in place (no
-            // floor snap, no landing-pad search).
+            // Direct-staging FATEs (BraveBookPositions.DirectStagingFates; 632/633): the
+            // authored/live point is used VERBATIM -- fly straight to it, then dismount in place
+            // (no floor snap, no landing-pad search).
             if (Data.BraveBookPositions.UseDirectStaging(step.FateId) && stagePos is { } direct)
             {
-                var me633 = Plugin.ObjectTable.LocalPlayer?.Position ?? direct;
-                var d633 = Vector3.Distance(me633, direct);
-                if (d633 > 3f)
+                var meDirect = Plugin.ObjectTable.LocalPlayer?.Position ?? direct;
+                var dDirect = Vector3.Distance(meDirect, direct);
+                if (dDirect > 3f)
                 {
-                    Combat.Mount.EnsureMounted(ctx, d633);
+                    Combat.Mount.EnsureMounted(ctx, dDirect);
                     ctx.Navmesh.MoveCloseTo(direct, Flight.ZoneAllowsFlight(ctx), 2f);
                 }
                 else
                 {
                     Combat.Mount.EnsureDismounted();
-                    WaitLog($"At 633 staging point; waiting for FATE to spawn ({ctx.CurrentObjective?.DisplayName})");
+                    WaitLog($"At staging point; waiting for FATE to spawn ({ctx.CurrentObjective?.DisplayName})");
                 }
                 return ExecutorStatus.InProgress;
             }
+
 
             var dest = stagePos is { } fp
                 ? ctx.Navmesh.LandableFloorForMapPoint(fp)
