@@ -379,8 +379,11 @@ public sealed class RelicController
     {
         if (_state is not (State.Idle or State.Stopped))
             return true;
+        if (Plugin.DebugTestRunning)
+            return false;
         if (MissingRequiredDependencies().Count > 0)
             return false;
+        StopReason = string.Empty;
         _state = State.SelectStage;
         // Re-evaluate base-relic parts fresh each run: drop the in-session "ran this" markers
         // so a part that did not credit last time (e.g. the relic was not equipped) is retried
@@ -2236,6 +2239,7 @@ public sealed class RelicController
         CompletionKind.AtmaUpgraded => 5, // after the atma farms (ItemCount = 4)
         // After all book slots (0..3): the Atma -> Animus enhancement runs once the books are done.
         CompletionKind.AnimusUpgraded => 5,
+        CompletionKind.NexusSoulglazed => 3,
         // After the Alexandrite farm (AlexandriteCount = 4) and the melding route (SphereScrollFull =
         // 4): the Animus -> Novus enhancement is the last thing in the Novus stage, so the scroll is
         // always full before the trip to Jalzahn is even considered.
@@ -2326,6 +2330,13 @@ public sealed class RelicController
                 _fateCheckedTick[_objective.Id] = Environment.TickCount64;
                 DebugLog.Verbose($"Rotating off '{_objective.DisplayName}'; re-selecting");
                 _state = State.SelectObjective;
+                return;
+
+            case ExecutorStatus.ManualStop:
+                var manualReason = (_activeExecutor as IManualStop)?.ManualStopReason;
+                StopWith(string.IsNullOrWhiteSpace(manualReason)
+                    ? "当前步骤需要手动处理后再次 /relic start。"
+                    : manualReason);
                 return;
 
             case ExecutorStatus.Complete:
@@ -2583,6 +2594,7 @@ public sealed class RelicController
             // Nothing outstanding is on a retainer (or auto-withdraw is off, which makes this a no-op
             // rather than a stall). Live-read, so it re-arms if more materials are entrusted later.
             CompletionKind.BravesMaterialsFetched => Steps.FetchBravesMaterialsExecutor.Wanted(_ctx).Count == 0,
+            CompletionKind.NexusSoulglazed => Steps.NexusSoulglazeGate.IsComplete(),
             // The Novus -> Nexus upgrade is done once a Nexus-tier weapon is HELD: Jalzahn enhances
             // the weapon UNEQUIPPED and hands the Nexus back into the bags, so an equipped-only
             // read would keep re-selecting the finished objective (the executor completes on held,

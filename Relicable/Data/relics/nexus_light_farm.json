@@ -5,6 +5,8 @@
   // config window ("Nexus (Light farm)" section), defaulting to the Bowl of Embers
   // (Extreme) run unsynced via AutoDuty. The equip step must come first: Light is only read from
   // the equipped Novus relic, and the upgrade that produced it hands it back unequipped.
+  // The nexus-soulglaze gate sorts before this objective and stops once for the manual
+  // "注入武器的灵魂" / 绝灵化 step; this farm only runs after the player starts again.
   "stage": "Nexus",
   "book": 0,
   "id": "nexus-light-farm",

@@ -6,11 +6,14 @@ using Relicable.Model;
 
 namespace Relicable.Steps;
 
-// Formal end-to-end test for the 423 KillTarget step. It builds the SAME StepData/objective as
-// RelicNoteDataGenerator (same Position/ApproachPath/TargetName) but uses an impossible completion
-// threshold so the formal KillTargetExecutor does not stop immediately on an already-finished book.
-// It then runs the REAL KillTargetExecutor: TryAcquireKillTarget, ApproachPathDriver, landing,
-// target engagement. The debug runner does not implement its own target phase.
+// Formal end-to-end test for the 423 KillTarget step. It builds the SAME StepData/objective shape as
+// RelicNoteDataGenerator (same Position/ApproachPath/TargetName), but uses an AllStepsDone completion
+// so the formal executor acquires 423 by name instead of requiring book 7 to still be active. This
+// deliberately tests the executor's non-note path: once book 7 is complete, RelicNote no longer
+// reports 423 as a current note target, so a MonsterSlot synthetic objective would search forever.
+// It then runs the REAL KillTargetExecutor -- ApproachPathDriver, TryAcquireKillTarget, landing,
+// engagement -- and stops on the executor's OWN local kill tally, not on any same-named object
+// disappearing from the object table.
 public static class KillTargetFormalTestRunner
 {
     private enum Phase { Teleport, Kill, Done }
@@ -19,7 +22,7 @@ public static class KillTargetFormalTestRunner
     private const uint OuterLaNoscea = 180;
     private const string TargetName = "精英巡逻员";
     private const int SyntheticCount = 999;
-    private const long TimeoutMs = 120_000;
+    private const long TimeoutMs = 180_000;
 
     private static bool _running;
     private static Phase _phase;
@@ -82,14 +85,18 @@ public static class KillTargetFormalTestRunner
             Stage = RelicStage.Animus,
             Book = 7,
             Id = "debug-formal-kill-423",
-            DisplayName = "正式 KillTarget 测试：精英巡逻员",
+            DisplayName = "合成 KillTarget 测试：精英巡逻员",
             TargetName = TargetName,
             Steps = new List<StepData> { _killStep },
             Completion = new CompletionCondition
             {
-                Kind = CompletionKind.MonsterSlot,
-                Slot = 0,
-                Threshold = SyntheticCount,
+                // AllStepsDone is deliberately non-authoritative for KillTargetExecutor: it makes
+                // the executor use TryAcquireKillTarget(useNote:false, TargetName), count the kills
+                // it actually latches in _localKills, and never complete early (step.Count is 999).
+                // Book 7 is already finished on the test character, so RelicNote no longer accepts
+                // 423 as a current note target; MonsterSlot would search forever.
+                Kind = CompletionKind.AllStepsDone,
+                Threshold = 0,
                 Book = 7,
             },
         };
@@ -105,14 +112,21 @@ public static class KillTargetFormalTestRunner
         _phase = Phase.Teleport;
         _startedAt = Environment.TickCount64;
         _running = true;
-        _status = $"传送拉外（aetheryte {aetheryte}），然后运行正式 KillTarget...";
-        DebugLog.Info("[正式KillTarget测试] 开始 423");
+        _status = $"传送拉外（aetheryte {aetheryte}），然后运行合成 KillTarget...";
+        DebugLog.Info("[合成KillTarget测试] 开始 423");
     }
 
-    public static void Stop()
+    // finalStatus is preserved instead of being overwritten, so a timeout/failure/kill remains
+    // visible in the debug UI after the runner tears down. A plain Stop() from the button uses
+    // "已停止"; internal terminal paths pass their own result.
+    public static void Stop(string? finalStatus = null)
     {
         if (!_running)
+        {
+            if (finalStatus is not null)
+                _status = finalStatus;
             return;
+        }
         _running = false;
         _phase = Phase.Done;
         try
@@ -121,6 +135,7 @@ public static class KillTargetFormalTestRunner
             _teleport?.Stop(Plugin.Context);
             Plugin.Context.Navmesh.Stop();
             Plugin.Context.Rotation.Disable();
+            Combat.CombatAssist.Disengage(Plugin.Context);
         }
         catch
         {
@@ -133,8 +148,8 @@ public static class KillTargetFormalTestRunner
         _kill = null;
         _killStep = null;
         _objective = null;
-        _status = "已停止";
-        DebugLog.Info("[正式KillTarget测试] 已停止");
+        _status = finalStatus ?? (_status.Length > 0 ? _status : "已停止");
+        DebugLog.Info($"[合成KillTarget测试] 结束：{_status}");
     }
 
     public static void Tick()
@@ -143,7 +158,7 @@ public static class KillTargetFormalTestRunner
             return;
         if (!Plugin.ClientState.IsLoggedIn)
         {
-            Stop();
+            Stop("未登录，已停止");
             return;
         }
 
@@ -151,8 +166,7 @@ public static class KillTargetFormalTestRunner
         var now = Environment.TickCount64;
         if (now - _startedAt > TimeoutMs)
         {
-            _status = "正式 KillTarget 测试超时";
-            Stop();
+            Stop("合成 KillTarget 测试超时");
             return;
         }
 
@@ -161,14 +175,13 @@ public static class KillTargetFormalTestRunner
             case Phase.Teleport:
                 if (_teleport is null || _teleportStep is null)
                 {
-                    Stop();
+                    Stop("传送流程丢失");
                     return;
                 }
                 var ts = _teleport.Update(_teleportStep, ctx);
                 if (ts == ExecutorStatus.Failed)
                 {
-                    _status = "传送失败";
-                    Stop();
+                    Stop("传送失败");
                 }
                 else if (ts == ExecutorStatus.Complete)
                 {
@@ -178,40 +191,47 @@ public static class KillTargetFormalTestRunner
                     _kill = new KillTargetExecutor();
                     _kill.Start(_killStep!, ctx);
                     _phase = Phase.Kill;
-                    _status = "正式 KillTarget 运行中（Approach + TryAcquireKillTarget）...";
-                    DebugLog.Info("[正式KillTarget测试] 开始正式 KillTarget");
+                    _status = "合成 KillTarget 运行中（Approach + TryAcquireKillTarget）...";
+                    DebugLog.Info("[合成KillTarget测试] 开始合成 KillTarget");
                 }
                 break;
 
             case Phase.Kill:
                 if (_kill is null || _killStep is null)
                 {
-                    Stop();
+                    Stop("KillTarget 流程丢失");
                     return;
                 }
 
                 var ks = _kill.Update(_killStep, ctx);
                 if (ks == ExecutorStatus.Failed)
                 {
-                    _status = "正式 KillTarget 失败";
-                    Stop();
+                    Stop("合成 KillTarget 失败");
                     break;
                 }
                 if (ks == ExecutorStatus.Complete)
                 {
-                    _status = "正式 KillTarget 报告完成（合成目标不应发生）";
-                    Stop();
+                    Stop("合成 KillTarget 报告完成（合成目标不应发生）");
                     break;
                 }
 
-                var target = Plugin.TargetManager.Target;
-                if (target is not null
-                    && string.Equals(target.Name.TextValue, TargetName, StringComparison.Ordinal)
-                    && Vector3.Distance(Plugin.ObjectTable.LocalPlayer?.Position ?? default, target.Position) <= 5f)
+                // The formal executor owns target acquisition and combat. Stop on its OWN kill of
+                // a step target: observing any same-named object disappear is not proof this
+                // executor killed it, and LocalKills alone would also count an aggroed add.
+                var targetKills = _kill.KillsFor(TargetName);
+                if (targetKills > 0)
                 {
-                    _status = $"正式目标已锁定：{TargetName}（{Vector3.Distance(Plugin.ObjectTable.LocalPlayer?.Position ?? default, target.Position):0.0}y）";
-                    DebugLog.Info("[正式KillTarget测试] 目标已锁定");
-                    Stop();
+                    Stop($"合成目标已击杀（{TargetName} 本地计数 {targetKills}）");
+                    break;
+                }
+
+                if (_kill.EngagedId != 0)
+                {
+                    var target = Plugin.TargetManager.Target;
+                    var dist = target is null
+                        ? 0f
+                        : Vector3.Distance(Plugin.ObjectTable.LocalPlayer?.Position ?? default, target.Position);
+                    _status = $"合成目标已交战：{TargetName}（{dist:0.0}y）...";
                 }
                 break;
         }

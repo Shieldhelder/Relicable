@@ -33,6 +33,8 @@ public enum StepType
     // NOTE: like every member, this MUST be registered in Plugin.cs's executor list.
     NovusUpgrade,
 
+    NexusSoulglaze,
+
     NexusUpgrade,
     BuyRadzOil,
 

@@ -58,6 +58,8 @@ public sealed class TreasureMapExecutor : ITaskExecutor
     private long _lastDialog;
     private long _lastDiag;
     private bool _deciphered;
+    private int _decipherAttempts;
+    private long _lastDecipherAt;
     private bool _resupplyDecipherFired; // mid-restock: we have triggered the free-slot decipher
     // CombatAssist.DefendSelf's per-caller latch: the id we last armed the backend for, so the
     // mode is re-sent only when the aggressor changes and never per tick.
@@ -73,13 +75,17 @@ public sealed class TreasureMapExecutor : ITaskExecutor
         _alexandriteId = step.ItemId != 0 ? step.ItemId : NovusData.AlexandriteItemId;
         _handledFlag = null;
         _resupplyDecipherFired = false;
+        _decipherAttempts = 0;
+        _lastDecipherAt = 0;
         _defendArmedId = 0; // executors are singletons; a stale latch would suppress the re-arm
         _npc.Reset();
         EnterPhase(Phase.NeedMap);
         ctx.TextAdvance.Enable(); // carry the decipher confirm and the loot prompt
         var (goal, endless) = ResolveTarget(step, ctx);
         var targetLabel = endless ? "endless farm" : $"/{goal}";
-        DebugLog.Info($"TreasureMap: start. Alexandrite {GameState.InventoryCount(_alexandriteId)} {targetLabel}, maps available {MapsAvailable()}");
+        DebugLog.Info($"TreasureMap: start. Alexandrite {GameState.InventoryCount(_alexandriteId)} {targetLabel}, " +
+                      $"maps available {MapsAvailable()} (deciphered {DecipheredMapCount()}, " +
+                      $"undeciphered {UndecipheredCount()})");
     }
 
     // The Alexandrite goal and whether to farm endlessly. A positive configured
@@ -149,25 +155,36 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     EnterPhase(Phase.Travel);
                     break;
                 }
-                if (MapsAvailable() <= 0)
+
+                // A deciphered map without a usable flag is NOT a reason to decipher again: the
+                // game refuses exactly that ("已经解读出星光变石地图了，无法解读其他古地图.")
+                // Fail with guidance instead of looping on the refused action.
+                var deciphered = DecipheredMapCount();
+                if (deciphered > 0)
                 {
-                    // Out of maps, but a flag may still be set: it is stale (the last looted coffer, or
-                    // a map the player ran manually, leaves its flag marker behind). Clear it now so it
-                    // is not misread as a fresh treasure later -- by the next decipher's HasFreshFlag,
-                    // by a restart of this step, or by other flag-driven steps -- and cannot re-deadlock
-                    // the loop. The restock's decipher drops a new, valid flag anyway.
-                    MapFlag.Clear();
-                    DebugLog.Info("TreasureMap: out of maps; heading to 奥里亚娜 (丧灵钟) to restock");
-                    _npc.Reset();
-                    EnterPhase(Phase.Resupply);
+                    DebugLog.Warn($"TreasureMap: holding {deciphered} deciphered 星光变石地图 but no " +
+                                  "valid map flag. Refusing to decipher another map; use/reopen the " +
+                                  "held map, then /relic start.");
+                    return ExecutorStatus.Failed;
+                }
+
+                if (UndecipheredCount() > 0)
+                {
+                    ctx.Navmesh.Stop();
+                    ctx.Rotation.Disable();
+                    EnterPhase(Phase.Decipher);
                     break;
                 }
-                ctx.Navmesh.Stop();
-                ctx.Rotation.Disable();
-                EnterPhase(Phase.Decipher);
+
+                // No maps at all, and the flag (if any) is stale: clear it and restock.
+                MapFlag.Clear();
+                DebugLog.Info("TreasureMap: out of maps; heading to 奥里亚娜 (丧灵钟) to restock");
+                _npc.Reset();
+                EnterPhase(Phase.Resupply);
                 break;
 
             case Phase.Decipher:
+                var now = Environment.TickCount64;
                 // Globetrotter drops a map flag when the map is deciphered; that flag
                 // (read from AgentMap, so it works cross-zone) is the success signal.
                 if (HasFreshFlag(out _, out _))
@@ -175,6 +192,36 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     EnterPhase(Phase.Travel);
                     break;
                 }
+
+                // The map may have converted to the EventItem before the flag appeared. Do not
+                // fire Decipher again -- the game refuses while the deciphered map is held.
+                // Give Globetrotter its window to drop the flag, then fail with guidance.
+                if (DecipheredMapCount() > 0)
+                {
+                    if (now - _phaseStart > DecipherWaitMs)
+                    {
+                        DebugLog.Warn("TreasureMap: the map is already deciphered but no map flag " +
+                                      "appeared within the decipher window. Refusing to Decipher " +
+                                      "again; use/reopen the held map, then /relic start.");
+                        return ExecutorStatus.Failed;
+                    }
+                    break;
+                }
+
+                if (UndecipheredCount() <= 0)
+                {
+                    EnterPhase(Phase.NeedMap);
+                    break;
+                }
+
+                // The Decipher action is rejected while bound by a duty or in an NPC/quest event.
+                if (Plugin.Condition[ConditionFlag.BoundByDuty]
+                    || Plugin.Condition[ConditionFlag.OccupiedInQuestEvent]
+                    || Plugin.Condition[ConditionFlag.OccupiedInEvent])
+                {
+                    break;
+                }
+
                 // Walk the Decipher UI: the action opens a "which map?" selection list
                 // (even for a single map), then a "Decipher this map?" yes/no. Pick the
                 // first map, then confirm.
@@ -202,15 +249,26 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     }
                     break;
                 }
-                // No prompt up yet: fire the Decipher action once to open it.
-                if (!_deciphered)
+
+                // No prompt up yet: fire Decipher, and retry a few times if it no-ops. A single
+                // fire with no flag was previously logged as a warning and then sat until the
+                // 180s phase timeout; ATH retries on a 2.5s cadence.
+                if (!_deciphered || (now - _lastDecipherAt >= 2500 && _decipherAttempts < 4))
                 {
                     _deciphered = true;
-                    DebugLog.Info("TreasureMap: deciphering the map");
+                    _lastDecipherAt = now;
+                    _decipherAttempts++;
+                    DebugLog.Info(_decipherAttempts == 1
+                        ? "TreasureMap: deciphering the map"
+                        : $"TreasureMap: re-sending Decipher ({_decipherAttempts}/4)");
                     TreasureHunt.Decipher();
                 }
-                if (Environment.TickCount64 - _phaseStart > DecipherWaitMs && DiagThrottle())
-                    DebugLog.Warn("TreasureMap: no map flag appeared - check Decipher and that Globetrotter places an actual map flag");
+                if (now - _phaseStart > DecipherWaitMs)
+                {
+                    DebugLog.Warn("TreasureMap: no map flag appeared - check Decipher and that " +
+                                  "Globetrotter places an actual map flag");
+                    return ExecutorStatus.Failed;
+                }
                 break;
 
             case Phase.Travel:
@@ -493,6 +551,18 @@ public sealed class TreasureMapExecutor : ITaskExecutor
                     break;
                 }
 
+                // If a deciphered map is already held, the next move is to run it, not to
+                // decipher the newly bought Mysterious Map. The game refuses a second decipher
+                // while the deciphered map exists. (In the normal buy -> decipher -> buy flow
+                // this is not reached after the first decipher, because UndecipheredCount is 0
+                // and the buy branch above runs first.)
+                if (DecipheredMapCount() > 0)
+                {
+                    _npc.Reset();
+                    EnterPhase(Phase.NeedMap);
+                    break;
+                }
+
                 // Holding an undeciphered map -> decipher it to free the unique slot so we can
                 // buy the second. Close Auriana's menu first if it lingered after the buy,
                 // then fire the Decipher action once.
@@ -578,7 +648,11 @@ public sealed class TreasureMapExecutor : ITaskExecutor
         _phaseStart = Environment.TickCount64;
         _lastAction = 0;
         if (p == Phase.Decipher)
+        {
             _deciphered = false;
+            _decipherAttempts = 0;
+            _lastDecipherAt = 0;
+        }
         if (p == Phase.Open)
         {
             // Reset the closest-approach tracking each time we (re)enter Open -- after clearing the
@@ -625,34 +699,42 @@ public sealed class TreasureMapExecutor : ITaskExecutor
         world = default;
         if (!MapFlag.TryGetFlag(out territory, out _, out world))
             return false;
-        // A flag only marks a live, diggable treasure while we still HOLD its map. Deciphering a
-        // "Mysterious Map" converts it to an "Alexandrite Map" that stays in inventory (counted by
-        // MapsAvailable) from decipher until the coffer is looted, so a valid dig always has
-        // MapsAvailable >= 1. Once maps hit 0 -- the coffer was looted, or the map was run by hand --
-        // the in-game flag marker LINGERS (the game does not clear it on loot). Treating that leftover
-        // as fresh flew the character to an emptied spot with no coffer to dig or fight, and hijacked
-        // the out-of-maps restock path (the reported "bugged location, nothing to attack, won't
-        // re-queue"). With no map held, the only correct next move is to restock, so report no flag.
-        if (MapsAvailable() <= 0)
+        // A flag only marks a live, diggable treasure while we still HOLD its DECIPHERED map.
+        // The deciphered form is an EventItem (CN 2001223) and must be counted from Key Items;
+        // counting only the undeciphered Item was why a held 星光变石地图 read as "maps available 0".
+        // Once the map is consumed -- the coffer was looted, or the map was run by hand -- the
+        // in-game flag marker LINGERS, so a flag without a deciphered map is stale.
+        if (DecipheredMapCount() <= 0)
             return false;
         if (_handledFlag is { } h && Vector3.DistanceSquared(world, h) <= SameFlagEpsilonSq)
             return false;
         return true;
     }
 
+    // Guard InventoryCount(0): an unresolved normal-Item map id must read as absent, not ask the
+    // inventory manager about item id 0. The deciphered map exists only as an EventItem on CN.
+    private static int MapItemCount(uint itemId)
+        => itemId == 0 ? 0 : GameState.InventoryCount(itemId);
+
     // Total relic maps held, across the normal inventory and the Key Items container,
     // under either name (the relic maps live in Key Items rather than the bags).
     private static int MapsAvailable()
-        => GameState.InventoryCount(NovusData.MysteriousMapItemId)
-         + GameState.InventoryCount(NovusData.AlexandriteMapItemId)
+        => MapItemCount(NovusData.MysteriousMapItemId)
+         + MapItemCount(NovusData.AlexandriteMapItemId)
          + GameState.KeyItemCount(NovusData.MysteriousMapKeyId)
+         + GameState.KeyItemCount(NovusData.AlexandriteMapKeyId);
+
+    // Already deciphered "星光变石地图" only. The game refuses another Decipher while one is
+    // held, so this must be a separate question from "how many maps do I have in total".
+    private static int DecipheredMapCount()
+        => MapItemCount(NovusData.AlexandriteMapItemId)
          + GameState.KeyItemCount(NovusData.AlexandriteMapKeyId);
 
     // Undeciphered ("Mysterious Map") maps held. This is the unique-limited form Auriana
     // sells; deciphering converts it to an "Alexandrite Map", freeing the slot to buy
     // another. The restock loop uses this to sequence buy -> decipher -> buy.
     private static int UndecipheredCount()
-        => GameState.InventoryCount(NovusData.MysteriousMapItemId)
+        => MapItemCount(NovusData.MysteriousMapItemId)
          + GameState.KeyItemCount(NovusData.MysteriousMapKeyId);
 
     private static IGameObject? FindCoffer()

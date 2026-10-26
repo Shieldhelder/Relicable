@@ -12,6 +12,11 @@ public interface IPreconditionFailure
     bool PreconditionFailed { get; }
 }
 
+public interface IManualStop
+{
+    string ManualStopReason { get; }
+}
+
 public interface ITaskExecutor
 {
     StepType Handles { get; }

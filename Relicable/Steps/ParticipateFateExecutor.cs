@@ -123,6 +123,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
     // Low-health fallback: drops the level sync (forfeiting this FATE) rather than dying to it,
     // unless the mob is going to die first. Owns its own state; see FateSyncGuard.
     private readonly Combat.FateSyncGuard _syncGuard = new();
+    private readonly ApproachPathDriver _caveApproach = new();
+    private ushort _caveApproachFate;
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -147,6 +149,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         _flaggedFor = null;
         _workingPrereq = false;
         _prereqDone = false;
+        _caveApproach.Reset();
+        _caveApproachFate = 0;
         _syncGuard.Reset();
         // Player-configured FATE exclusions (hard-to-complete FATEs): refresh from the live config on
         // every step start so an edit takes effect on the next objective.
@@ -209,6 +213,13 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
 
         if (fate == null)
         {
+            if (_caveApproachFate != 0)
+            {
+                _caveApproach.MarkDone(ctx, "FATE");
+                _caveApproach.Reset();
+                _caveApproachFate = 0;
+            }
+
             // The target FATE is gone. If we had been inside the TARGET (never the prereq -- _wasInside
             // is only set when working the target), it ended -> done.
             if (_wasInside)
@@ -452,6 +463,50 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             return ExecutorStatus.Complete;
         }
 
+        var caveTerritory = (uint)Plugin.ClientState.TerritoryType;
+        var caveRoute = Data.ApproachAreas.PathFor(caveTerritory, fate.Position);
+        if (caveRoute is not null
+            && !Data.ApproachAreas.IsInsideCaveFateArea(caveTerritory, fate.Position))
+        {
+            // FATE 599 and similar FATEs sit south of the cave-mouth cut, which is outside.
+            // Do not drag them through the cave route.
+            caveRoute = null;
+        }
+        var alreadyInCave = IsCaveFatePoint(me);
+        if (caveRoute is null || (alreadyInCave && _caveApproachFate != fate.FateId))
+        {
+            if (_caveApproachFate != 0)
+            {
+                _caveApproach.MarkDone(ctx, "FATE");
+                _caveApproach.Reset();
+                _caveApproachFate = 0;
+            }
+        }
+        else
+        {
+            if (_caveApproachFate != fate.FateId)
+            {
+                _caveApproach.MarkDone(ctx, "FATE");
+                _caveApproach.Reset();
+                _caveApproachFate = fate.FateId;
+                DebugLog.Info($"FATE {fate.FateId}: cave FATE in U'Ghamaro; using P1->P3 approach.");
+            }
+
+            if (!_caveApproach.Done)
+            {
+                if (!_caveApproach.Tick(ctx, caveRoute, me, "FATE"))
+                    return ExecutorStatus.InProgress;
+
+                if (_caveApproach.Failed)
+                {
+                    DebugLog.Warn($"FATE {fate.FateId}: cave approach failed " +
+                        $"({_caveApproach.Failure}); continuing with ground navigation.");
+                }
+            }
+        }
+
+        me = Plugin.ObjectTable.LocalPlayer?.Position ?? me;
+
         // NPC-INITIATED FATE: a "speak to begin" boss FATE (e.g. Schism, The Taste of Fear) stays in
         // Preparing until a player interacts with its start NPC (FateContext.MotivationNpc). Until it is
         // Running there is NO attackable FATE mob, so the sync + engage below would idle forever -- the
@@ -460,7 +515,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         if (fate.State != FateState.Running)
             return DriveFateStart(fate, ctx, me);
 
-        // Level-sync the MOMENT we are inside the ring -- before closing on a mob. This is
+        // Level-sync only once fully GROUNDED inside the ring -- before closing on a mob. This is
         // load-bearing, not cosmetic: an over-levelled, UNSYNCED player cannot damage FATE enemies,
         // and the RSR backend's own FATE filter (IgnoreNonFateInFate, on by default) DROPS any mob
         // whose FateId != the player's SYNCED fate id (which is 0 while unsynced), so it hard-targets
@@ -468,6 +523,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         // single-boss FATE like "What Gored Before". The old code only synced AFTER reaching the mob's
         // melee range while grounded, so a boss that roamed to the ring edge (melee just outside the
         // old sync spot), or any slow approach, left us unsynced and unable to attack. See TrySyncToFate.
+        // TrySyncToFate is also a no-op while mounted/airborne: pass through the ring without syncing,
+        // then sync after the landing/dismount the engage path already performs.
         //
         // ...unless the survival fallback has deliberately dropped the sync. That has to be checked
         // HERE, before the first sync call: TrySyncToFate runs every in-ring tick, so a bail-out
@@ -575,7 +632,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 $"grounded={Combat.Mount.IsGrounded()} engaging={_engaging} " +
                 // Travel mode, so a "why is it walking?" report is answerable from the log alone:
                 // flyOk is the zone/config gate (Flight.Allowed) and fly is what vnav was handed.
-                $"flyOk={Flight.Allowed(ctx)} fly={Flight.ShouldFly(ctx, dist)}");
+                $"flyOk={Flight.Allowed(ctx)} fly={FlyForFate(ctx, fate, dist)} cave={IsCaveFatePoint(fate.Position)}");
         }
 
         // Airborne and near the goal: LAND + dismount on the walkable ground by it before fighting
@@ -703,7 +760,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             // Stop distance matches the band we just failed: hitbox- and role-aware for a mob,
             // the plain ring distance when the goal is the centre.
             var stopAt = goalMob != null ? Combat.EngageBand.Stop(goalMob) : FateEngageRange - 1f;
-            ctx.Navmesh.MoveCloseTo(goal, Flight.ShouldFly(ctx, dist), stopAt);
+            ctx.Navmesh.MoveCloseTo(goal, FlyForFate(ctx, fate, dist), stopAt);
             return ExecutorStatus.InProgress;
         }
 
@@ -740,7 +797,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         }
         _engaging = true;
 
-        // (Level-sync is handled up-front by TrySyncToFate the moment we entered the ring, so by the
+        // (Level-sync is handled up-front by TrySyncToFate once grounded in the ring, so by the
         // time we are standing among the mobs the backend already sees a damageable, in-sync FATE mob.)
 
         // Now standing among the mobs, hand off to the combat backend. Two modes:
@@ -837,6 +894,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         ctx.Navmesh.Stop();
         ctx.Rotation.Disable();
         Combat.CombatAssist.Disengage(ctx);
+        _caveApproach.Reset();
+        _caveApproachFate = 0;
         // Remove the VISIBLE-marker flag we dropped on the FATE (it is never our
         // destination -- see the Update flag comment). Leaving it set hands a stray flag
         // to the next step; the treasure-map loop in particular reads "a flag exists" as
@@ -993,7 +1052,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
             if (dc > 5f)
             {
                 Combat.Mount.EnsureMounted(ctx, dc);
-                ctx.Navmesh.MoveCloseTo(to, Flight.ShouldFly(ctx, dc), 3f);
+                ctx.Navmesh.MoveCloseTo(to, FlyForFate(ctx, fate, dc), 3f);
             }
             else
             {
@@ -1026,7 +1085,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         if (dist > FateInteractRange)
         {
             Combat.Mount.EnsureMounted(ctx, dist);
-            ctx.Navmesh.MoveCloseTo(npc.Position, Flight.ShouldFly(ctx, dist), FateInteractRange - 1f);
+            ctx.Navmesh.MoveCloseTo(npc.Position, FlyForFate(ctx, fate, dist), FateInteractRange - 1f);
             return ExecutorStatus.InProgress;
         }
 
@@ -1103,7 +1162,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
                 if (d > 5f)
                 {
                     Combat.Mount.EnsureMounted(ctx, d);
-                    ctx.Navmesh.MoveCloseTo(to, Flight.ShouldFly(ctx, d), 3f);
+                    ctx.Navmesh.MoveCloseTo(to, FlyForPoint(ctx, to, d), 3f);
                 }
                 else
                 {
@@ -1133,7 +1192,7 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
         if (dist > FateInteractRange)
         {
             Combat.Mount.EnsureMounted(ctx, dist);
-            ctx.Navmesh.MoveCloseTo(npc.Position, Flight.ShouldFly(ctx, dist), FateInteractRange - 1f);
+            ctx.Navmesh.MoveCloseTo(npc.Position, FlyForPoint(ctx, npc.Position, dist), FateInteractRange - 1f);
             return ExecutorStatus.InProgress;
         }
         if (!Combat.Mount.IsGrounded())
@@ -1183,7 +1242,8 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
     }
 
     // Level-sync to the FATE we are physically standing in. Gated on GetCurrentFateId (ring
-    // membership) rather than on reaching a mob, so we sync as soon as we are in the ring.
+    // membership) and full grounding: mounted/airborne ticks are no-ops, and the caller retries
+    // after landing/dismounting.
     //
     // "/levelsync ON", not the bare toggle: a toggle flips sync OFF again if our synced-state read is
     // momentarily stale (e.g. read the same tick the fate is (re)joined), which then leaves the
@@ -1191,8 +1251,24 @@ public sealed class ParticipateFateExecutor : ITaskExecutor
     // the community FATE-sync tools. Sent through the game chat box (ECommons.Chat) because Dalamud's
     // ICommandManager.ProcessCommand silently drops native commands like /levelsync. Throttled so we
     // do not hammer it while the sync registers; guarded by IsSyncedToCurrentFate so it stops once on.
+    private static bool IsCaveFatePoint(Vector3 position)
+        => Data.ApproachAreas.IsInsideCaveFateArea(
+            (uint)Plugin.ClientState.TerritoryType, position);
+
+    private static bool FlyForFate(ExecutionContext ctx, IFate fate, float distance)
+        => !IsCaveFatePoint(fate.Position) && Flight.ShouldFly(ctx, distance);
+
+    private static bool FlyForPoint(ExecutionContext ctx, Vector3 position, float distance)
+        => !IsCaveFatePoint(position) && Flight.ShouldFly(ctx, distance);
+
     private void TrySyncToFate(ushort fateId)
     {
+        // Wait until mounted/airborne travel is over. Syncing while mounted would trigger FATE
+        // aggro and a rotation reset during travel; the engage path lands and dismounts first, and
+        // the next tick re-enters here and syncs normally.
+        if (!Combat.Mount.IsGrounded())
+            return;
+
         // The level-sync option only exists while inside a FATE ring; issuing it elsewhere just errors
         // in the log. GetCurrentFateId is the fate we are physically in (0 when outside any ring).
         if (fateId == 0 || GameState.CurrentFateId() != fateId)

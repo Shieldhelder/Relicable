@@ -27,7 +27,7 @@ it do the wrong thing.
 
 ## Status
 
-当前国服分支版本：1.6.0.1。
+当前国服分支版本：1.6.0.5。
 
 Relicable is under active development and free for anyone to install and use. Expect steps
 that stall, objectives that need a nudge, and behaviour that changes between builds. Bug
@@ -178,5 +178,6 @@ their notices are listed in [NOTICE.md](NOTICE.md).
 
 - 请不要向上游提交ISSUE.
 - 原仓库：https://github.com/OmegaJackie/Relicable，AGPL-3.0；本地化与分发维护：Shieldhelder。
+
 
 

@@ -182,11 +182,11 @@ public sealed class MainWindow : Window
             // objectives flag their authored spot on the map and travel there instead.
             var isBookObjective = obj.Completion.Kind is CompletionKind.MonsterSlot
                 or CompletionKind.DungeonSlot or CompletionKind.FateSlot or CompletionKind.LeveSlot;
-            // The four Jalzahn enhancements (Zenith->Atma, Atma->Animus, Animus->Novus, Novus->Nexus)
-            // are done at one NPC; clicking flags him, teleports to Fallgourd Float, and flies there.
+            // The Jalzahn enhancements and the Nexus soulglaze check are all at one NPC;
+            // clicking flags him, teleports to Fallgourd Float, and flies there.
             var isJalzahnUpgrade = obj.Completion.Kind is CompletionKind.AtmaUpgraded
                 or CompletionKind.AnimusUpgraded or CompletionKind.NovusUpgraded
-                or CompletionKind.NexusUpgraded;
+                or CompletionKind.NexusSoulglazed or CompletionKind.NexusUpgraded;
             // Any other objective that carries a zone AND an authored world spot (today only the
             // base-relic beastmen hunt): clicking drops the in-game map flag there and travels to
             // it -- the same flag + teleport + fly the Jalzahn line uses. Null (no zone or no
@@ -244,6 +244,10 @@ public sealed class MainWindow : Window
             if (_controller.Start())
             {
                 _startError = string.Empty;
+            }
+            else if (Plugin.DebugTestRunning)
+            {
+                _startError = "调试测试正在运行，请先停止调试测试再开始自动化。";
             }
             else
             {
@@ -803,6 +807,13 @@ public sealed class MainWindow : Window
                 ImGui.TextColored(Grey,
                     "在 加尔赞（林场水车）进行魂灵强化：充满的天球书卷 + 已卸下的魂灵武器。");
                 Done(GameState.EquippedRelicStage() >= RelicStage.Novus);
+                break;
+            case CompletionKind.NexusSoulglazed:
+                ImGui.TextColored(Grey,
+                    "在 加尔赞（林场水车）接取/推进「注入武器的灵魂」并完成绝灵化" +
+                    "（选择「将“上古武器·新星”绝灵化」，重复武器可直接选；骑士剑盾都要），" +
+                    "然后 /relic start 开始刷光。");
+                ImGui.TextColored(Yellow, "等待手动完成；Start 后再进入光之力刷取。");
                 break;
             case CompletionKind.NexusUpgraded:
                 ImGui.TextColored(Grey,

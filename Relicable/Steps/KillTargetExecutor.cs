@@ -314,12 +314,44 @@ public sealed class KillTargetExecutor : ITaskExecutor
             // relic mob) -- marking here would fight that (this tick's target is the relic mob, which
             // the engage branch may retarget off), churning the /enemysign command every frame.
             ResetSearch();
-            // The server sent the target: no need to keep walking the cave approach. One-shot state
-            // prevents it from restarting after target A dies and target B is not loaded yet.
-            if (step.ApproachPath is { Count: > 0 } && !_approach.Done)
+            // A target can stream into the object table from ~180y away (the U'Ghamaro patrol is
+            // visible from P1), which is NOT proof it is reachable from here. Keep walking the
+            // authored cave route while the acquired target is still inside the approach area and
+            // not yet close enough; only then let the executor engage/travel normally. Cancelling
+            // on bare acquisition was what made the formal test skip P1-P3 and fly into the cave.
+            if (step.ApproachPath is { Count: > 0 } approachPath && !_approach.Done)
             {
-                _approach.MarkDone(ctx, "KillTarget");
-                Log("target acquired; skipping the cave approach");
+                var approachTarget = Plugin.TargetManager.Target;
+                var inApproachArea = Relicable.Data.ApproachAreas.PathFor(
+                    (uint)Plugin.ClientState.TerritoryType, mobPos) is not null;
+                var closeEnough = mobDist <= System.Math.Max(EngageRangeFor(approachTarget), 5f) + 5f;
+                if (inApproachArea && !closeEnough)
+                {
+                    if (!Plugin.Condition[ConditionFlag.InCombat])
+                    {
+                        var meNow = Plugin.ObjectTable.LocalPlayer?.Position ?? mobPos;
+                        if (!_approach.Tick(ctx, approachPath, meNow, "KillTarget"))
+                            return ExecutorStatus.InProgress;
+                        if (_approach.Failed)
+                        {
+                            Log($"approach failed: {_approach.Failure}");
+                            return ExecutorStatus.Failed;
+                        }
+                        // The route owns movement until it finishes; re-evaluate the target next tick.
+                        return ExecutorStatus.InProgress;
+                    }
+
+                    // An add is on us. Leave the approach PENDING (do not MarkDone) and fall
+                    // through to the existing self-defense/target branch for this tick; the cave
+                    // route resumes once combat ends instead of being permanently abandoned.
+                }
+                else
+                {
+                    _approach.MarkDone(ctx, "KillTarget");
+                    Log(closeEnough
+                        ? "target acquired close enough; skipping the cave approach"
+                        : "target acquired outside the approach area; skipping the cave approach");
+                }
             }
         }
         else
@@ -738,26 +770,28 @@ public sealed class KillTargetExecutor : ITaskExecutor
         // (re)dropped when none already existed. The authored point is verified correct against the
         // in-game book coordinates; it is a single representative point, so the search rings below
         // still cover a mob that spawns offset from it.
+        var me = Plugin.ObjectTable.LocalPlayer?.Position ?? step.Position ?? default(Vector3);
+
+        // Cave/level-transition targets: walk the authored ground polyline BEFORE resolving the
+        // normal landing destination. A cave target can have no navmesh floor at its authored
+        // point, so gating the approach on LandableFloorForMapPoint succeeding would skip the
+        // approach exactly when it is needed. One-shot per step; target acquisition above clears it.
+        if (step.ApproachPath is { Count: > 0 } approach && !_approach.Done)
+        {
+            if (!_approach.Tick(ctx, approach, me, "KillTarget"))
+                return ExecutorStatus.InProgress;
+            if (_approach.Failed)
+            {
+                Log($"approach failed: {_approach.Failure}");
+                return ExecutorStatus.Failed;
+            }
+            me = Plugin.ObjectTable.LocalPlayer?.Position ?? me;
+        }
+
         var dest = step.Position is { } p ? ctx.Navmesh.LandableFloorForMapPoint(p) : (Vector3?)null;
 
         if (dest is { } t)
         {
-            var me = Plugin.ObjectTable.LocalPlayer?.Position ?? t;
-
-            // Cave/level-transition targets: walk the authored ground polyline before the normal
-            // spawn search. One-shot per step; target acquisition above clears it as well.
-            if (step.ApproachPath is { Count: > 0 } approach && !_approach.Done)
-            {
-                if (!_approach.Tick(ctx, approach, me, "KillTarget"))
-                    return ExecutorStatus.InProgress;
-                if (_approach.Failed)
-                {
-                    Log($"approach failed: {_approach.Failure}");
-                    return ExecutorStatus.Failed;
-                }
-                me = Plugin.ObjectTable.LocalPlayer?.Position ?? t;
-            }
-
             // An ACTIVE outward search owns movement. The search deliberately walks AWAY
             // from the anchor, so the d > 5f travel gate below must not recapture the
             // character the moment it leaves the anchor: that called ResetSearch, dragged
@@ -1091,6 +1125,18 @@ public sealed class KillTargetExecutor : ITaskExecutor
     private ulong _engagedId;
     private int _localKills;
 
+    // Debug/test access to the executor's OWN latched target and local kill tally. The formal test
+    // must not infer a kill from any same-named object in the table: a patrol can stream out, or
+    // another player can kill it, without this executor having killed the mob.
+    public int LocalKills => _localKills;
+    public ulong EngagedId => _engagedId;
+
+    // Kills this executor actually recorded for one of the step's target names. LocalKills alone
+    // would also count an add that EngageAggressor retargeted onto; the formal test wants the named
+    // 423 mob, not any kill that happened during the test.
+    public int KillsFor(string name)
+        => string.IsNullOrEmpty(name) ? 0 : _killsByName.GetValueOrDefault(name);
+
     // ---- Quest-counter (beastmen hunt) state; reset in Start ----
     // The last CUMULATIVE beastman total we logged (-1 = nothing logged yet), so each change is
     // recorded exactly once rather than every tick.
@@ -1295,12 +1341,14 @@ public sealed class KillTargetExecutor : ITaskExecutor
 
     // Level-sync to the FATE a just-engaged note mob belongs to, so the backend will actually attack it
     // (RSR drops a FATE mob whose FateId != the player's synced fate). Only fires once we are physically
-    // standing in that ring (GetCurrentFateId), so it is a no-op while still approaching; idempotent
+    // grounded in that ring (GetCurrentFateId), so it is a no-op while still approaching; idempotent
     // "/levelsync on" (a bare toggle can flip sync back off on a stale read), throttled, and stops once
     // synced. Sent through the game chat box (ECommons.Chat) because Dalamud's ProcessCommand drops the
     // native /levelsync -- the same trap as /enemysign above. Mirrors ParticipateFateExecutor.TrySyncToFate.
     private void SyncToFateTarget(ushort fateId)
     {
+        if (!Combat.Mount.IsGrounded())
+            return;
         if (fateId == 0 || GameState.CurrentFateId() != fateId)
             return;
         if (GameState.IsSyncedToCurrentFate())

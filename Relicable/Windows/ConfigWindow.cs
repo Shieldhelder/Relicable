@@ -26,6 +26,7 @@ public sealed class ConfigWindow : Window
     private readonly IDalamudPluginInterface _pi;
     private readonly DependencyRegistry _dependencies;
     private readonly External.IfritBurstRotationSwap _burstRotationSwap;
+    private string _rsrProbeResult = string.Empty;
 
     // Names for the two BossMod Reborn preset dropdowns. Scraped from BMR's own preset files
     // because its IPC has no enumerate gate -- see BossModPresetCatalog.
@@ -95,29 +96,71 @@ public sealed class ConfigWindow : Window
     private void DrawDebug()
     {
         // The tab is taller than the default window; one outer scroll keeps every section
-        // (FATE list, NPC list, diagnostics) reachable regardless of the window height.
+        // (path/executor sections and the FATE/NPC tables) reachable regardless of the window height.
         ImGui.BeginChild("debugscroll", new Vector2(0, 0), false);
+
+        // Diagnostics are a tester utility, not a debug test: keep them as a standalone section at
+        // the very top of the 调试 tab, independent from the path/executor/FATE/NPC tests below.
+        DrawDiagnostics();
+        ImGui.Separator();
+
+        ImGui.TextDisabled("RSR 循环检测");
+        ImGui.TextWrapped("只读：列出当前职业 RSR 已加载的 PvE 循环，检查自定义 Ifrit EX Burst 是否存在；" +
+                          "不会切换循环，也不会修改 Rotation Solver 设置。");
+        if (ImGui.Button("检测当前职业的 RSR 循环##rsrprobe"))
+            _rsrProbeResult = _burstRotationSwap.ProbeCurrentJobRotations();
+        if (_rsrProbeResult.Length > 0)
+        {
+            var probeColor = _rsrProbeResult.Contains("未找到")
+                             || _rsrProbeResult.Contains("失败")
+                             || _rsrProbeResult.Contains("未加载")
+                ? Red
+                : Grey;
+            Ui.Wrapped(probeColor, _rsrProbeResult);
+        }
+
+        ImGui.Separator();
 
         var approachRunning = Steps.ApproachPathTestRunner.IsRunning;
         var formalRunning = Steps.KillTargetFormalTestRunner.IsRunning;
-        ImGui.TextDisabled("拉外进洞测试（423 精英巡逻员）");
-        ImGui.TextWrapped("不需要第7本进度：传送到拉外 → 正常寻路/骑乘飞向 P1 → " +
-                          "Path.MoveTo(P1-P3, ground) → 等落地状态 → 探测/拉取目标。");
-        ImGui.BeginDisabled(Plugin.AutomationRunning || approachRunning || formalRunning
-            || Steps.FatePadTestRunner.IsRunning || Steps.NpcFlowTestRunner.IsRunning
-            || Steps.StepFlowTestRunner.IsRunning);
-        if (ImGui.Button("拉外 + 拉怪##approachpull"))
-            Steps.ApproachPathTestRunner.Start(engage: true);
+        var stepRunning = Steps.StepFlowTestRunner.IsRunning;
+        var running = Steps.FatePadTestRunner.IsRunning;
+        var npcRunning = Steps.NpcFlowTestRunner.IsRunning;
+        var navActive = Steps.LocationNavigator.IsActive;
+        var busy = running || npcRunning || approachRunning || formalRunning || stepRunning || navActive;
+
+        ImGui.TextDisabled("调试测试（只用于定位；每项只验证标题声明的层）");
+        ImGui.TextWrapped("路径测试 ≠ 目标获取 ≠ 合成 executor ≠ 真实步骤。任何一项通过都不能替代另一项；" +
+                          "“正式”只用于第 3 项（controller 的真实 objective/step）。");
+        ImGui.BeginDisabled(!busy);
+        if (ImGui.Button("停止所有调试测试##debugstopall"))
+        {
+            Steps.FatePadTestRunner.Stop();
+            Steps.NpcFlowTestRunner.Stop();
+            Steps.StepFlowTestRunner.Stop();
+            Steps.ApproachPathTestRunner.Stop();
+            Steps.KillTargetFormalTestRunner.Stop();
+            Steps.LocationNavigator.Stop();
+        }
+        ImGui.EndDisabled();
         ImGui.SameLine();
-        if (ImGui.Button("拉外只导航##approachnav"))
+        ImGui.TextDisabled(Plugin.DebugTestRunning ? "有调试测试在运行" : "无调试测试");
+        ImGui.Separator();
+
+        ImGui.TextDisabled("1. 423 进洞路径（只验证导航，不获取目标/不战斗）");
+        ImGui.TextWrapped("A1 使用 authored ApproachPath：传送拉外 → 普通寻路到 P1 → P1-P3 地面路线。" +
+                          "A0 是同终点对照：同一区域、同一 P3 终点，但去掉 ApproachPath，只做普通寻路。" +
+                          "两者只比较“能不能到 P3”，不进入 KillTarget/战斗。");
+        ImGui.BeginDisabled(Plugin.AutomationRunning || busy);
+        if (ImGui.Button("A1：P1-P3 路径##approachnav"))
             Steps.ApproachPathTestRunner.Start(engage: false);
         ImGui.SameLine();
-        if (ImGui.Button("非拉外对照（416）##approachcontrol"))
-            Steps.ApproachPathTestRunner.StartControl();
+        if (ImGui.Button("A0：同终点对照（无路径）##approachcontrol"))
+            Steps.ApproachPathTestRunner.StartNoPathControl();
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(!approachRunning);
-        if (ImGui.Button("停止拉外测试##approachstop"))
+        if (ImGui.Button("停止路径测试##approachstop"))
             Steps.ApproachPathTestRunner.Stop();
         ImGui.EndDisabled();
         if (Steps.ApproachPathTestRunner.Status.Length > 0)
@@ -128,19 +171,18 @@ public sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextDisabled("正式 KillTarget 测试（423 精英巡逻员）");
-        ImGui.TextWrapped("不依赖第7本进度：使用正式 KillTargetExecutor + 合成不可完成 threshold，验证 " +
-                          "ApproachPath、TryAcquireKillTarget、landing/engage 全流程。");
-        ImGui.BeginDisabled(Plugin.AutomationRunning || formalRunning || approachRunning
-            || Steps.FatePadTestRunner.IsRunning || Steps.NpcFlowTestRunner.IsRunning
-            || Steps.StepFlowTestRunner.IsRunning);
-        if (ImGui.Button("运行正式 KillTarget##formalkill"))
+        ImGui.TextDisabled("2. KillTargetExecutor 集成（合成目标，非 RelicNote）");
+        ImGui.TextWrapped("真实 KillTargetExecutor + AllStepsDone/按名称；验证 ApproachPath → 获取 → " +
+                          "落地/engage → 执行器本地击杀计数。它绕过了 RelicNote，所以通过不代表第7本真实 note 步骤通过；" +
+                          "真正的生产验证用第 3 项。");
+        ImGui.BeginDisabled(Plugin.AutomationRunning || busy);
+        if (ImGui.Button("运行合成 KillTarget 423##formalkill"))
             Steps.KillTargetFormalTestRunner.Start();
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(!formalRunning);
-        if (ImGui.Button("停止正式测试##formalkillstop"))
-            Steps.KillTargetFormalTestRunner.Stop();
+        if (ImGui.Button("停止合成测试##formalkillstop"))
+            Steps.KillTargetFormalTestRunner.Stop("已停止");
         ImGui.EndDisabled();
         if (Steps.KillTargetFormalTestRunner.Status.Length > 0)
         {
@@ -150,8 +192,9 @@ public sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextDisabled("重跑最后一步（真实执行器）");
-        var stepRunning = Steps.StepFlowTestRunner.IsRunning;
+        ImGui.TextDisabled("3. 真实步骤重跑（生产，唯一使用 controller 真实 objective/step）");
+        ImGui.TextWrapped("先启动自动化走到要测的步骤，再点重跑：它会停止自动化并把当前真实 StepData 交给同一个执行器。" +
+                          "合成测试不能替代这一项。");
         var activeStep = Plugin.Controller.ActiveStep;
         var activeObjective = Plugin.Controller.ActiveObjective;
         if (activeStep is null)
@@ -175,185 +218,205 @@ public sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
-        ImGui.TextDisabled("FATE 点位飞行测试");
-        ImGui.TextWrapped("每行单独测试：正式流程（以太之光传送 → 设标记 → 解析落点 → 飞行 → 落地/下坐骑）。"
-                          + "单点超时 90 秒；自动化运行中、或已有测试在跑时按钮不可用。");
-
-        var running = Steps.FatePadTestRunner.IsRunning;
-        var npcRunning = Steps.NpcFlowTestRunner.IsRunning;
-        var navActive = Steps.LocationNavigator.IsActive;
-        var busy = running || npcRunning || approachRunning || formalRunning || stepRunning || navActive;
-        var results = Steps.FatePadTestRunner.Results;
-        ImGui.BeginDisabled(!busy);
-        if (ImGui.Button("停止##debugstop"))
+        ImGui.TextDisabled("4. FATE / NPC 点位");
+        if (ImGui.BeginTabBar("debuglowertabs"))
         {
-            Steps.FatePadTestRunner.Stop();
-            Steps.NpcFlowTestRunner.Stop();
-            Steps.StepFlowTestRunner.Stop();
-            Steps.ApproachPathTestRunner.Stop();
-            Steps.KillTargetFormalTestRunner.Stop();
-            Steps.LocationNavigator.Stop();
-        }
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.TextDisabled($"共 {results.Count} 个点位（表格可滚动）");
-        if (Steps.FatePadTestRunner.Status.Length > 0)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text, running ? Yellow : Grey);
-            ImGui.TextWrapped(Steps.FatePadTestRunner.Status);
-            ImGui.PopStyleColor();
-        }
-        if (Steps.NpcFlowTestRunner.Status.Length > 0)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text, npcRunning ? Yellow : Grey);
-            ImGui.TextWrapped(Steps.NpcFlowTestRunner.Status);
-            ImGui.PopStyleColor();
-        }
-
-        if (results.Count > 0)
-        {
-            ImGui.BeginChild("fatepadresults", new Vector2(0, 300), true);
-            const ImGuiTableFlags flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg
-                | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY;
-            if (ImGui.BeginTable("fatepadtable", 8, flags))
+            if (ImGui.BeginTabItem("FATE 点位"))
             {
-                ImGui.TableSetupScrollFreeze(0, 1);
-                ImGui.TableSetupColumn("测试", ImGuiTableColumnFlags.WidthFixed, 44);
-                ImGui.TableSetupColumn("ID", ImGuiTableColumnFlags.WidthFixed, 40);
-                ImGui.TableSetupColumn("名称", ImGuiTableColumnFlags.WidthStretch);
-                ImGui.TableSetupColumn("区域", ImGuiTableColumnFlags.WidthFixed, 38);
-                ImGui.TableSetupColumn("目标 X/Z", ImGuiTableColumnFlags.WidthFixed, 96);
-                ImGui.TableSetupColumn("距离/高差", ImGuiTableColumnFlags.WidthFixed, 92);
-                ImGui.TableSetupColumn("用时", ImGuiTableColumnFlags.WidthFixed, 46);
-                ImGui.TableSetupColumn("结果", ImGuiTableColumnFlags.WidthFixed, 84);
-                ImGui.TableHeadersRow();
-
-                ImGui.BeginDisabled(busy || Plugin.AutomationRunning);
-                foreach (var e in results)
+                ImGui.TextWrapped("每行单独测试：以太之光传送 → 设标记 → 解析落点 → 飞行 → 落地/下坐骑。" +
+                                  "单点超时 90 秒；自动化运行中、或已有测试在跑时按钮不可用。");
+                var results = Steps.FatePadTestRunner.Results;
+                ImGui.BeginDisabled(!running);
+                if (ImGui.Button("停止 FATE##fatestop"))
+                    Steps.FatePadTestRunner.Stop();
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+                var arrived = results.Count(e => e.Result == Steps.FatePadTestRunner.Result.Arrived);
+                var failed = results.Count(e => e.Result is Steps.FatePadTestRunner.Result.NoFloor
+                    or Steps.FatePadTestRunner.Result.Timeout
+                    or Steps.FatePadTestRunner.Result.Unreachable);
+                ImGui.TextDisabled($"共 {results.Count}：到达 {arrived}，失败 {failed}，" +
+                                   $"未测 {results.Count - arrived - failed}");
+                if (Steps.FatePadTestRunner.Status.Length > 0)
                 {
-                    ImGui.TableNextRow();
-                    ImGui.TableNextColumn();
-                    if (ImGui.SmallButton($"测试##{e.FateId}"))
-                        Steps.FatePadTestRunner.StartSingle(e.FateId);
-                    ImGui.TableNextColumn();
-                    ImGui.Text(e.FateId.ToString());
-                    ImGui.TableNextColumn();
-                    ImGui.TextUnformatted(e.Name);
-                    ImGui.TableNextColumn();
-                    ImGui.Text(e.Territory.ToString());
-                    ImGui.TableNextColumn();
-                    if (e.HasTarget)
-                        ImGui.Text($"{e.Target.X:0.0} / {e.Target.Z:0.0}");
-                    else
-                        ImGui.TextDisabled("无坐标");
-                    ImGui.TableNextColumn();
-                    if (e.Result == Steps.FatePadTestRunner.Result.Pending)
-                        ImGui.TextDisabled("—");
-                    else
-                        ImGui.Text($"{e.Horiz:0.0} / {e.Vert:0.0}");
-                    ImGui.TableNextColumn();
-                    ImGui.Text(e.ElapsedMs > 0 ? $"{e.ElapsedMs / 1000.0:0.0}s" : "—");
-                    ImGui.TableNextColumn();
-                    var (text, color) = e.Result switch
+                    ImGui.PushStyleColor(ImGuiCol.Text, running ? Yellow : Grey);
+                    ImGui.TextWrapped(Steps.FatePadTestRunner.Status);
+                    ImGui.PopStyleColor();
+                }
+
+                if (results.Count > 0)
+                {
+                    const ImGuiTableFlags flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg
+                        | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY;
+                    if (ImGui.BeginTable("fatepadtable", 8, flags, new Vector2(0, 420)))
                     {
-                        Steps.FatePadTestRunner.Result.Arrived => ("到达", Green),
-                        Steps.FatePadTestRunner.Result.NoFloor => ("无网格", Red),
-                        Steps.FatePadTestRunner.Result.Timeout => ("超时", Yellow),
-                        Steps.FatePadTestRunner.Result.Unreachable => ("无法落地", Red),
-                        _ => ("—", Grey),
-                    };
-                    ImGui.TextColored(color, text);
-                    if (e.Note.Length > 0 && ImGui.IsItemHovered())
-                        ImGui.SetTooltip(e.Note);
+                        ImGui.TableSetupScrollFreeze(0, 1);
+                        ImGui.TableSetupColumn("操作", ImGuiTableColumnFlags.WidthFixed, 44);
+                        ImGui.TableSetupColumn("ID", ImGuiTableColumnFlags.WidthFixed, 40);
+                        ImGui.TableSetupColumn("名称", ImGuiTableColumnFlags.WidthStretch);
+                        ImGui.TableSetupColumn("区域", ImGuiTableColumnFlags.WidthFixed, 38);
+                        ImGui.TableSetupColumn("目标 X/Z", ImGuiTableColumnFlags.WidthFixed, 96);
+                        ImGui.TableSetupColumn("距离/高差", ImGuiTableColumnFlags.WidthFixed, 92);
+                        ImGui.TableSetupColumn("用时", ImGuiTableColumnFlags.WidthFixed, 46);
+                        ImGui.TableSetupColumn("结果", ImGuiTableColumnFlags.WidthFixed, 84);
+                        ImGui.TableHeadersRow();
+
+                        ImGui.BeginDisabled(busy || Plugin.AutomationRunning);
+                        foreach (var e in results)
+                        {
+                            ImGui.TableNextRow();
+                            ImGui.TableNextColumn();
+                            if (ImGui.SmallButton($"测试##{e.FateId}"))
+                                Steps.FatePadTestRunner.StartSingle(e.FateId);
+                            ImGui.TableNextColumn();
+                            ImGui.Text(e.FateId.ToString());
+                            ImGui.TableNextColumn();
+                            ImGui.TextUnformatted(e.Name);
+                            if (ImGui.IsItemHovered())
+                                ImGui.SetTooltip(e.Name);
+                            ImGui.TableNextColumn();
+                            ImGui.Text(e.Territory.ToString());
+                            ImGui.TableNextColumn();
+                            if (e.HasTarget)
+                                ImGui.Text($"{e.Target.X:0.0} / {e.Target.Z:0.0}");
+                            else
+                                ImGui.TextDisabled("无坐标");
+                            ImGui.TableNextColumn();
+                            if (e.Result == Steps.FatePadTestRunner.Result.Pending)
+                                ImGui.TextDisabled("—");
+                            else
+                                ImGui.Text($"{e.Horiz:0.0} / {e.Vert:0.0}");
+                            ImGui.TableNextColumn();
+                            ImGui.Text(e.ElapsedMs > 0 ? $"{e.ElapsedMs / 1000.0:0.0}s" : "—");
+                            ImGui.TableNextColumn();
+                            var (text, color) = e.Result switch
+                            {
+                                Steps.FatePadTestRunner.Result.Arrived => ("到达", Green),
+                                Steps.FatePadTestRunner.Result.NoFloor => ("无网格", Red),
+                                Steps.FatePadTestRunner.Result.Timeout => ("超时", Yellow),
+                                Steps.FatePadTestRunner.Result.Unreachable => ("无法落地", Red),
+                                _ => ("—", Grey),
+                            };
+                            ImGui.TextColored(color, text);
+                            if (e.Note.Length > 0 && ImGui.IsItemHovered())
+                                ImGui.SetTooltip(e.Note);
+                        }
+                        ImGui.EndDisabled();
+
+                        ImGui.EndTable();
+                    }
                 }
-                ImGui.EndDisabled();
-
-                ImGui.EndTable();
+                ImGui.EndTabItem();
             }
-            ImGui.EndChild();
-        }
-
-        ImGui.Separator();
-        ImGui.TextDisabled("需要互动的 NPC（全阶段）");
-        ImGui.TextWrapped("坐标为插件实际使用的站位/接近点；「测试」走正式流程（以太之光传送 → 走近 → 对话/菜单），"
-                          + "菜单由各阶段自己选择。理符的受理与交纳 NPC 随所选理符动态解析，不在本表。");
-
-        var npcs = Steps.NpcFlowTestRunner.Results;
-        ImGui.SameLine();
-        ImGui.TextDisabled($"共 {npcs.Count} 个（表格可滚动）");
-        ImGui.BeginChild("npcdirectory", new Vector2(0, 230), true);
-        var npcBlocked = busy || Plugin.AutomationRunning;
-        if (ImGui.BeginTable("npcdirectorytable", 9,
-                ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY))
-        {
-            ImGui.TableSetupScrollFreeze(0, 1);
-            ImGui.TableSetupColumn("测试/寻路", ImGuiTableColumnFlags.WidthFixed, 64);
-            ImGui.TableSetupColumn("阶段/用途", ImGuiTableColumnFlags.WidthFixed, 170);
-            ImGui.TableSetupColumn("NPC", ImGuiTableColumnFlags.WidthFixed, 110);
-            ImGui.TableSetupColumn("地点", ImGuiTableColumnFlags.WidthStretch);
-            ImGui.TableSetupColumn("区域", ImGuiTableColumnFlags.WidthFixed, 38);
-            ImGui.TableSetupColumn("坐标 X/Z", ImGuiTableColumnFlags.WidthFixed, 104);
-            ImGui.TableSetupColumn("距离/高差", ImGuiTableColumnFlags.WidthFixed, 84);
-            ImGui.TableSetupColumn("用时", ImGuiTableColumnFlags.WidthFixed, 48);
-            ImGui.TableSetupColumn("结果", ImGuiTableColumnFlags.WidthFixed, 90);
-            ImGui.TableHeadersRow();
-
-            for (var i = 0; i < npcs.Count; i++)
+            if (ImGui.BeginTabItem("NPC 目录"))
             {
-                var e = npcs[i];
-                var n = e.Npc;
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.BeginDisabled(npcBlocked);
-                var npcButton = n.DataId != 0 ? $"测试##npc{i}" : $"寻路##npc{i}";
-                if (ImGui.SmallButton(npcButton))
-                {
-                    if (n.DataId != 0)
-                        Steps.NpcFlowTestRunner.Start(i);
-                    else
-                        Steps.LocationNavigator.GoWorld(n.Territory, n.Position);
-                }
-                if (n.DataId == 0 && ImGui.IsItemHovered())
-                    ImGui.SetTooltip("NPC id 未解析，只能寻路。");
+                ImGui.TextWrapped("坐标为插件实际使用的站位/接近点；「测试」走正式流程（以太之光传送 → 走近 → 对话/菜单），" +
+                                  "菜单由各阶段自己选择。理符的受理与交纳 NPC 随所选理符动态解析，不在本表。");
+                var npcs = Steps.NpcFlowTestRunner.Results;
+                ImGui.BeginDisabled(!npcRunning);
+                if (ImGui.Button("停止 NPC##npcstop"))
+                    Steps.NpcFlowTestRunner.Stop();
                 ImGui.EndDisabled();
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(n.Stage);
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(n.Name);
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(n.Place);
-                ImGui.TableNextColumn();
-                ImGui.Text(n.Territory.ToString());
-                ImGui.TableNextColumn();
-                ImGui.Text($"{n.Position.X:0.0} / {n.Position.Z:0.0}");
-                ImGui.TableNextColumn();
-                if (e.Result is Steps.NpcFlowTestRunner.Result.Pending or Steps.NpcFlowTestRunner.Result.NoStep)
-                    ImGui.TextDisabled("—");
-                else
-                    ImGui.Text($"{e.Horiz:0.0} / {e.Vert:0.0}");
-                ImGui.TableNextColumn();
-                ImGui.Text(e.ElapsedMs > 0 ? $"{e.ElapsedMs / 1000.0:0.0}s" : "—");
-                ImGui.TableNextColumn();
-                var (text, color) = e.Result switch
+                ImGui.SameLine();
+                var npcDone = npcs.Count(e => e.Result == Steps.NpcFlowTestRunner.Result.Complete);
+                var npcFailed = npcs.Count(e => e.Result is Steps.NpcFlowTestRunner.Result.Failed
+                    or Steps.NpcFlowTestRunner.Result.Timeout);
+                ImGui.TextDisabled($"共 {npcs.Count}：完成 {npcDone}，失败 {npcFailed}，" +
+                                   $"未测 {npcs.Count - npcDone - npcFailed}");
+                if (Steps.NpcFlowTestRunner.Status.Length > 0)
                 {
-                    Steps.NpcFlowTestRunner.Result.Complete => ("完成", Green),
-                    Steps.NpcFlowTestRunner.Result.Failed => ("失败", Red),
-                    Steps.NpcFlowTestRunner.Result.Timeout => ("超时", Yellow),
-                    Steps.NpcFlowTestRunner.Result.NoStep => ("无步骤", Grey),
-                    _ => ("—", Grey),
-                };
-                ImGui.TextColored(color, text);
-                if (e.Note.Length > 0 && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(e.Note);
+                    ImGui.PushStyleColor(ImGuiCol.Text, npcRunning ? Yellow : Grey);
+                    ImGui.TextWrapped(Steps.NpcFlowTestRunner.Status);
+                    ImGui.PopStyleColor();
+                }
+
+                var npcBlocked = busy || Plugin.AutomationRunning;
+                if (ImGui.BeginTable("npcdirectorytable", 9,
+                        ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable
+                        | ImGuiTableFlags.ScrollY, new Vector2(0, 420)))
+                {
+                    ImGui.TableSetupScrollFreeze(0, 1);
+                    ImGui.TableSetupColumn("操作", ImGuiTableColumnFlags.WidthFixed, 44);
+                    ImGui.TableSetupColumn("阶段/用途", ImGuiTableColumnFlags.WidthFixed, 150);
+                    ImGui.TableSetupColumn("NPC", ImGuiTableColumnFlags.WidthFixed, 100);
+                    ImGui.TableSetupColumn("地点", ImGuiTableColumnFlags.WidthStretch);
+                    ImGui.TableSetupColumn("区域", ImGuiTableColumnFlags.WidthFixed, 38);
+                    ImGui.TableSetupColumn("坐标 X/Z", ImGuiTableColumnFlags.WidthFixed, 100);
+                    ImGui.TableSetupColumn("距离/高差", ImGuiTableColumnFlags.WidthFixed, 84);
+                    ImGui.TableSetupColumn("用时", ImGuiTableColumnFlags.WidthFixed, 48);
+                    ImGui.TableSetupColumn("结果", ImGuiTableColumnFlags.WidthFixed, 84);
+                    ImGui.TableHeadersRow();
+
+                    for (var i = 0; i < npcs.Count; i++)
+                    {
+                        var e = npcs[i];
+                        var n = e.Npc;
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn();
+                        ImGui.BeginDisabled(npcBlocked);
+                        var npcButton = n.DataId != 0 ? $"测试##npc{i}" : $"寻路##npc{i}";
+                        if (ImGui.SmallButton(npcButton))
+                        {
+                            if (n.DataId != 0)
+                                Steps.NpcFlowTestRunner.Start(i);
+                            else
+                                Steps.LocationNavigator.GoWorld(n.Territory, n.Position);
+                        }
+                        if (n.DataId == 0 && ImGui.IsItemHovered())
+                            ImGui.SetTooltip("NPC id 未解析，只能寻路。");
+                        ImGui.EndDisabled();
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(n.Stage);
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip(n.Stage);
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(n.Name);
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(n.Place);
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip(n.Place);
+                        ImGui.TableNextColumn();
+                        ImGui.Text(n.Territory.ToString());
+                        ImGui.TableNextColumn();
+                        ImGui.Text($"{n.Position.X:0.0} / {n.Position.Z:0.0}");
+                        ImGui.TableNextColumn();
+                        if (e.Result is Steps.NpcFlowTestRunner.Result.Pending or Steps.NpcFlowTestRunner.Result.NoStep)
+                            ImGui.TextDisabled("—");
+                        else
+                            ImGui.Text($"{e.Horiz:0.0} / {e.Vert:0.0}");
+                        ImGui.TableNextColumn();
+                        ImGui.Text(e.ElapsedMs > 0 ? $"{e.ElapsedMs / 1000.0:0.0}s" : "—");
+                        ImGui.TableNextColumn();
+                        var (text, color) = e.Result switch
+                        {
+                            Steps.NpcFlowTestRunner.Result.Complete => ("完成", Green),
+                            Steps.NpcFlowTestRunner.Result.Failed => ("失败", Red),
+                            Steps.NpcFlowTestRunner.Result.Timeout => ("超时", Yellow),
+                            Steps.NpcFlowTestRunner.Result.NoStep => ("无步骤", Grey),
+                            _ => ("—", Grey),
+                        };
+                        ImGui.TextColored(color, text);
+                        if (e.Note.Length > 0 && ImGui.IsItemHovered())
+                            ImGui.SetTooltip(e.Note);
+                    }
+
+                    ImGui.EndTable();
+                }
+                ImGui.EndTabItem();
             }
 
-            ImGui.EndTable();
+            ImGui.EndTabBar();
         }
-        ImGui.EndChild();
 
-        // Diagnostics live here rather than in 设置: they only matter to a tester.
-        ImGui.Separator();
-        ImGui.TextDisabled("诊断");
+        ImGui.EndChild();
+    }
+
+    // Diagnostics are a tester utility, not a debug test: independent tab at the top, so they do
+    // not get buried under the FATE/NPC tables and are reachable without starting any test.
+    private void DrawDiagnostics()
+    {
+        ImGui.TextDisabled("调试日志与诊断包");
+        ImGui.TextWrapped("独立于调试测试：开启后会写 trace；打包生成到桌面，包含当前 trace 与轮转后的 .1。");
         Checkbox("启用调试日志", _config.EnableDebugLog, v =>
         {
             _config.EnableDebugLog = v;
@@ -377,10 +440,7 @@ public sealed class ConfigWindow : Window
             ImGui.TextWrapped(Diagnostics.DiagnosticsPack.StatusText);
             ImGui.PopStyleColor();
         }
-
-        ImGui.EndChild();
     }
-
     private void DrawSettings()
     {
         ImGui.TextDisabled("要制作多少把古武");
@@ -562,6 +622,7 @@ public sealed class ConfigWindow : Window
             _config.AutoSwapIfritBurstRotation, v => _config.AutoSwapIfritBurstRotation = v);
         Ui.Tooltip("需要捆绑了 'Ifrit EX Burst' 循环的自定义 Rotation Solver 版本；" +
             "官方插件会忽略此设置。\n\n" +
+            "这是 ACR（自定义循环），必须编入自定义 RSR 分发，因此与 RSR 版本绑定。" +
             "启用后，进入副本时会切换到你这个职业的爆发循环（针对古武单人解除限制" +
             "击杀调校），离开时恢复你自己的循环选择。如果你在副本内另选了其他循环，" +
             "Relicable 本次不会干预。");

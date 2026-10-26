@@ -35,6 +35,13 @@ public static class ApproachAreas
             }),
     };
 
+    // The red-circle cave area is cut by a horizontal line at the cave mouth. Everything south
+    // of that line inside the circle is outside the cave for FATE purposes (e.g. FATE 599
+    // "土神的召唤者" at z=-512.37). The line sits at world Z=-529 (map Y≈10.9): north of it are
+    // the real cave FATEs 597 (z=-753.87) and 700 (z=-776.26). This cut is FATE-only; book
+    // monsters and coffers keep the full area.
+    private const float CaveFateSouthLimitWorldZ = -529f;
+
     // Returns a copy of the ground approach path when the target's authored point falls inside an
     // authored area, or null when the target needs no special approach.
     public static List<Vector3>? PathFor(uint territory, Vector3? position)
@@ -53,5 +60,14 @@ public static class ApproachAreas
             return new List<Vector3>(area.Path);
         }
         return null;
+    }
+
+    // True only for FATE centers that are inside the cave circle AND north of the mouth cut.
+    // Kept separate from PathFor so book monsters and coffers can still use the full route.
+    public static bool IsInsideCaveFateArea(uint territory, Vector3 position)
+    {
+        if (PathFor(territory, position) is null)
+            return false;
+        return territory != 180 || position.Z <= CaveFateSouthLimitWorldZ;
     }
 }

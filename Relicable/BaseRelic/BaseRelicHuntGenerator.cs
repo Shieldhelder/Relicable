@@ -194,6 +194,7 @@ public static class BaseRelicHuntGenerator
             // job's coffer from the other job's identically-named one in the same stronghold.
             TargetDataId = coffer.DataId,
             Position = bwAnchor,
+            ApproachPath = ApproachAreas.PathFor(bwTerritory, bwAnchor),
         });
         result.Add(BuildStartObjective(job, 1, "broken-weapon",
             $"{RelicJobs.DisplayName(job)}：取回破损的 {data.RelicWeaponName}（{bw.Label}）",
@@ -398,6 +399,8 @@ public static class BaseRelicHuntGenerator
         foreach (var mob in data.Beastmen)
             total += mob.Count;
 
+        var huntPosition = MapCoords.MapToWorld(territory, data.BeastmenHunt.MapX, data.BeastmenHunt.MapY,
+            data.BeastmenHunt.MapZ);
         steps.Add(new StepData
         {
             Type = StepType.KillTarget,
@@ -410,8 +413,8 @@ public static class BaseRelicHuntGenerator
             // once there is one place to travel to, and the executor's outward search covers the
             // spread from there (the per-type coordinates only ever differed by a few yalms inside
             // the same camp anyway).
-            Position = MapCoords.MapToWorld(territory, data.BeastmenHunt.MapX, data.BeastmenHunt.MapY,
-                data.BeastmenHunt.MapZ),
+            Position = huntPosition,
+            ApproachPath = ApproachAreas.PathFor(territory, huntPosition),
             UseQuestKillCounter = true,
             QuestCounterTarget = total,
         });

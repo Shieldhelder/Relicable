@@ -27,9 +27,9 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- Bumped by 0.0.0.1 each change so the dev plugin shows the update.
          Release history lives in CHANGELOG.md, not in this file. -->
-    <Version>1.6.0.1</Version>
-    <AssemblyVersion>1.6.0.1</AssemblyVersion>
-    <FileVersion>1.6.0.1</FileVersion>
+    <Version>1.6.0.5</Version>
+    <AssemblyVersion>1.6.0.5</AssemblyVersion>
+    <FileVersion>1.6.0.5</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(DalamudLibPath)' == ''">
@@ -109,5 +109,6 @@
   </Target>
 
 </Project>
+
 
 

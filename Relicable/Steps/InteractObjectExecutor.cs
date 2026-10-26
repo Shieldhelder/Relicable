@@ -79,6 +79,7 @@ public sealed class InteractObjectExecutor : ITaskExecutor
     private bool _warnedUntargetable; // the "in range but nothing targetable" warning has been said once
     private long _navIdleSince;    // when vnavmesh last went idle (0 = it is moving/pathing)
     private Vector3? _resolvedAnchor; // a map-derived (Y=0) anchor snapped to a landable floor, cached
+    private readonly ApproachPathDriver _caveApproach = new();
 
     public void Start(StepData step, ExecutionContext ctx)
     {
@@ -97,6 +98,7 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         _warnedUntargetable = false;
         _navIdleSince = 0;
         _resolvedAnchor = null;
+        _caveApproach.Reset();
         // Force the next rotation-mode dispatch to actually re-send. The combat backend is
         // edge-triggered on its last-sent state, so a backend left "off" by the previous step
         // would otherwise edge-SUPPRESS this step's self-defense EnableAuto and never engage the
@@ -228,6 +230,27 @@ public sealed class InteractObjectExecutor : ITaskExecutor
             _navIdleSince = 0; // the fight halted vnav; do not count that as its best effort
         }
 
+        if (step.ApproachPath is { Count: > 0 } caveRoute && !_caveApproach.Done)
+        {
+            var meNow = Plugin.ObjectTable.LocalPlayer?.Position ?? step.Position ?? default;
+            var alreadyInCave = Relicable.Data.ApproachAreas.PathFor(
+                (uint)Plugin.ClientState.TerritoryType, meNow) is not null;
+
+            if (_caveApproach.IsActive || !alreadyInCave)
+            {
+                if (!_caveApproach.Tick(ctx, caveRoute, meNow, "InteractObject"))
+                    return ExecutorStatus.InProgress;
+
+                if (_caveApproach.Failed)
+                    DebugLog.Warn($"InteractObject: cave approach failed " +
+                        $"({_caveApproach.Failure}); continuing on the ground.");
+            }
+            else
+            {
+                _caveApproach.Reset();
+            }
+        }
+
         // 3) The object is gone, or is spent (it was targetable and no longer is), AFTER we
         //    fired at it. Both mean the interaction landed and the object consumed itself --
         //    some quest objects despawn, some just go inert, and neither necessarily leaves an
@@ -315,7 +338,7 @@ public sealed class InteractObjectExecutor : ITaskExecutor
             // Do NOT pick the fly flag from the distance: a threshold pick flips it every tick
             // and makes vnav hover in place (NpcInteractor.cs:164-166). Keep flying only if we
             // already are; the land block above brings us down.
-            ctx.Navmesh.MoveCloseTo(obj.Position, Plugin.Condition[ConditionFlag.InFlight], ApproachStop);
+            ctx.Navmesh.MoveCloseTo(obj.Position, FlyForObjectFinal(step), ApproachStop);
             if (now - _lastDiag > DiagMs)
             {
                 _lastDiag = now;
@@ -393,6 +416,13 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         return ctx.Navmesh.PointOnFloor(probe, allowUnreachable: false, 3f) ?? p;
     }
 
+    private static bool FlyForObject(StepData step, ExecutionContext ctx)
+        => step.ApproachPath is not { Count: > 0 } && Flight.Allowed(ctx);
+
+    private static bool FlyForObjectFinal(StepData step)
+        => step.ApproachPath is not { Count: > 0 }
+           && Plugin.Condition[ConditionFlag.InFlight];
+
     private void TravelToAnchor(StepData step, ExecutionContext ctx)
     {
         if (step.Position is not { } ap)
@@ -413,7 +443,7 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         var me = Plugin.ObjectTable.LocalPlayer?.Position ?? ap;
         var d = Vector3.Distance(me, ap);
         Combat.Mount.EnsureMounted(ctx, d);
-        ctx.Navmesh.MoveCloseTo(ap, Flight.Allowed(ctx), step.StopDistance);
+        ctx.Navmesh.MoveCloseTo(ap, FlyForObject(step, ctx), step.StopDistance);
         if (Environment.TickCount64 - _lastDiag > DiagMs)
         {
             _lastDiag = Environment.TickCount64;
@@ -444,6 +474,7 @@ public sealed class InteractObjectExecutor : ITaskExecutor
         // enabled.
         ctx.Navmesh.Stop();
         ctx.Rotation.Disable();
+        _caveApproach.Reset();
         // Under the RSR backend the fight phase may have handed BossMod Reborn a separate avoidance
         // preset; release it (no-op under the BossMod Reborn backend). Matches KillTargetExecutor.
         Combat.CombatAssist.Disengage(ctx);

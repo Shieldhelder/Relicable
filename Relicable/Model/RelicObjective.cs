@@ -26,6 +26,7 @@ public enum CompletionKind
     // to Jalzahn for the Novus enhancement.
     SphereScrollFull,
     NovusUpgraded,  // the Animus -> Novus enhancement is done: the equipped weapon has reached the Novus tier
+    NexusSoulglazed,
     NexusUpgraded,  // the Novus -> Nexus upgrade is done: the equipped weapon has reached the Nexus tier
     ZenithTraded,   // the Furnace trade is done: the weapon in the hands is a "<base> Zenith" form. Read off
                     // the EQUIPPED weapon, not "no bare relic held", so an alt job's parked base relic in the

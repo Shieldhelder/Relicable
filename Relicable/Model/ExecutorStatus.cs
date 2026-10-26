@@ -12,4 +12,5 @@ public enum ExecutorStatus
     // so the run does not idle forever on one dead FATE. Unlike Failed, this does
     // not count toward the failure backoff.
     Rotate,
+    ManualStop,
 }

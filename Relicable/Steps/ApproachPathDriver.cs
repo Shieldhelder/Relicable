@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Game.ClientState.Conditions;
 using Relicable.Diagnostics;
 using Relicable.Model;
 
@@ -20,6 +21,7 @@ internal sealed class ApproachPathDriver
     private const float ArriveRange = 5f;
     private const long EntryTimeoutMs = 60_000;
     private const long PathTimeoutMs = 60_000;
+    // After the route ends, wait this long for the mount to settle on the ground.
     private const long LandWaitMs = 10_000;
 
     private bool _done;
@@ -31,6 +33,7 @@ internal sealed class ApproachPathDriver
     private long _lastEntryLog;
 
     public bool Done => _done;
+    public bool IsActive => !_done && (_started || _entrySince != 0);
     public bool Failed { get; private set; }
     public string Failure { get; private set; } = string.Empty;
 
@@ -47,11 +50,17 @@ internal sealed class ApproachPathDriver
         Failure = string.Empty;
     }
 
-    // Target acquired or the step is stopping: don't let a Path.MoveTo list keep moving us.
+    // Target acquired or the step is stopping: don't let a Path.MoveTo list -- or the entry
+    // MoveCloseTo leg -- keep moving us. This is also called before a step is stopped, when
+    // _started may still be false but the entry leg is running.
     public void MarkDone(ExecutionContext ctx, string owner)
     {
-        if (_started)
-            ctx.Navmesh.Stop();
+        if (_done)
+            return;
+        ctx.Navmesh.Stop();
+        // A target that loads while P1 is landing cancels the approach; the landing session must be
+        // cancelled with it, or its GaveUp/Goal state leaks into the next landing attempt.
+        ctx.Landing.Reset();
         _started = false;
         _done = true;
         Failed = false;
@@ -79,7 +88,7 @@ internal sealed class ApproachPathDriver
                 _entrySince = now;
             if (now - _entrySince > EntryTimeoutMs)
             {
-                Fail(owner, $"timed out travelling to approach entry P1 ({toEntry:0}y)");
+                Fail(ctx, owner, $"timed out travelling to approach entry P1 ({toEntry:0}y)");
                 return true;
             }
             if (ctx.Navmesh.PathfindInProgress() || ctx.Navmesh.IsRunning())
@@ -107,11 +116,15 @@ internal sealed class ApproachPathDriver
                 ctx.Navmesh.Stop();
                 return false;
             }
-            if (!Combat.Mount.IsLandedMounted() && !Combat.Mount.IsGrounded()
-                && !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted])
-            {
+            // A mounted character IS the valid starting state for a ground Path.MoveTo, including
+            // while in flight: the live trace shows the P1-P3 route itself descends the mount and
+            // reaches P3 on foot. Do NOT require a separate landing/dismount here. The previous
+            // EnsureGrounded gate got stuck flying at <70.8,58.0,-511> because its pad was only
+            // 4.2y away and 2.4y below; vnav kept queuing a fly-to without moving.
+            //
+            // Only wait when the character is neither grounded nor mounted (falling / unmounting).
+            if (!Combat.Mount.IsGrounded() && !Plugin.Condition[ConditionFlag.Mounted])
                 return false;
-            }
 
             var route = RemainingApproach(path, me);
             if (route.Count == 0)
@@ -125,7 +138,7 @@ internal sealed class ApproachPathDriver
             ctx.Navmesh.Stop();
             if (!ctx.Navmesh.MovePath(route, fly: false))
             {
-                Fail(owner, "Path.MoveTo unavailable");
+                Fail(ctx, owner, "Path.MoveTo unavailable");
                 return true;
             }
 
@@ -142,7 +155,7 @@ internal sealed class ApproachPathDriver
             if (now - _startedAt > PathTimeoutMs)
             {
                 ctx.Navmesh.Stop();
-                Fail(owner, $"Path.MoveTo still running after {PathTimeoutMs / 1000}s");
+                Fail(ctx, owner, $"Path.MoveTo still running after {PathTimeoutMs / 1000}s");
                 return true;
             }
             return false;
@@ -155,7 +168,7 @@ internal sealed class ApproachPathDriver
         var toEnd = Vector3.Distance(cur, last);
         if (toEnd > ArriveRange)
         {
-            Fail(owner, $"Path.MoveTo ended {toEnd:0}y short of P{path.Count} at {Vec(cur)}");
+            Fail(ctx, owner, $"Path.MoveTo ended {toEnd:0}y short of P{path.Count} at {Vec(cur)}");
             return true;
         }
 
@@ -165,7 +178,7 @@ internal sealed class ApproachPathDriver
                 _endedAt = now;
             if (now - _endedAt > LandWaitMs)
             {
-                Fail(owner, "route finished but player is still airborne");
+                Fail(ctx, owner, "route finished but player is still airborne");
                 return true;
             }
             return false;
@@ -178,8 +191,14 @@ internal sealed class ApproachPathDriver
         return true;
     }
 
-    private void Fail(string owner, string reason)
+    private void Fail(ExecutionContext ctx, string owner, string reason)
     {
+        // The entry leg uses MoveCloseTo, so a failure before _started still owns navigation.
+        // Stop it here; the debug runner relies on Fail() being self-contained. Also clear the
+        // landing session: a GaveUp session still holding P1 would make the next attempt return
+        // Unreachable immediately instead of actually retrying.
+        ctx.Navmesh.Stop();
+        ctx.Landing.Reset();
         Failed = true;
         Failure = reason;
         _done = true;

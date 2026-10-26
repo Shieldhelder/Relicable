@@ -59,6 +59,8 @@ public sealed class NexusUpgradeExecutor : JalzahnUpgradeExecutorBase
     protected override void OnStop(ExecutionContext ctx)
     {
         var job = BaseRelicState.ActiveRelicJob();
+        if (GameState.HeldRelicPieceCount(RelicStage.Nexus) > 0)
+            NexusSoulglazeGate.Forget(job);
         var equipped = 0;
         for (ushort s = 0; s < 2; s++)
         {

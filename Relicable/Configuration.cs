@@ -118,8 +118,11 @@ public sealed class Configuration : IPluginConfiguration
     // why pluginConfigs\RotationSolver\Rotations\*.dll is never read. On the official plugin the
     // "Ifrit EX Burst" rotations therefore cannot exist, and this setting can only ever be a no-op.
     // It is useful only to someone running a RotationSolver build with RelicBurstRotations compiled
-    // in -- see the deployment note at the top of RelicBurstRotations\IfritExBurst.cs. Turning it on
-    // without that build changes nothing and reports why in /relic config.
+    // in -- see the deployment note at the top of RelicBurstRotations\IfritExBurst.cs. This is an
+    // ACR (custom rotation): it must ship inside a custom RSR distribution and is therefore tied
+    // to the RSR build/version. Relicable matches the known Type.FullName first, then the stable
+    // "Ifrit EX Burst (...)" display name so a re-namespaced custom build still works. Turning it
+    // on without that build changes nothing and reports why in /relic config.
     public bool AutoSwapIfritBurstRotation { get; set; } = false;
 
     // Pin RSR's hostile targeting to LowMaxHP while inside the Bowl of Embers (Extreme), so Ifrit's

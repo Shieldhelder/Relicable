@@ -111,6 +111,8 @@ public sealed class NovusUpgradeExecutor : JalzahnUpgradeExecutorBase
         // melding work from an unknown state instead of inheriting a stale "full".
         if (GameState.EquippedRelicStage() >= RelicStage.Novus)
         {
+            if (GameState.HeldRelicPieceCount(RelicStage.Novus) > 0)
+                NexusSoulglazeGate.Forget(BaseRelicState.ActiveRelicJob());
             NovusScrollState.Clear(ctx.Config, () => Plugin.PluginInterface.SavePluginConfig(ctx.Config));
 
             // Paladin carries TWO relic pieces (Curtana + Holy Shield) with a scroll each, so the

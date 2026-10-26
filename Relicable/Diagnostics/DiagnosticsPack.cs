@@ -138,6 +138,12 @@ internal static class DiagnosticsPack
                     CopyOne(tracePath, Path.Combine(tempRoot, "app", "logs", "relicable-trace.log"), manifest);
                 else
                     manifest.Add(("跳过(无trace文件)", -1, -1, "app/logs/relicable-trace.log", string.Empty));
+
+                // The live trace rotates to .1 at 8MB; include the previous part too, otherwise a
+                // long debug session loses exactly the lines that led up to the rotation.
+                var previousTracePath = tracePath + ".1";
+                if (!string.IsNullOrEmpty(tracePath) && File.Exists(previousTracePath))
+                    CopyOne(previousTracePath, Path.Combine(tempRoot, "app", "logs", "relicable-trace.log.1"), manifest);
             }
             else
             {

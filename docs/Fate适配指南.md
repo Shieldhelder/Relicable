@@ -1,6 +1,6 @@
 # FATE 适配指南
 
-> 版本：1.6.0.1　整理时间：2026-10-24
+> 版本：1.6.0.3　整理时间：2026-10-24
 >
 > 适用：国服客户端；代码事实源是 `BraveBookPositions`、`ParticipateFateExecutor`、
 > `RelicNoteDataGenerator`。本文只记录适配方法，不复制全量 FATE 表。

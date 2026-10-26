@@ -69,7 +69,9 @@ public static class NovusData
 
             foreach (var ev in Plugin.DataManager.GetExcelSheet<EventItem>())
             {
-                var n = ev.Name.ExtractText();
+                // EventItem.Name is null for the relic maps (confirmed in CN: row 2001223 has
+                // Singular = 星光变石地图 and Name = null). Resolve from Singular, not Name.
+                var n = ev.Singular.ExtractText();
                 if (_mysMapKey == 0 && Eq(n, "神秘地图")) _mysMapKey = ev.RowId;
                 else if (_alexMapKey == 0 && Eq(n, "星光变石地图")) _alexMapKey = ev.RowId;
             }
@@ -90,6 +92,13 @@ public static class NovusData
                     break;
                 }
             }
+
+            // Stable fallbacks from AutoTreasureHunt/CN game data. The map Key Item is an
+            // EventItem whose Name is null; if Singular lookup changes with a locale update, these
+            // keep the deciphered map countable instead of silently reading zero.
+            if (_alexandrite == 0) _alexandrite = 7883;
+            if (_mysMapItem == 0) _mysMapItem = 7884;
+            if (_alexMapKey == 0) _alexMapKey = 2001223;
 
             // Auriana's approach spot is the exact vnav world position (see AurianaApproachWorld).
             _aurianaApproach = AurianaApproachWorld;

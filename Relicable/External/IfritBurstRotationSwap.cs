@@ -13,11 +13,12 @@ namespace Relicable.External;
 //      Ifrit. It is a no-op before nails spawn, since Ifrit is then the only hostile.
 //
 //   2. ROTATION (RsrRotationOverride, OFF by default). Points RSR at the job's purpose-built
-//      "Ifrit EX Burst (<ABBR>)" rotation. This one CANNOT work on the official plugin: RSR
-//      7.5.1.17 loads rotations only from its own assembly, so unless the user is running a
-//      RotationSolver build with RelicBurstRotations compiled in, the rotations do not exist. That
-//      is a legitimate setup, so the feature stays -- but it defaults off and reports its state
-//      through LastStatus instead of failing quietly.
+//      "Ifrit EX Burst (<ABBR>)" rotation. ACR (custom rotation) is not an RSR-supported external
+//      artifact: it must be compiled into a custom RotationSolver distribution, so it is tied to
+//      the RSR version. This one CANNOT work on the official plugin. That is a legitimate setup,
+//      so the feature stays -- but it defaults off and reports its state through LastStatus
+//      instead of failing quietly. Type.FullName is the primary match; the stable display name
+//      "Ifrit EX Burst (...)" is the fallback for a re-namespaced custom build.
 //
 // Polled from the framework tick rather than hooked to TerritoryChanged on purpose:
 //   * RSR's rotations are not loaded yet at zone-in (RotationUpdater.GetRotations returns an
@@ -41,23 +42,28 @@ public sealed class IfritBurstRotationSwap
 
     private const int RetryDelayMs = 5000;
 
-    // ClassJob row id -> Type.FullName of that job's burst rotation (RelicBurstRotations).
+    // ClassJob row id -> the job's ACR (custom rotation). FullName is the known type in this
+    // distribution; DisplayName is the stable contract. ACRs must be compiled into a custom
+    // RotationSolver distribution, so their presence is tied to the RSR build/version, but the
+    // display name lets a re-namespaced build still match.
+    private readonly record struct BurstRotation(string FullName, string DisplayName);
+
     // JOB rows only: a base class (Gladiator, Marauder, ...) has no relic rotation, and only
     // these ten jobs have an ARR Zodiac relic at all, so everything else no-ops. Ids match
     // Model.RelicJobs' verified ClassJob mapping.
-    private static readonly IReadOnlyDictionary<uint, string> BurstRotationByClassJobId =
-        new Dictionary<uint, string>
+    private static readonly IReadOnlyDictionary<uint, BurstRotation> BurstRotationByClassJobId =
+        new Dictionary<uint, BurstRotation>
         {
-            [19] = "RelicBurstRotations.Rotations.PLD_IfritEX", // Paladin
-            [21] = "RelicBurstRotations.Rotations.WAR_IfritEX", // Warrior
-            [20] = "RelicBurstRotations.Rotations.MNK_IfritEX", // Monk
-            [22] = "RelicBurstRotations.Rotations.DRG_IfritEX", // Dragoon
-            [30] = "RelicBurstRotations.Rotations.NIN_IfritEX", // Ninja
-            [23] = "RelicBurstRotations.Rotations.BRD_IfritEX", // Bard
-            [24] = "RelicBurstRotations.Rotations.WHM_IfritEX", // White Mage
-            [25] = "RelicBurstRotations.Rotations.BLM_IfritEX", // Black Mage
-            [27] = "RelicBurstRotations.Rotations.SMN_IfritEX", // Summoner
-            [28] = "RelicBurstRotations.Rotations.SCH_IfritEX", // Scholar
+            [19] = new("RelicBurstRotations.Rotations.PLD_IfritEX", "Ifrit EX Burst (PLD)"),
+            [21] = new("RelicBurstRotations.Rotations.WAR_IfritEX", "Ifrit EX Burst (WAR)"),
+            [20] = new("RelicBurstRotations.Rotations.MNK_IfritEX", "Ifrit EX Burst (MNK)"),
+            [22] = new("RelicBurstRotations.Rotations.DRG_IfritEX", "Ifrit EX Burst (DRG)"),
+            [30] = new("RelicBurstRotations.Rotations.NIN_IfritEX", "Ifrit EX Burst (NIN)"),
+            [23] = new("RelicBurstRotations.Rotations.BRD_IfritEX", "Ifrit EX Burst (BRD)"),
+            [24] = new("RelicBurstRotations.Rotations.WHM_IfritEX", "Ifrit EX Burst (WHM)"),
+            [25] = new("RelicBurstRotations.Rotations.BLM_IfritEX", "Ifrit EX Burst (BLM)"),
+            [27] = new("RelicBurstRotations.Rotations.SMN_IfritEX", "Ifrit EX Burst (SMN)"),
+            [28] = new("RelicBurstRotations.Rotations.SCH_IfritEX", "Ifrit EX Burst (SCH)"),
         };
 
     private readonly Configuration _config;
@@ -69,13 +75,17 @@ public sealed class IfritBurstRotationSwap
     // burst rotation was already the user's own selection. NEVER trusted on its own -- Tick
     // re-reads RSR's live choice before deciding there is nothing to do.
     private uint _appliedForJob;
+    private string _appliedFullName = string.Empty;
 
     // Set when the user picked a different rotation themselves while we held the override. We then
     // stay out of the way until they leave the duty, instead of fighting their choice every tick.
     private bool _userTookOver;
 
     private long _nextAttemptTicks;
+    private long _nextCapabilityCheckTicks;
     private bool _recovered;
+    private uint _capabilityJob;
+    private string _capabilityVersion = string.Empty;
 
     public IfritBurstRotationSwap(Configuration config, RsrRotationOverride rotationOverride,
         RsrTargetingOverride targetingOverride)
@@ -93,6 +103,20 @@ public sealed class IfritBurstRotationSwap
 
     /// <summary>True when <see cref="LastStatus"/> describes a problem rather than a success.</summary>
     public bool LastStatusIsError { get; private set; }
+
+    // Read-only diagnostic for the debug tab. Lists the current job's loaded RSR rotations and
+    // whether this fork's Ifrit EX Burst type is present. It never applies or restores anything.
+    public string ProbeCurrentJobRotations()
+    {
+        var job = Steps.GameState.ActiveClassJobId();
+        if (job == 0)
+            return "当前没有角色/职业，无法检测 RSR 循环。";
+        BurstRotationByClassJobId.TryGetValue(job, out var expected);
+        return $"Relicable AutoSwap：{(_config.AutoSwapIfritBurstRotation ? "开启" : "关闭")}\n" +
+               $"当前 Territory：{Plugin.ClientState.TerritoryType}\n" +
+               $"LastStatus：{LastStatus ?? "(无)"}\n" +
+               _override.ProbeRotations(job, expected.FullName, expected.DisplayName);
+    }
 
     public void Tick()
     {
@@ -120,6 +144,9 @@ public sealed class IfritBurstRotationSwap
         if (!_config.AutoSwapIfritBurstRotation)
         {
             // Turned off while it was applied: hand the user's choice back immediately.
+            _capabilityJob = 0;
+            _capabilityVersion = string.Empty;
+            _nextCapabilityCheckTicks = 0;
             if (_appliedForJob != 0 || _override.Active)
                 RestoreThrottled();
             else
@@ -131,19 +158,34 @@ public sealed class IfritBurstRotationSwap
         if (job == 0)
             return; // zoning / not logged in -- decide nothing on a missing player
 
-        string? rotation = null;
-        if (inDuty)
-            BurstRotationByClassJobId.TryGetValue(job, out rotation);
+        CheckCapability(job);
 
-        if (rotation == null)
+        BurstRotation? burst = null;
+        if (inDuty && BurstRotationByClassJobId.TryGetValue(job, out var found))
+            burst = found;
+
+        if (!burst.HasValue)
         {
             // Outside the duty, or a job with no burst rotation (including a base class).
             if (_appliedForJob != 0 || _override.Active)
+            {
                 RestoreThrottled();
+            }
+            else if (!inDuty
+                     && _capabilityJob == job
+                     && string.Equals(_capabilityVersion, _override.RsrAssemblyVersion ?? string.Empty,
+                         StringComparison.Ordinal))
+            {
+                // Keep the startup capability note visible while idle.
+            }
             else
+            {
                 SetStatus(null, false);
+            }
             return;
         }
+
+        var rotation = burst.Value;
 
         if (_userTookOver)
             return;
@@ -159,19 +201,25 @@ public sealed class IfritBurstRotationSwap
         if (_appliedForJob == job)
         {
             var live = _override.ReadCurrentChoice(job);
-            if (live == null || string.Equals(live, rotation, StringComparison.Ordinal))
-                return; // still ours, or RSR unreadable -- nothing to do
+            if (live == null
+                || string.Equals(live, _appliedFullName, StringComparison.Ordinal)
+                || string.Equals(live, rotation.FullName, StringComparison.Ordinal))
+            {
+                return; // still ours (including a display-name-matched build), or RSR unreadable
+            }
 
             if (string.Equals(live, _config.RsrRotationOverridePrevious, StringComparison.Ordinal))
             {
                 // Our write was lost (RSR reload). Fall through and re-apply.
                 _appliedForJob = 0;
+                _appliedFullName = string.Empty;
             }
             else
             {
                 // A deliberate, different choice. It is theirs now.
                 _userTookOver = true;
                 _appliedForJob = 0;
+                _appliedFullName = string.Empty;
                 _override.AbandonOwnership($"you selected '{live}' in Rotation Solver while inside the duty");
                 SetStatus($"你在副本内把循环改成了 '{live}'，Relicable 本次不再管理它。", false);
                 return;
@@ -181,11 +229,12 @@ public sealed class IfritBurstRotationSwap
         if (Environment.TickCount64 < _nextAttemptTicks)
             return;
 
-        if (_override.Apply(job, rotation))
+        if (_override.Apply(job, rotation.FullName, rotation.DisplayName))
         {
             _appliedForJob = job;
+            _appliedFullName = _override.LastAppliedRotationFullName ?? rotation.FullName;
             _nextAttemptTicks = 0;
-            SetStatus(null, false);
+            SetStatus($"已切换到 {rotation.DisplayName}（RSR {_override.RsrAssemblyVersion ?? "?"}）", false);
         }
         else
         {
@@ -193,7 +242,54 @@ public sealed class IfritBurstRotationSwap
             // official plugin -- the burst rotations are not compiled into the RotationSolver
             // assembly at all. Nothing was mutated; try again shortly.
             _nextAttemptTicks = Environment.TickCount64 + RetryDelayMs;
-            SetStatus(_override.LastFailure ?? "无法应用 Ifrit EX 爆发循环。", true);
+            SetStatus(_override.LastFailure ?? $"无法应用 {rotation.DisplayName}。", true);
+        }
+    }
+
+    // Startup/early capability check: AutoSwap being enabled is not useful if the active RSR
+    // build has no ACR for this job. Probe once per job/RSR version; a not-yet-loaded RSR
+    // returns null and is retried on the existing backoff.
+    private void CheckCapability(uint job)
+    {
+        if (_userTookOver)
+            return;
+
+        if (!BurstRotationByClassJobId.TryGetValue(job, out var burst))
+        {
+            _capabilityJob = 0;
+            _capabilityVersion = string.Empty;
+            return;
+        }
+
+        var version = _override.RsrAssemblyVersion ?? string.Empty;
+        if (_capabilityJob == job
+            && string.Equals(_capabilityVersion, version, StringComparison.Ordinal))
+            return;
+
+        var now = Environment.TickCount64;
+        if (now < _nextCapabilityCheckTicks)
+            return;
+
+        var present = _override.HasRotation(job, burst.FullName, burst.DisplayName);
+        if (present == null)
+        {
+            _nextCapabilityCheckTicks = now + RetryDelayMs;
+            return;
+        }
+
+        _capabilityJob = job;
+        _capabilityVersion = version;
+        _nextCapabilityCheckTicks = 0;
+        if (present == true)
+        {
+            SetStatus($"已检测到 ACR：{burst.DisplayName}" +
+                      (version.Length > 0 ? $"（RSR {version}）" : string.Empty) +
+                      "。进入 295 时自动切换。", false);
+        }
+        else
+        {
+            SetStatus($"AutoSwap 已开启，但当前 RSR 构建没有 {burst.DisplayName}。" +
+                      "ACR 需要自定义分发。", true);
         }
     }
 
@@ -210,6 +306,7 @@ public sealed class IfritBurstRotationSwap
         if (!_override.Active)
         {
             _appliedForJob = 0;
+            _appliedFullName = string.Empty;
             _nextAttemptTicks = 0;
         }
     }
@@ -270,3 +367,5 @@ public sealed class IfritBurstRotationSwap
         Restore();
     }
 }
+
+

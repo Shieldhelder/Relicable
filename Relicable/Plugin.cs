@@ -56,6 +56,16 @@ public sealed class Plugin : IDalamudPlugin
            && p._controller is { } c
            && c.Current is not (RelicController.State.Idle or RelicController.State.Stopped);
 
+    // Debug runners own the character just like automation does; the two must not run together.
+    // In particular KillTargetFormalTestRunner installs a synthetic CurrentObjective, which the
+    // controller would otherwise pick up if the player pressed Start during the test.
+    public static bool DebugTestRunning
+        => Steps.ApproachPathTestRunner.IsRunning
+           || Steps.KillTargetFormalTestRunner.IsRunning
+           || Steps.FatePadTestRunner.IsRunning
+           || Steps.NpcFlowTestRunner.IsRunning
+           || Steps.StepFlowTestRunner.IsRunning;
+
     // Debug tooling (rerun the last real step) needs the controller's retained objective/step.
     public static RelicController Controller => _instance!._controller;
 
@@ -148,7 +158,7 @@ public sealed class Plugin : IDalamudPlugin
         // applies to manual farm runs.
         _burstRotationSwap = new IfritBurstRotationSwap(
             _config,
-            new RsrRotationOverride(_config, () => PluginInterface.SavePluginConfig(_config)),
+            new RsrRotationOverride(_config, () => PluginInterface.SavePluginConfig(_config), PluginInterface),
             new RsrTargetingOverride());
 
         // Novus materia: live market prices, the planner that joins held + retainer
@@ -206,6 +216,7 @@ public sealed class Plugin : IDalamudPlugin
             new BravesAcceptExecutor(),
             new FetchBravesMaterialsExecutor(),
             new NovusUpgradeExecutor(),
+            new NexusSoulglazeGateExecutor(),
             new NexusUpgradeExecutor(),
             new AcquireZenithMistExecutor(),
             new ZenithTradeExecutor(),

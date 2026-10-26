@@ -22,6 +22,9 @@ internal static class DiagnosticsTrace
 {
     private const int Capacity = 20_000;
     private const int FlushIntervalMs = 10_000;
+    // The in-memory ring is bounded; keep the on-disk file bounded too. One rotated backup is
+    // enough for a debug session, and the sequence keeps increasing across the rotation.
+    private const long MaxTraceBytes = 8 * 1024 * 1024;
 
     private sealed class Entry
     {
@@ -74,9 +77,10 @@ internal static class DiagnosticsTrace
                 $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}" +
                 (version.Length > 0 ? $" version {version}" : string.Empty) + " ====\n";
 
-            // Keep the sequence monotonic across plugin reloads; and do not append another
-            // session header to an existing non-empty file (that looked like a duplicate entry).
-            _sequence = ReadLastSequence(_tracePath);
+            // Keep the sequence monotonic across plugin reloads. Read the rotated backup too: after
+            // a rotation the current file can be empty (or missing), and the last sequence lives in
+            // .1 until the next record is flushed.
+            _sequence = Math.Max(ReadLastSequence(_tracePath), ReadLastSequence(_tracePath + ".1"));
             _lastWrittenSequence = _sequence;
             _headerNeeded = !File.Exists(_tracePath) || new FileInfo(_tracePath).Length == 0;
         }
@@ -157,6 +161,14 @@ internal static class DiagnosticsTrace
                 var dir = Path.GetDirectoryName(_tracePath);
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);
+
+                // Rotate before appending so the live trace cannot grow without bound. Keep one
+                // backup for the prior session; the new file gets a fresh session header.
+                if (File.Exists(_tracePath) && new FileInfo(_tracePath).Length > MaxTraceBytes)
+                {
+                    File.Move(_tracePath, _tracePath + ".1", overwrite: true);
+                    _headerNeeded = true;
+                }
 
                 var sb = new StringBuilder();
                 if (_headerNeeded || !File.Exists(_tracePath) || new FileInfo(_tracePath).Length == 0)

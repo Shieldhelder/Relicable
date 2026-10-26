@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Dalamud.Plugin;
 
 namespace Relicable.External;
 
@@ -54,6 +55,7 @@ public sealed class RsrRotationOverride
 
     private readonly Configuration _config;
     private readonly Action _save;
+    private readonly IDalamudPluginInterface? _pi;
 
     // Warn once per distinct reason. The caller retries on a timer while the player stands in
     // the duty, and "RSR has no such rotation" would otherwise repeat forever.
@@ -62,10 +64,11 @@ public sealed class RsrRotationOverride
     // Last Apply failure, surfaced in the config window. Null while things are working.
     private string? _lastFailure;
 
-    public RsrRotationOverride(Configuration config, Action save)
+    public RsrRotationOverride(Configuration config, Action save, IDalamudPluginInterface? pi = null)
     {
         _config = config;
         _save = save;
+        _pi = pi;
     }
 
     // True while WE own RSR's rotation choice for ActiveJobId and still owe the user a restore.
@@ -74,27 +77,35 @@ public sealed class RsrRotationOverride
 
     public uint ActiveJobId => _config.RsrRotationOverrideJobId;
 
+    // The live rotation's actual Type.FullName after a successful Apply. Needed when the
+    // display-name fallback matched a re-namespaced build: comparing the requested name would
+    // otherwise make the caller think the user took over.
+    public string? LastAppliedRotationFullName { get; private set; }
+
     // True when RSR is loaded and every internal we need still resolves. Diagnostics only; the
     // verbs below are safe to call regardless and no-op when it is false.
     public bool Available => Resolve() != null;
 
     // Point RSR at `rotationFullName` (a Type.FullName) for `classJobId`, remembering whatever
-    // was selected before. Idempotent: re-applying for the job we already own re-asserts the
-    // choice without touching the remembered value. Returns false (and mutates nothing) when
-    // RSR is absent or does not have that rotation.
-    public bool Apply(uint classJobId, string rotationFullName)
+    // was selected before. `rotationDisplayName` is the stable ACR name (e.g. "Ifrit EX Burst
+    // (MNK)") and is used as the fallback when a custom RSR build changed the type namespace.
+    // Idempotent: re-applying for the job we already own re-asserts the choice without touching
+    // the remembered value. Returns false (and mutates nothing) when RSR is absent or does not
+    // have that rotation.
+    public bool Apply(uint classJobId, string rotationFullName, string? rotationDisplayName = null)
     {
         var rsr = Resolve();
         if (rsr == null)
             return false;
 
-        var target = FindRotation(rsr, classJobId, rotationFullName, out _);
+        var target = FindRotation(rsr, classJobId, rotationFullName, rotationDisplayName, out _);
         if (target == null)
         {
             return Warn($"missing:{rotationFullName}",
                 "你的 Rotation Solver 版本中没有 Ifrit EX 爆发循环，因此未做任何更改。" +
                 "Rotation Solver 只从自身程序集加载循环——它不会扫描文件夹——所以 RelicBurstRotations 必须" +
-                "编译进自定义的 RotationSolver 构建，而 Rotation Solver 更新会把它替换成官方版本。",
+                "编译进自定义的 RotationSolver 构建，而 Rotation Solver 更新会把它替换成官方版本。" +
+                "ACR（自定义循环）本质上依赖自定义分发，因此与 RSR 版本绑定。",
                 "此 Rotation Solver 构建中没有 Ifrit EX 爆发循环，因此未做任何更改。它们需要自定义的 " +
                 "Rotation Solver 构建。");
         }
@@ -115,16 +126,18 @@ public sealed class RsrRotationOverride
         }
 
         var current = ReadChoice(rsr, classJobId);
+        var targetFullName = target.GetType().FullName ?? rotationFullName;
 
         if (!Active)
         {
-            if (string.Equals(current, rotationFullName, StringComparison.Ordinal))
+            if (string.Equals(current, targetFullName, StringComparison.Ordinal))
             {
                 // Already the user's OWN selection. Apply it live but claim no ownership, so
                 // leaving the duty cannot rewrite their configuration.
                 ChangeRotation(rsr, target);
+                LastAppliedRotationFullName = targetFullName;
                 Diagnostics.DebugLog.Info(
-                    $"RSR rotation '{rotationFullName}' is already selected for ClassJob {classJobId}; " +
+                    $"RSR rotation '{targetFullName}' is already selected for ClassJob {classJobId}; " +
                     "applied live, nothing to restore later.");
                 _warned.Clear();
                 return true;
@@ -137,10 +150,11 @@ public sealed class RsrRotationOverride
             _save();
         }
 
-        if (!WriteChoice(rsr, classJobId, rotationFullName))
+        if (!WriteChoice(rsr, classJobId, targetFullName))
         {
             // Nothing reached RSR, so we own nothing. Roll the breadcrumb back rather than leaving
             // a restore owed for a change that never happened.
+            LastAppliedRotationFullName = null;
             _config.RsrRotationOverrideActive = false;
             _config.RsrRotationOverrideJobId = 0;
             _config.RsrRotationOverridePrevious = string.Empty;
@@ -150,10 +164,11 @@ public sealed class RsrRotationOverride
         }
 
         ChangeRotation(rsr, target);
+        LastAppliedRotationFullName = targetFullName;
         _lastFailure = null;
         _warned.Clear();
         Diagnostics.DebugLog.Info(
-            $"RSR rotation -> {rotationFullName} for ClassJob {classJobId} " +
+            $"RSR rotation -> {targetFullName} for ClassJob {classJobId} " +
             $"(was '{_config.RsrRotationOverridePrevious}').");
         return true;
     }
@@ -186,6 +201,87 @@ public sealed class RsrRotationOverride
         return rsr == null ? null : ReadChoice(rsr, classJobId);
     }
 
+    // Read-only diagnostic for the debug tab: list exactly what RSR has loaded for this job.
+    // Never writes RotationChoice, never calls ChangeRotation, never saves RSR config.
+    public string ProbeRotations(uint classJobId, string? expectedFullName, string? expectedDisplayName = null)
+    {
+        var rsr = Resolve();
+        if (rsr == null)
+            return "RSR 未加载，或内部结构无法解析。";
+
+        try
+        {
+            var job = Enum.ToObject(rsr.JobType, (byte)classJobId);
+            var rotations = rsr.GetRotations.Invoke(null, new[] { job, rsr.PveCombatType })
+                            as IEnumerable;
+            var lines = new System.Collections.Generic.List<string>
+            {
+                $"RSR 版本：{rsr.RsrVersion}",
+                $"当前 ClassJob：{classJobId}",
+                $"当前 RSR 选择：{DisplayChoice(rsr, classJobId)}",
+                expectedFullName is null
+                    ? "Ifrit EX Burst 映射：当前职业没有映射"
+                    : $"Ifrit EX Burst 目标：{expectedDisplayName ?? expectedFullName}  [{expectedFullName}]",
+            };
+
+            if (rotations == null)
+            {
+                lines.Add("RSR 没有返回循环列表。");
+                return string.Join("\n", lines);
+            }
+
+            var count = 0;
+            var expectedPresent = false;
+            foreach (var rotation in rotations)
+            {
+                if (rotation == null)
+                    continue;
+                var type = rotation.GetType();
+                var fullName = type.FullName ?? type.Name;
+                var display = RotationDisplayName(rotation);
+                if (MatchesRotation(rotation, expectedFullName, expectedDisplayName))
+                    expectedPresent = true;
+                lines.Add($"{++count}. {display ?? "(无显示名)"}  [{fullName}]");
+            }
+
+            if (count == 0)
+                lines.Add("RSR 当前没有加载任何 PvE 循环（角色未加载或循环尚未初始化）。");
+            if (expectedFullName != null)
+                lines.Add(expectedPresent
+                    ? "Ifrit EX Burst：已找到"
+                    : "Ifrit EX Burst：未找到");
+
+            return string.Join("\n", lines);
+        }
+        catch (Exception ex)
+        {
+            return $"读取 RSR 循环列表失败：{ex.Message}";
+        }
+    }
+
+    private string DisplayChoice(Bindings rsr, uint classJobId)
+    {
+        var current = ReadChoice(rsr, classJobId);
+        return string.IsNullOrEmpty(current) ? "(RSR 默认)" : current;
+    }
+
+    private static string? RotationDisplayName(object rotation)
+    {
+        try
+        {
+            foreach (var attr in rotation.GetType().GetCustomAttributes(inherit: true))
+            {
+                if (!string.Equals(attr.GetType().Name, "RotationAttribute", StringComparison.Ordinal))
+                    continue;
+                return attr.GetType().GetProperty("Name")?.GetValue(attr) as string;
+            }
+        }
+        catch
+        {
+        }
+        return null;
+    }
+
     /// <summary>
     /// Drop ownership WITHOUT writing anything back to RSR. For the one case where the remembered
     /// value must not be re-applied: the user deliberately changed the rotation themselves while we
@@ -197,6 +293,7 @@ public sealed class RsrRotationOverride
             return;
 
         Diagnostics.DebugLog.Info($"Relicable dropped its RSR rotation override without restoring: {reason}");
+        LastAppliedRotationFullName = null;
         _config.RsrRotationOverrideActive = false;
         _config.RsrRotationOverrideJobId = 0;
         _config.RsrRotationOverridePrevious = string.Empty;
@@ -248,7 +345,7 @@ public sealed class RsrRotationOverride
         {
             // Empty means "RSR's own default", which RSR resolves as the first discovered
             // rotation for the job -- mirror that fallback here.
-            var target = FindRotation(rsr, job, previous, out var first) ?? first;
+            var target = FindRotation(rsr, job, previous, null, out var first) ?? first;
             if (target == null)
             {
                 // RotationUpdater.GetRotations returns [] until RSR has finished loading (it
@@ -281,6 +378,7 @@ public sealed class RsrRotationOverride
             return;
         }
 
+        LastAppliedRotationFullName = null;
         _config.RsrRotationOverrideActive = false;
         _config.RsrRotationOverrideJobId = 0;
         _config.RsrRotationOverridePrevious = string.Empty;
@@ -311,7 +409,7 @@ public sealed class RsrRotationOverride
         try
         {
             var basicAsm = FindAssembly(BasicAssemblyName);
-            var pluginAsm = FindAssembly(PluginAssemblyName);
+            var pluginAsm = FindActiveRotationSolverAssembly();
             if (basicAsm == null || pluginAsm == null)
             {
                 Warn("asm", "Rotation Solver Reborn is not loaded, so the Ifrit EX burst rotation swap is skipped.",
@@ -371,29 +469,55 @@ public sealed class RsrRotationOverride
         }
     }
 
-    // The rotation instance whose Type.FullName matches, plus the FIRST rotation RSR offers for
-    // the job (its own fallback when a choice does not match). Both are null when RSR has not
-    // finished loading its rotations -- GetRotations returns an empty array until then.
-    private object? FindRotation(Bindings rsr, uint classJobId, string fullName, out object? first)
+    // The rotation instance whose Type.FullName or stable display name matches, plus the FIRST
+    // rotation RSR offers for the job (its own fallback when a choice does not match). Both are
+    // null when RSR has not finished loading its rotations -- GetRotations returns an empty
+    // array until then.
+    private object? FindRotation(Bindings rsr, uint classJobId, string fullName,
+        string? displayName, out object? first)
     {
         first = null;
+        var rotations = ListRotations(rsr, classJobId);
+        if (rotations == null || rotations.Count == 0)
+            return null;
+
+        first = rotations[0];
+        foreach (var rotation in rotations)
+        {
+            if (MatchesRotation(rotation, fullName, displayName))
+                return rotation;
+        }
+        return null;
+    }
+
+    // ACR display names are the stable contract: a custom RSR distribution can change the
+    // namespace/type name, but keeps the user-visible "Ifrit EX Burst (MNK)" name. Match the
+    // full name first for the known build, then fall back to that name.
+    private static bool MatchesRotation(object rotation, string? fullName, string? displayName)
+    {
+        var type = rotation.GetType();
+        if (!string.IsNullOrEmpty(fullName)
+            && string.Equals(type.FullName, fullName, StringComparison.Ordinal))
+            return true;
+
+        if (string.IsNullOrEmpty(displayName))
+            return false;
+        return string.Equals(RotationDisplayName(rotation), displayName, StringComparison.Ordinal);
+    }
+
+    private System.Collections.Generic.List<object>? ListRotations(Bindings rsr, uint classJobId)
+    {
         try
         {
             var job = Enum.ToObject(rsr.JobType, (byte)classJobId);
             if (rsr.GetRotations.Invoke(null, new[] { job, rsr.PveCombatType }) is not IEnumerable rotations)
                 return null;
 
-            object? match = null;
+            var list = new System.Collections.Generic.List<object>();
             foreach (var rotation in rotations)
-            {
-                first ??= rotation;
-                if (string.Equals(rotation?.GetType().FullName, fullName, StringComparison.Ordinal))
-                {
-                    match = rotation;
-                    break;
-                }
-            }
-            return match;
+                if (rotation != null)
+                    list.Add(rotation);
+            return list;
         }
         catch (Exception ex)
         {
@@ -401,6 +525,25 @@ public sealed class RsrRotationOverride
                 "无法读取 Rotation Solver 的循环列表，因此跳过爆发循环切换（详情见 /xllog）。");
             return null;
         }
+    }
+
+    // null = RSR or its rotation list is not ready yet; true/false = a definitive answer.
+    // Used by the startup capability check so an enabled AutoSwap with an official RSR warns
+    // once instead of waiting until the player is already inside the duty.
+    public bool? HasRotation(uint classJobId, string fullName, string? displayName = null)
+    {
+        var rsr = Resolve();
+        if (rsr == null)
+            return null;
+
+        var rotations = ListRotations(rsr, classJobId);
+        if (rotations == null || rotations.Count == 0)
+            return null;
+
+        foreach (var rotation in rotations)
+            if (MatchesRotation(rotation, fullName, displayName))
+                return true;
+        return false;
     }
 
     private string ReadChoice(Bindings rsr, uint classJobId)
@@ -471,6 +614,35 @@ public sealed class RsrRotationOverride
     private static Assembly? FindAssembly(string name)
         => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name);
 
+    // A machine can have several RotationSolver builds on disk, and a stale assembly can remain
+    // loaded after a reload. Ask Dalamud which of the loaded candidates is the LIVE plugin;
+    // fall back to the first one only when the interface cannot answer.
+    private Assembly? FindActiveRotationSolverAssembly()
+    {
+        var candidates = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => string.Equals(a.GetName().Name, PluginAssemblyName, StringComparison.Ordinal))
+            .ToList();
+        if (candidates.Count == 0)
+            return null;
+        if (candidates.Count == 1 || _pi == null)
+            return candidates[0];
+
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                var plugin = _pi.GetPlugin(candidate);
+                if (plugin?.IsLoaded == true)
+                    return candidate;
+            }
+            catch
+            {
+            }
+        }
+
+        return candidates[0];
+    }
+
     // Emit a warning at most once per reason, and return false so callers can `return Warn(...)`.
     // The full message goes to the log; the settings window shows uiMessage when given, so
     // reflection internals and raw exception text never reach the UI.
@@ -482,3 +654,8 @@ public sealed class RsrRotationOverride
         return false;
     }
 }
+
+
+
+
+
