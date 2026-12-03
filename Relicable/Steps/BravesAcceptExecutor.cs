@@ -25,13 +25,15 @@ namespace Relicable.Steps;
 // SEAM: the offer window is ECommons' AddonMaster.JournalAccept (button ids 44/45, stable) but which
 // menu the giver opens first is not offline-verifiable, so a menu is driven by the quest NAME as a
 // needle and a stuck menu fails with the wording logged rather than looping.
-public sealed class BravesAcceptExecutor : ITaskExecutor
+public sealed class BravesAcceptExecutor : ITaskExecutor, IManualStop
 {
     private const long AcceptGraceMs = 4000;      // dialogue over -> allow the quest to register
     private const long ActionCooldownMs = 400;    // never re-fire a list addon every frame
     private const long MenuStuckMs = 12_000;      // same menu, unchanged, while we keep picking
 
     public StepType Handles => StepType.AcceptBravesQuest;
+
+    public string ManualStopReason { get; private set; } = string.Empty;
 
     private enum Phase { Done, Unresolved, WaitExit, Teleport, Interact }
 
@@ -75,6 +77,7 @@ public sealed class BravesAcceptExecutor : ITaskExecutor
         _lastAction = 0;
         _menuSince = 0;
         _lastMenuSig = string.Empty;
+        ManualStopReason = string.Empty;
 
         // The quest is per STEP, so one objective can be a whole accept sweep (the three Revenant's
         // Toll givers in a row). The objective-level name remains the fallback for a single-quest
@@ -183,7 +186,17 @@ public sealed class BravesAcceptExecutor : ITaskExecutor
                 return ExecutorStatus.InProgress;
 
             case Phase.Interact:
-                var p = _npc.Tick(_npcDataId, _npcPos, ctx);
+                var p = _npc.Tick(
+                    _npcDataId,
+                    _npcPos,
+                    ctx,
+                    pauseBeforeInteract: dataId => JalzahnInteractionGate.PauseBeforeInteract(dataId, ctx));
+                if (p == InteractionPhase.Paused)
+                {
+                    ManualStopReason = _npc.PauseReason;
+                    DebugLog.Info($"Braves accept: {ManualStopReason}");
+                    return ExecutorStatus.ManualStop;
+                }
                 if (p == InteractionPhase.Failed)
                     return ExecutorStatus.Failed;
 

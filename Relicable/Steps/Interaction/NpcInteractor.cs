@@ -16,6 +16,7 @@ internal enum InteractionPhase
     Approaching,  // walking into interaction range
     Interacting,  // in range, firing InteractWithObject
     InDialogue,   // conversation open; TextAdvance is carrying it
+    Paused,       // in range but held before Interact by the caller's gate
     Done,
     Failed,
 }
@@ -57,6 +58,10 @@ internal sealed class NpcInteractor
     // NPC/菜单拒绝。
     public string FailureReason { get; private set; } = string.Empty;
 
+    // When Tick returns Paused, this is the caller-supplied explanation. The caller must stop
+    // the run and surface it (Jalzahn uses ManualStop for this).
+    public string PauseReason { get; private set; } = string.Empty;
+
     public void Reset()
     {
         _phase = InteractionPhase.Locating;
@@ -67,11 +72,20 @@ internal sealed class NpcInteractor
         _resolvedApproach = null;
         _frontApproach = null;
         FailureReason = string.Empty;
+        PauseReason = string.Empty;
     }
 
-    public InteractionPhase Tick(uint dataId, Vector3? approachPos, ExecutionContext ctx, bool approachFromPlayerSide = false)
+    // pauseBeforeInteract is optional: only the Jalzahn flows pass it. It is evaluated at the last
+    // safe point -- in range, grounded and settled -- immediately before InteractWithObject. A
+    // non-empty return pauses there without opening the dialogue.
+    public InteractionPhase Tick(
+        uint dataId,
+        Vector3? approachPos,
+        ExecutionContext ctx,
+        bool approachFromPlayerSide = false,
+        Func<uint, string?>? pauseBeforeInteract = null)
     {
-        if (_phase is InteractionPhase.Done or InteractionPhase.Failed)
+        if (_phase is InteractionPhase.Done or InteractionPhase.Failed or InteractionPhase.Paused)
             return _phase;
 
         // The leve-return prompt teleports us back to the levemete. StartLeveExecutor switches to
@@ -278,6 +292,18 @@ internal sealed class NpcInteractor
                 // 下坐骑后角色可能还在自由落体；此时交互会被游戏拒绝（"跳跃中无法进行该操作"）。
                 if (!Combat.Mount.IsSettled(ctx))
                     break;
+
+                // Last safe point: at the NPC, grounded and settled, but before InteractWithObject.
+                // This is what lets a caller keep the full approach and still stop for manual
+                // handling (Jalzahn's turn-in).
+                if (pauseBeforeInteract?.Invoke(dataId) is { Length: > 0 } pauseReason)
+                {
+                    _phase = InteractionPhase.Paused;
+                    PauseReason = pauseReason;
+                    ctx.Navmesh.Stop();
+                    return _phase;
+                }
+
                 if (Environment.TickCount64 - _lastInteractTicks >= InteractCooldownMs)
                 {
                     _lastInteractTicks = Environment.TickCount64;

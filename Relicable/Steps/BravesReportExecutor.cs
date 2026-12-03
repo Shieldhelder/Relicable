@@ -26,7 +26,7 @@ namespace Relicable.Steps;
 // Which quest is read from ctx.CurrentObjective.BravesQuest; the controller builds a per-quest report
 // objective. SEAM: the exact dialog is not offline-verifiable, so the Talk is TextAdvance-driven and
 // the Request/JournalResult windows use ECommons' AddonMaster. Wants an in-game run.
-public sealed class BravesReportExecutor : ITaskExecutor
+public sealed class BravesReportExecutor : ITaskExecutor, IManualStop
 {
     private const long AdvanceGraceMs = 4000;    // after the dialog ends, wait for the sequence to change
     // Request open but Hand Over never enables. Long enough for the player to place the requested
@@ -37,6 +37,8 @@ public sealed class BravesReportExecutor : ITaskExecutor
     private const long ActionCooldownMs = 400;
 
     public StepType Handles => StepType.BravesReport;
+
+    public string ManualStopReason { get; private set; } = string.Empty;
 
     private enum Phase { Done, WaitExit, Teleport, Interact }
 
@@ -61,6 +63,7 @@ public sealed class BravesReportExecutor : ITaskExecutor
         _doneDeadline = 0;
         _handOverBlockedSince = 0;
         _lastAction = 0;
+        ManualStopReason = string.Empty;
 
         _quest = ctx.CurrentObjective?.BravesQuest ?? string.Empty;
         _questId = BravesData.MaterialQuestId(_quest);
@@ -161,7 +164,17 @@ public sealed class BravesReportExecutor : ITaskExecutor
                 return ExecutorStatus.InProgress;
 
             case Phase.Interact:
-                var p = _npc.Tick(_npcDataId, _npcPos, ctx);
+                var p = _npc.Tick(
+                    _npcDataId,
+                    _npcPos,
+                    ctx,
+                    pauseBeforeInteract: dataId => JalzahnInteractionGate.PauseBeforeInteract(dataId, ctx));
+                if (p == InteractionPhase.Paused)
+                {
+                    ManualStopReason = _npc.PauseReason;
+                    DebugLog.Info($"Braves report: {ManualStopReason}");
+                    return ExecutorStatus.ManualStop;
+                }
                 if (p == InteractionPhase.Failed)
                     return ExecutorStatus.Failed;
 

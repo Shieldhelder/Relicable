@@ -18,6 +18,7 @@ public sealed class LandingSession
     public long PadStartedAt;
     public long LastMoveAt;
     public long LastMoveTicks;
+    public long NavCompletedAt;
     public long LastBuildAt;
     public long LastDismount;
     public long LastLogAt;
@@ -50,6 +51,7 @@ public sealed class LandingSession
         PadStartedAt = 0;
         LastMoveAt = 0;
         LastMoveTicks = 0;
+        NavCompletedAt = 0;
         LastBuildAt = 0;
         LastDismount = 0;
         LastLogAt = 0;

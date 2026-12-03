@@ -25,7 +25,7 @@ namespace Relicable.Steps;
 // picks are throttled (MenuActionCooldownMs) and a stuck menu fails after MenuStuckMs. If the
 // upgrade does not register the step FAILS (it never false-completes), so a wrong needle stalls
 // safely with guidance.
-public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionFailure
+public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionFailure, IManualStop
 {
     // Grace after the Jalzahn conversation ends for the upgrade to register before failing.
     private const long UpgradeRegisterGraceMs = 4000;
@@ -162,6 +162,10 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionF
 
     public bool PreconditionFailed => _preconditionFailed;
 
+    // Set when the configured gate stops this run at Jalzahn. The controller surfaces it as the
+    // ManualStop reason; Start/Stop keep the unequipped turn-in state so a manual hand-in works.
+    public string ManualStopReason { get; private set; } = string.Empty;
+
     // Non-null blocks the step at Start: a prerequisite is unmet (e.g. fewer than 12 atmas, or the
     // unlock quest is not complete). The step then fails once with this guidance.
     protected virtual string? BlockedReason(ExecutionContext ctx) => null;
@@ -195,6 +199,7 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionF
     private long _lastPrepareLog;
     private long _prepareReadySince;
     private bool _preconditionFailed;
+    private bool _pausedForManual;
     private long _waypointSince;
     private bool _waypointDone;
     // The unequip reads as "hands free" on the CLIENT immediately, but the server can still treat
@@ -216,6 +221,8 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionF
         _lastMenuSig = string.Empty;
         _blockedReason = string.Empty;
         _preconditionFailed = false;
+        _pausedForManual = false;
+        ManualStopReason = string.Empty;
         _waypointSince = 0;
         _waypointDone = false;
 
@@ -458,7 +465,18 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionF
                     return ExecutorStatus.InProgress;
                 }
 
-                var p = _npc.Tick(NexusData.JalzahnNpcId, NexusData.JalzahnPosition, ctx);
+                var p = _npc.Tick(
+                    NexusData.JalzahnNpcId,
+                    NexusData.JalzahnPosition,
+                    ctx,
+                    pauseBeforeInteract: dataId => JalzahnInteractionGate.PauseBeforeInteract(dataId, ctx));
+                if (p == InteractionPhase.Paused)
+                {
+                    _pausedForManual = true;
+                    ManualStopReason = _npc.PauseReason;
+                    DebugLog.Info($"{FlowLabel}: {ManualStopReason}");
+                    return ExecutorStatus.ManualStop;
+                }
                 if (p == InteractionPhase.Failed)
                 {
                     // 附近没有合法落点也是前置条件失败：不要让控制器把它当成加尔赞拒绝。
@@ -677,6 +695,13 @@ public abstract class JalzahnUpgradeExecutorBase : ITaskExecutor, IPreconditionF
         ctx.Navmesh.Stop();
         if (ctx.Config.EnableTextAdvance)
             ctx.TextAdvance.Disable();
+
+        // The configured gate stops AFTER the turn-in weapon was unequipped and moved into the
+        // bags. Running the normal OnStop cleanup here would equip it again and make the manual
+        // hand-in fail, so leave that state intact until the next Start.
+        if (_pausedForManual)
+            return;
+
         OnStop(ctx);
     }
 }

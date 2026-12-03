@@ -19,14 +19,15 @@ public static class ApproachAreas
         float Radius,
         IReadOnlyList<Vector3> Path);
 
-    // U'Ghamaro Mines, Outer La Noscea. The broad disc matches the existing no-fly footprint; the
-    // path itself is the ground route captured while entering the cave.
+    // U'Ghamaro Mines, Outer La Noscea. The disc matches the existing no-fly footprint and must
+    // reach the east-room Animus target 374 at ~246y; 260y includes it while still excluding the
+    // outside high point at ~286y. The path itself is the ground route captured while entering.
     private static readonly Area[] Areas =
     {
         new(
             Territory: 180,
             CenterWorld: new Vector3(51f, 0f, -699f),
-            Radius: 220f,
+            Radius: 260f,
             Path: new[]
             {
                 new Vector3(70.767356872559f, 55.549869537354f, -515.07763671875f),

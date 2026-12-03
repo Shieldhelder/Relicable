@@ -415,6 +415,11 @@ public sealed class Configuration : IPluginConfiguration
     public bool PauseIfTargetedByPlayer { get; set; }
     public bool PauseOnTell { get; set; }
 
+    // Stop (ManualStop) at the last safe point before talking to Jalzahn, after the character
+    // has walked into interaction range. Lets the player hand in the relic manually; clicking
+    // Start continues, and the gate blocks again if the interaction is still unfinished.
+    public bool PauseBeforeJalzahnInteraction { get; set; }
+
     // ---- How many relics to build ----
     //
     // A stage is finished when you HOLD its end item, and a finished stage's quests are never taken

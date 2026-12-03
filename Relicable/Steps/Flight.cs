@@ -26,11 +26,11 @@ internal static unsafe class Flight
     // by flight (ARR zones became flyable in patch 5.3, so CanFly is true there). Each entry is a
     // horizontal disc around a map centre; outside the disc the zone flies normally. SEAM: the
     // centre/radius are a generous approximation of the mines footprint (the broken-weapon coffer +
-    // the three beastmen sit at map ~21-24, 5-10), so the disc covers the mines while leaving the
-    // rest of Outer La Noscea flyable; widen or shrink the radius if it clips.
+    // the three beastmen sit at map ~21-24, 5-10; Animus 374 is at the east room, ~246y out), so
+    // 260y covers the mines while still leaving the ~286y outside high point flyable.
     private static readonly (uint Territory, float MapX, float MapY, float Radius)[] NoFlyAreas =
     {
-        (180, 22.5f, 7.5f, 220f), // U'Ghamaro Mines, Outer La Noscea
+        (180, 22.5f, 7.5f, 260f), // U'Ghamaro Mines, Outer La Noscea
     };
 
     // Cached world centres for NoFlyAreas (MapToWorld is stable per territory), resolved lazily on

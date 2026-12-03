@@ -660,6 +660,11 @@ public sealed class ConfigWindow : Window
         Checkbox("点击黄道文书 书籍条目以标记并传送", _config.BookClickNavigate, v => _config.BookClickNavigate = v);
         Ui.Tooltip("打开游戏内书籍后，点击敌人、FATE 或理符条目即可在地图上标记并传送到对应区域。" +
             "副本条目会打开任务搜索器。自动化停止时也可使用。");
+        Checkbox("在加尔赞交互前暂停，等待手动缴纳", _config.PauseBeforeJalzahnInteraction,
+            v => _config.PauseBeforeJalzahnInteraction = v);
+        Ui.Tooltip("开启后，Relicable 仍会传送到秋瓜浮村并走到加尔赞面前，但在真正打开对话前停止。" +
+            "请手动完成缴纳后点击继续。选项保持开启时，未完成的加尔赞交互会再次停在这里；" +
+            "完成后继续会自动进入下一目标。");
 
         ImGui.Separator();
         ImGui.TextDisabled("死亡处理");

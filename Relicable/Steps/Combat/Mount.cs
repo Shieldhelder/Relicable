@@ -422,6 +422,15 @@ internal static unsafe class Mount
     private static GroundingResult GroundMounted(
         ExecutionContext ctx, LandingSession s, Vector3 near, Vector3 me, long now)
     {
+        // 已经接近落点时，先等 vnav 真正停止，避免在移动中请求下坐骑。
+        if (NavigationInProgress(ctx, s, now))
+        {
+            if (s.PadStartedAt != 0 && now - s.PadStartedAt > PadTimeoutMs)
+                RejectPad(ctx, s, "等待 vnav 导航完成超时", now);
+            LogState(ctx, s, me, s.Pad ?? near, "waiting for vnav to finish", now);
+            return GroundingResult.InProgress;
+        }
+
         // On the ground and the game allows a normal dismount: do it in place, then wait for settle.
         if (s.Pad is null && CanDismountNow(out var status))
         {
@@ -501,7 +510,7 @@ internal static unsafe class Mount
             return GroundingResult.InProgress;
         }
 
-        if (now - s.PadStartedAt > 2500)
+        if (s.NavCompletedAt != 0 && now - s.NavCompletedAt > 2500)
             RejectPad(ctx, s, $"地面上仍不允许下坐骑 (status={st})", now);
         return GroundingResult.InProgress;
     }
@@ -558,6 +567,15 @@ internal static unsafe class Mount
             return GroundingResult.InProgress;
         }
 
+        // 已经接近落点时，先等 vnav 真正停止，避免在移动中请求下坐骑导致动作不可用。
+        if (NavigationInProgress(ctx, s, now))
+        {
+            if (now - s.PadStartedAt > PadTimeoutMs)
+                RejectPad(ctx, s, "等待 vnav 导航完成超时", now);
+            LogState(ctx, s, me, pad, "waiting for vnav to finish", now);
+            return GroundingResult.InProgress;
+        }
+
         // Near the pad. Ask the GAME, not the mesh, whether an air dismount is legal here.
         if (!TryGetAirDismountGround(out var airGround))
         {
@@ -589,9 +607,16 @@ internal static unsafe class Mount
                 return GroundingResult.InProgress;
             }
 
-            RejectPad(ctx, s,
-                $"GetIsAirDismountable=false (horiz={horiz:0.0} vert={vert:0.0}) " +
-                $"and GetActionStatus(23)={dismountStatus}", now);
+            // vnav 刚结束时动作状态可能还会短暂不可用，给一个宽限窗口再拒绝。
+            if (s.NavCompletedAt != 0 && now - s.NavCompletedAt > 2500)
+            {
+                RejectPad(ctx, s,
+                    $"GetIsAirDismountable=false (horiz={horiz:0.0} vert={vert:0.0}) " +
+                    $"and GetActionStatus(23)={dismountStatus}", now);
+                return GroundingResult.InProgress;
+            }
+
+            LogState(ctx, s, me, pad, $"waiting for dismount action (status {dismountStatus})", now);
             return GroundingResult.InProgress;
         }
 
@@ -612,7 +637,7 @@ internal static unsafe class Mount
 
         if (!CanDismountNow(out var status))
         {
-            if (now - s.PadStartedAt > 2500)
+            if (s.NavCompletedAt != 0 && now - s.NavCompletedAt > 2500)
                 RejectPad(ctx, s, $"GetActionStatus(23)={status}", now);
             LogState(ctx, s, me, pad, $"waiting for dismount action (status {status})", now);
             return GroundingResult.InProgress;
@@ -682,6 +707,7 @@ internal static unsafe class Mount
         s.CandidateIndex = 0;
         s.Pad = null;
         s.PadStartedAt = 0;
+        s.NavCompletedAt = 0;
         s.StopIssued = false;
         s.NeedStop = true;
         s.DismountAttempts = 0;
@@ -730,6 +756,30 @@ internal static unsafe class Mount
         return horiz * 2f + dy * 4f + dp * 0.05f;
     }
 
+    /// <summary>
+    /// vnav 仍在寻路/移动时为 true。刚落点/刚下发路径后给 350ms 缓冲，
+    /// 避免路径还没真正启动就请求下坐骑。
+    /// </summary>
+    private static bool NavigationInProgress(ExecutionContext ctx, LandingSession s, long now)
+    {
+        if (ctx.Navmesh.PathfindInProgress() || ctx.Navmesh.IsRunning())
+        {
+            s.NavCompletedAt = 0;
+            return true;
+        }
+
+        if (s.LastMoveAt != 0 && now - s.LastMoveAt < 350)
+        {
+            s.NavCompletedAt = 0;
+            return true;
+        }
+
+        if (s.NavCompletedAt == 0)
+            s.NavCompletedAt = now;
+
+        return false;
+    }
+
     private static void IssueMove(
         ExecutionContext ctx, LandingSession s, Vector3 dest, bool fly, float range, long now)
     {
@@ -748,6 +798,12 @@ internal static unsafe class Mount
         if (ctx.Navmesh.PathfindInProgress())
             return;
 
+        // 同一目标已经在跑：等它跑完；NavmeshIpc 也会去重，这里避免重置它的重试计时。
+        if (ctx.Navmesh.IsRunning()
+            && s.LastMoveDest is { } runningDest
+            && Vector3.Distance(runningDest, dest) < 2f)
+            return;
+
         // Same destination already being followed: leave it alone. NavmeshIpc also de-dupes, but
         // this keeps us from resetting its retry timer every tick.
         if (s.LastMoveDest is { } last
@@ -759,6 +815,7 @@ internal static unsafe class Mount
         s.LastMoveDest = dest;
         s.LastMoveAt = now;
         s.LastMoveTicks = now;
+        s.NavCompletedAt = 0;
         DebugLog.Verbose($"Mount: vnav -> {dest:0.0} fly={fly} range={range:0.0}");
     }
 
@@ -775,6 +832,7 @@ internal static unsafe class Mount
         s.CandidateIndex++;
         s.Pad = null;
         s.PadStartedAt = 0;
+        s.NavCompletedAt = 0;
         s.DismountAttempts = 0;
         s.AirGround = null;
         s.NeedStop = true;
